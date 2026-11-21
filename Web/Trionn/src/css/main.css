@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@import "swiper/css";
+@import "./fonts.css";
+@import "./loader.css";
+@import "./site.css";
+
+@source "../../index.html";
+@source "../../pages";
+@source "../../partials";
+@source "../js";
+
+@custom-variant hover (&:hover);
+
+@theme {
+  --breakpoint-3xl: 90.0625rem;
+  --breakpoint-4xl: 125rem;
+
+  --color-black: #272727;
+  --color-white: #fff;
+  --color-cream: #e6e4e2;
+  --color-grey-light: #9c9c9c;
+  --color-grey-line: #434343;
+  --color-cream-line: #d8d8d8;
+  --color-dark-font: #434343;
+  --color-light-font: #d8d8d8;
+
+  --perspective-midrange: 800px;
+  --animate-arrowPulse: arrowPulse 1.8s ease-in-out infinite;
+}

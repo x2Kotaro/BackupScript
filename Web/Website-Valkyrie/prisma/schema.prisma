@@ -1,0 +1,366 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String         @id @default(cuid())
+  discordId        String         @unique
+  name             String?
+  email            String?
+  image            String?
+  role             String         @default("user")
+  balance          Float          @default(0)
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean        @default(false)
+  trustedIps       String?        @db.Text
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  activities       Activity[]
+  transactions     Transaction[]
+  purchasedKeys    ProductKey[]   @relation("UserPurchasedKeys")
+  revenueShare     RevenueShare?
+  revenuePayouts   RevenuePayout[]
+  adminSessions    AdminSession[]
+  adminPermission  AdminPermission?
+}
+
+// What an admin is allowed to touch in the dashboard. Owner-only to edit.
+// `permissions` is a JSON array of keys from lib/permissions.ts.
+// No row = legacy admin, treated as full access until the Owner narrows it.
+model AdminPermission {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissions String   @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Recorded withdrawals / payouts for a staff member's revenue share for a given month ("YYYY-MM").
+model RevenuePayout {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month     String   // e.g. "2026-08"
+  amount    Float
+  note      String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([userId, month])
+}
+
+// One row per active staff login. Owner uses this to see who is signed in,
+// from what device, when they were last active, and to force a sign-out.
+// A session whose row is gone is treated as kicked (auth returns null).
+model AdminSession {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId    String   @unique
+  device       String?
+  ip           String?
+  createdAt    DateTime @default(now())
+  lastActiveAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Profit-sharing slice per staff member (owner 70%, admin 5%, ...).
+// Percent is of the monthly payout base (see Setting "revenue_share_base").
+model RevenueShare {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  percent   Float    @default(0)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  details   String?
+  ip        String?
+  createdAt DateTime @default(now())
+}
+
+model Transaction {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id])
+  type                  String // "topup", "purchase", "refund", "expense", "income"
+  amount                Float
+  detail                String
+  purchasedKey          String? // Stores the license key if type is purchase
+  purchasedNote         String? // Stores the key note/description
+  purchasedReview       String? // User review comment
+  purchasedRating       Int? // User rating (1-5)
+  purchasedReviewImages String?  @db.LongText // JSON string for base64 images
+  status                String   @default("pending") // "pending", "success", "failed"
+  createdAt             DateTime @default(now())
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  category    String
+  amount      Float
+  description String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+}
+
+model ProductCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  image       String?   @db.LongText
+  status      String    @default("visible") // "visible", "hidden"
+  sortOrder   Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id            String          @id @default(cuid())
+  categoryId    String
+  category      ProductCategory @relation(fields: [categoryId], references: [id])
+  name          String
+  // Display-only label for a map that ships more than one build ("Normal", "Kaitan").
+  // It never decides access: two builds sold separately are two products with two
+  // different `mapName` values, and mapName is the only thing the whitelist reads.
+  variant       String?
+  slug          String          @unique
+  description   String?         @db.Text
+  image         String?         @db.LongText
+  price         Float
+  originalPrice Float?
+  stock         Int             @default(0)
+  sales         Int             @default(0)
+  status        String          @default("active") // "active", "paused", "out_of_stock"
+  isVisible     Boolean         @default(true)
+  sortOrder     Int             @default(0)
+  duration      String?
+  features      String?         @db.Text // JSON string of features
+  terms         String?         @db.Text // Purchase agreement shown in the confirm dialog, one rule per line
+  keys          ProductKey[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  // ── Discord bot / Roblox whitelist link ──
+  // A product maps to one bot "map". Restock auto-generates redeem codes that the
+  // buyer redeems in Discord to unlock this map.
+  //
+  // licenseType decides the two axes the bot understands:
+  //   scope    -> "premier" writes map_name "*" (every map), otherwise mapName
+  //   duration -> "lifetime" writes duration_days NULL, otherwise durationDays
+  //
+  //   "lifetime" per-map, permanent
+  //   "monthly"  per-map, durationDays
+  //   "premier"  all maps, durationDays
+  //
+  // Permanent Premier is deliberately not sellable: only an admin grants it, via
+  // /generatepremium with duration_days 0 in Discord.
+  mapName      String? // matches redeem_keys.map_name in the bot
+  licenseType  String  @default("lifetime")
+  durationDays Int? // days per key for "monthly"/"premier"; ignored by lifetime types
+  // Deprecated: the Luau loader now maps PlaceId -> map name itself, so the shop
+  // no longer needs it. Kept so existing rows are not dropped.
+  placeId      BigInt?
+
+  // ── Plans: one storefront product sold at several durations ──
+  // A plan is a full Product row with its own price, stock and keys, so purchase
+  // and restock need no special case. The storefront lists only rows with no
+  // parent; the parent itself is the first plan. Fields shared with the parent
+  // are copied onto its plans by lib/product-plans.ts on every save.
+  parentId String?
+  parent   Product?  @relation("ProductPlans", fields: [parentId], references: [id], onDelete: Cascade)
+  plans    Product[] @relation("ProductPlans")
+
+  @@index([parentId])
+}
+
+model ProductKey {
+  id        String    @id @default(cuid())
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  key       String    @db.Text
+  note      String?   @db.Text // Description of this specific item/key
+  status    String    @default("available") // "available", "sold"
+  soldTo    String? // userId
+  buyer     User?     @relation("UserPurchasedKeys", fields: [soldTo], references: [id])
+  soldAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, soldAt])
+}
+
+// A balance change requested by an admin who is not the Founder (Owner). It
+// changes nothing until the Founder approves it in the dashboard; the Founder's
+// own changes apply at once and are only emailed. No foreign keys, so a
+// deleted customer leaves the audit row behind.
+model BalanceRequest {
+  id              String    @id @default(cuid())
+  userId          String // the customer whose balance would change
+  mode            String // "add" | "subtract" | "set"
+  amount          Float
+  note            String?   @db.VarChar(200)
+  requestedBy     String // Discord id of the admin who asked
+  requestedByName String?
+  status          String    @default("pending") // "pending" | "approved" | "rejected"
+  decidedBy       String? // Discord id of the Founder who decided
+  decidedAt       DateTime?
+  balanceBefore   Float? // filled on approval
+  balanceAfter    Float?
+  createdAt       DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+// A Roblox account an admin disconnected from the site. While a row is active
+// (no expiresAt, or expiresAt in the future) /api/kaitan/report refuses that
+// account's reports and answers `disconnected: true`, so the run drops off
+// every dashboard. Keyed by the Roblox account, whichever Discord key it uses.
+model KaitanBlock {
+  id             String    @id @default(cuid())
+  robloxId       String    @unique
+  ownerDiscordId String? // whose key the run was reporting under
+  robloxName     String?
+  reason         String?   @db.VarChar(200)
+  blockedBy      String // Discord id of the admin
+  blockedByName  String?
+  expiresAt      DateTime? // null = until an admin reconnects it
+  createdAt      DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+model Setting {
+  key       String   @id
+  value     String   @db.LongText
+  updatedAt DateTime @updatedAt
+}
+
+model BankTopup {
+  id           String    @id @default(cuid())
+  userId       String
+  amount       Float // exact transfer amount incl. satang; credited on match
+  amountSatang Int      @unique // amount*100; the matching code, reserved while the row is alive
+  status       String    @default("pending") // "pending" (QR live), "expired" (late transfer still credited), "stale" (past grace), "success"
+  ref          String?   @db.Text // sender/notification snippet from MacroDroid
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  matchedAt    DateTime?
+
+  @@index([status, amountSatang])
+  @@index([createdAt])
+}
+
+// Every bank notification MacroDroid posts, matched or not. Unmatched ones are
+// money that arrived without a live top-up row — the owner settles those by hand.
+model BankNotification {
+  id           String   @id @default(cuid())
+  amount       Float
+  amountSatang Int
+  text         String?  @db.Text
+  matched      Boolean  @default(false)
+  topupId      String?
+  userId       String?
+  createdAt    DateTime @default(now())
+
+  @@index([matched, createdAt])
+  @@index([amountSatang])
+}
+
+model Script {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  content     String   @db.LongText
+  description String?
+  isPublic    Boolean  @default(true)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ExploitOverride {
+  id          String   @id @default(cuid())
+  exploitTitle String  @unique
+  isDisabled  Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+}
+
+// ──────────────────────────────────────────────────────────────
+// Roblox whitelist tables.
+//
+// These are written by the whitelist/redeem system, not by this app. They are
+// declared here (introspected verbatim from the database, snake_case and all)
+// only so `prisma db push` stops treating them as tables to drop. Do not
+// rename or "clean up" the columns — the other system depends on them.
+// ──────────────────────────────────────────────────────────────
+
+model key_logs {
+  id              Int       @id @default(autoincrement())
+  discord_id      BigInt
+  key_value       String    @db.VarChar(255)
+  map_name        String    @db.VarChar(255)
+  token_generated String    @db.VarChar(255)
+  redeemed_at     DateTime? @default(now()) @db.Timestamp(0)
+}
+
+model maps {
+  id         Int       @id @default(autoincrement())
+  map_name   String    @unique(map: "map_name") @db.VarChar(255)
+  place_id   BigInt?
+  created_at DateTime? @default(now()) @db.Timestamp(0)
+  // Whether the "*" Premier grant covers this map. A build that is sold on its own
+  // (a Kaitan version bought separately from the Normal one) sets this to false, so
+  // Premier keeps unlocking every ordinary map without handing that build away free.
+  // Added by the shop; the Discord bot never writes it, hence nullable = treated as true.
+  premier_included Boolean? @default(true)
+}
+
+model redeem_keys {
+  id            Int       @id @default(autoincrement())
+  key_value     String    @unique(map: "key_value") @db.VarChar(255)
+  map_name      String    @db.VarChar(255)
+  max_uses      Int?      @default(1)
+  current_uses  Int?      @default(0)
+  duration_days Int?
+  created_by    BigInt
+  created_at    DateTime? @default(now()) @db.Timestamp(0)
+  is_active     Boolean?  @default(true)
+}
+
+model whitelist_permissions {
+  id           Int       @id @default(autoincrement())
+  discord_id   BigInt
+  map_name     String    @db.VarChar(255)
+  redeemed_key String    @db.VarChar(255)
+  granted_at   DateTime? @default(now()) @db.Timestamp(0)
+  expires_at   DateTime? @db.Timestamp(0)
+
+  @@unique([discord_id, map_name], map: "unique_user_map")
+}
+
+model whitelist_tokens {
+  discord_id      BigInt    @id
+  discord_name    String    @db.VarChar(255)
+  token           String    @unique(map: "token") @db.VarChar(255)
+  roblox_user_id  BigInt?   @default(0)
+  hwid            String?   @db.VarChar(255)
+  last_hwid_reset DateTime? @db.Timestamp(0)
+  created_at      DateTime? @default(now()) @db.Timestamp(0)
+  is_active       Boolean?  @default(true)
+}

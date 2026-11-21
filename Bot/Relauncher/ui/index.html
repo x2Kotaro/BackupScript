@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valkyrie Relauncher</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="flex flex-col">
+
+<!-- Header -->
+<header class="flex h-11 shrink-0 items-stretch border-b border-line bg-surface pl-3 pr-3">
+  <div class="flex items-center gap-2 pr-4">
+    <img src="logo.png" alt="" class="size-[18px]">
+    <span class="font-semibold tracking-tight">Valkyrie</span>
+    <span class="text-faint">Relauncher</span>
+  </div>
+  <nav class="flex items-stretch border-l border-line pl-1" role="tablist">
+    <button class="tab-link" role="tab" data-view="accounts" data-i18n="accounts" aria-selected="true">Accounts</button>
+    <button class="tab-link" role="tab" data-view="settings" data-i18n="settings" aria-selected="false">Settings</button>
+  </nav>
+  <div class="ml-auto flex items-center gap-4 font-sans text-[12px] font-medium text-muted" id="stats"></div>
+  <div class="memory-chip" id="memory-summary" data-i18n-title="memoryTooltip"><span class="memory-chip-icon" aria-hidden="true">▦</span><span id="memory-summary-text">RAM · —</span></div>
+  <div class="lang-switch my-auto ml-4" role="group" aria-label="Language" data-i18n-aria="language">
+    <button class="lang-btn" type="button" data-lang="en" aria-pressed="true" title="English"><span aria-hidden="true">🇬🇧</span><span>EN</span></button>
+    <button class="lang-btn" type="button" data-lang="th" aria-pressed="false" title="ภาษาไทย"><span aria-hidden="true">🇹🇭</span><span>TH</span></button>
+  </div>
+</header>
+
+<!-- Accounts view -->
+<section id="view-accounts" class="flex min-h-0 flex-1 flex-col">
+  <div class="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-3">
+    <button class="btn btn-solid" id="add-open">
+      <svg viewBox="0 0 16 16" class="size-3" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3v10M3 8h10"/></svg>
+      <span data-i18n="addAccount">Add account</span>
+    </button>
+    <div class="mx-1.5 h-4 w-px bg-line-strong"></div>
+    <button class="btn btn-ghost" data-bulk="start" data-i18n="start">Start</button>
+    <button class="btn btn-ghost" data-bulk="stop" data-i18n="stop">Stop</button>
+    <button class="btn btn-ghost" data-bulk="relaunch" data-i18n="relaunch">Relaunch</button>
+    <button class="btn btn-ghost" id="trim-memory" data-i18n="trimRam" data-i18n-title="trimRamHint">Trim RAM</button>
+    <button class="btn btn-ghost hover:text-bad" id="remove" data-i18n="remove">Remove</button>
+    <span class="ml-2 font-mono text-[11.5px] text-faint" id="sel-count"></span>
+    <input id="filter" class="field ml-auto w-52" placeholder="Filter by name or ID" data-i18n-placeholder="filter" autocomplete="off" spellcheck="false">
+  </div>
+
+  <div class="flex min-h-0 flex-1">
+    <!-- Table -->
+    <div class="min-w-0 flex-1 overflow-auto" id="table-scroll">
+      <table class="w-full border-separate border-spacing-0">
+        <thead class="sticky top-0 z-10 bg-bg">
+          <tr class="text-left [&>th]:h-8 [&>th]:border-b [&>th]:border-line [&>th]:px-3 [&>th]:eyebrow [&>th]:font-semibold">
+            <th class="w-9 !pr-0"><input type="checkbox" id="check-all"></th>
+            <th data-i18n="account">Account</th>
+            <th class="w-32" data-i18n="status">Status</th>
+            <th class="w-24 text-right" data-i18n="uptime">Uptime</th>
+            <th class="w-24 text-right" data-i18n="heartbeat">Heartbeat</th>
+            <th class="w-36" data-i18n="inGame">In game</th>
+            <th class="w-24 text-right" data-i18n="memory">Memory</th>
+            <th class="w-20 text-right" data-i18n="restarts">Restarts</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" class="hidden px-6 py-16 text-center">
+        <p class="text-[13px] text-fg" data-i18n="noAccounts">No accounts yet.</p>
+        <p class="mt-1 text-muted" data-i18n="emptyHint">Use Add account to sign in through Roblox or paste a cookie.</p>
+      </div>
+    </div>
+
+    <!-- Inspector -->
+    <aside class="flex w-[320px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface" id="inspector">
+      <div id="insp-empty" class="m-auto px-8 text-center text-muted" data-i18n="selectAccount">Select an account to see details.</div>
+      <div id="insp" class="hidden">
+        <div class="flex items-center gap-3 border-b border-line p-4">
+          <img id="i-avatar" alt="" class="size-11 rounded-[6px] bg-raised">
+          <div class="min-w-0">
+            <div class="truncate text-[14px] font-semibold" id="i-name"></div>
+            <div class="truncate text-muted" id="i-user"></div>
+          </div>
+        </div>
+
+        <div class="border-b border-line p-4">
+          <div class="flex items-center gap-2 text-[13px] font-medium" id="i-status"></div>
+          <p class="mt-1 text-muted" id="i-note"></p>
+          <div class="mt-3 flex flex-wrap gap-1.5" id="i-actions"></div>
+        </div>
+
+        <dl class="grid grid-cols-[96px_1fr] gap-y-1.5 border-b border-line p-4 [&>dt]:text-muted [&>dd]:min-w-0 [&>dd]:truncate [&>dd]:font-mono [&>dd]:text-[12px]" id="i-runtime"></dl>
+
+        <form class="border-b border-line p-4" id="i-form">
+          <div class="eyebrow mb-3" data-i18n="launchTarget">Launch target</div>
+          <label class="mb-2.5 block"><span class="mb-1 block text-muted" data-i18n="alias">Alias</span><input name="alias" class="field" placeholder="Optional" data-i18n-placeholder="optional"></label>
+          <label class="mb-2.5 block"><span class="mb-1 block text-muted" data-i18n="place">Place ID</span><input name="place_id" class="field font-mono" inputmode="numeric" placeholder="Default from settings" data-i18n-placeholder="defaultFromSettings"></label>
+          <label class="mb-2.5 block"><span class="mb-1 block text-muted" data-i18n="jobId">Job ID</span><input name="job_id" class="field font-mono" placeholder="Any server" data-i18n-placeholder="anyServer"></label>
+          <label class="mb-3 block"><span class="mb-1 block text-muted" data-i18n="privateServerCode">Private server code</span><input name="link_code" class="field font-mono" placeholder="None" data-i18n-placeholder="none"></label>
+          <label class="mb-3 flex items-center gap-2"><input type="checkbox" name="autostart"><span data-i18n="startWhenAppOpens">Start when the app opens</span></label>
+          <button class="btn" type="submit" id="i-save" disabled data-i18n="saveChanges">Save changes</button>
+        </form>
+
+        <div class="p-4">
+          <div class="eyebrow mb-2" data-i18n="activity">Activity</div>
+          <ol class="space-y-1 font-mono text-[11.5px] leading-snug" id="i-activity"></ol>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Console -->
+  <div class="flex shrink-0 flex-col border-t border-line bg-surface" id="console">
+    <button class="flex h-7 items-center gap-2 px-3 text-left" id="console-toggle">
+      <span class="eyebrow" data-i18n="console">Console</span>
+      <span class="truncate font-mono text-[11.5px] text-faint" id="console-last"></span>
+      <svg viewBox="0 0 16 16" class="ml-auto size-3 text-faint transition-transform" id="console-chev" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 6 4 4 4-4"/></svg>
+    </button>
+    <pre class="h-36 overflow-auto border-t border-line px-3 py-2 font-mono text-[11.5px] leading-[1.65]" id="console-log"></pre>
+  </div>
+</section>
+
+<!-- Settings view -->
+<section id="view-settings" class="hidden min-h-0 flex-1 overflow-y-auto">
+  <form id="s-form" class="settings-form">
+    <div class="settings-hero">
+      <div>
+        <p class="eyebrow" data-i18n="preferences">Preferences</p>
+        <h1 data-i18n="settings">Settings</h1>
+        <p class="settings-description" data-i18n="settingsOverview">Set the default behavior. Each account can override it.</p>
+      </div>
+      <div class="settings-scope"><span aria-hidden="true">◉</span><span data-i18n="settingsScopeLabel">Defaults for all accounts</span></div>
+    </div>
+
+    <div class="settings-cards">
+      <section class="settings-card">
+        <header class="settings-card-head">
+          <span class="settings-number">01</span>
+          <div><h2 data-i18n="gameStartup">Game startup</h2><p data-i18n="gameStartupHint">Choose where new accounts join and pace multi-account launches.</p></div>
+        </header>
+        <div class="settings-grid">
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="defaultGame">Default game Place ID</span><small data-i18n="defaultGameHint">Used when an account does not have its own Place ID.</small></span><input name="default_place_id" class="field font-mono" inputmode="numeric" placeholder="Place ID" data-i18n-placeholder="placeIdPlaceholder"></label>
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="launchSpacing">Launch spacing</span><small data-i18n="launchSpacingHint">Wait between starting different accounts.</small></span><span class="settings-input-wrap"><input name="launch_gap" class="field font-mono" inputmode="numeric"><span data-i18n="seconds">sec</span></span></label>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <header class="settings-card-head">
+          <span class="settings-number">02</span>
+          <div><h2 data-i18n="recovery">Recovery</h2><p data-i18n="recoveryHint">Control how quickly Relauncher notices a problem and tries again.</p></div>
+        </header>
+        <div class="settings-callout"><span aria-hidden="true">↻</span><span data-i18n="crashRecoveryHint">Game crashes and disconnects are restarted immediately.</span></div>
+        <div class="settings-grid">
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="heartbeatWait">Heartbeat wait</span><small data-i18n="heartbeatWaitHint">No heartbeat for this long? The game is treated as stuck.</small></span><span class="settings-input-wrap"><input name="heartbeat_timeout" class="field font-mono" inputmode="numeric"><span data-i18n="seconds">sec</span></span></label>
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="failedLaunchRetry">Failed launch retry</span><small data-i18n="failedLaunchRetryHint">Wait times after a launch fails. Crashes skip this wait.</small></span><input name="backoff" class="field font-mono" placeholder="10, 30, 60, 120, 300"></label>
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="startupTimeout">Startup timeout</span><small data-i18n="startupTimeoutHint">How long to wait for the game to open.</small></span><span class="settings-input-wrap"><input name="launch_timeout" class="field font-mono" inputmode="numeric"><span data-i18n="seconds">sec</span></span></label>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <header class="settings-card-head">
+          <span class="settings-number">03</span>
+          <div><h2 data-i18n="notifications">Notifications</h2><p data-i18n="notificationsHint">Get a message when an account needs attention.</p></div>
+        </header>
+        <label class="settings-item settings-item-wide"><span class="settings-item-copy"><span data-i18n="discordWebhook">Discord webhook</span><small data-i18n="webhookHint">Crash and connection alerts.</small></span><input name="webhook" class="field" placeholder="https://discord.com/api/webhooks/…"></label>
+      </section>
+
+      <details class="settings-advanced">
+        <summary><span><strong data-i18n="advancedSettings">Advanced settings</strong><small data-i18n="advancedSettingsHint">Connection details; most people can leave these as they are.</small></span><span class="settings-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="settings-grid">
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="heartbeatPort">Heartbeat port</span><small data-i18n="heartbeatPortHint">Must match the URL in heartbeat.lua.</small></span><input name="port" class="field font-mono" inputmode="numeric"></label>
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="singletonMutex">Windows singleton mutex</span><small data-i18n="singletonMutexHint">Held so several clients can run at once.</small></span><input name="win_singleton_mutex" class="field font-mono"></label>
+          <label class="settings-item"><span class="settings-item-copy"><span data-i18n="singletonEvent">Windows singleton event</span><small data-i18n="singletonEventHint">Closed inside running Roblox clients before each launch so the new one does not close them.</small></span><input name="win_singleton_event" class="field font-mono"></label>
+        </div>
+        <p class="settings-restart-note" data-i18n="advancedRestartNote">Restart the app for these changes to take effect.</p>
+      </details>
+    </div>
+
+    <div class="settings-save-bar"><span data-i18n="saveHint">Settings apply to every account unless overridden on its account card.</span><button class="btn btn-solid" type="submit" data-i18n="saveSettings">Save settings</button></div>
+  </form>
+</section>
+
+<!-- Add account sheet -->
+<div id="sheet" class="fixed inset-0 z-40 hidden items-start justify-center bg-black/40 pt-16">
+  <div class="w-[460px] overflow-hidden rounded-[8px] border border-line-strong bg-surface shadow-2xl">
+    <div class="flex items-center justify-between border-b border-line px-4 py-3">
+      <h2 class="text-[14px] font-semibold" data-i18n="addAccount">Add account</h2>
+      <button class="btn btn-ghost h-6 px-1.5" data-close aria-label="Close">
+        <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="p-4">
+      <div class="mb-4 flex rounded-[6px] bg-raised p-0.5" role="tablist">
+        <button class="seg" data-mode="login" aria-selected="true" data-i18n="signInWithRoblox">Sign in with Roblox</button>
+        <button class="seg" data-mode="cookie" aria-selected="false" data-i18n="pasteCookie">Paste cookie</button>
+      </div>
+
+      <div data-pane="login">
+        <p class="text-muted" data-i18n="loginHelp">A private Roblox window opens. Sign in and finish any verification yourself. The window closes once the session is saved.</p>
+        <div class="mt-4 flex justify-end gap-2">
+          <button class="btn" data-close data-i18n="cancel">Cancel</button>
+          <button class="btn btn-solid" id="login-go" data-i18n="openSignIn">Open sign-in window</button>
+        </div>
+      </div>
+
+      <form data-pane="cookie" class="hidden" id="cookie-form">
+        <textarea name="cookie" rows="5" class="field h-auto resize-none py-2 font-mono text-[11.5px]" placeholder="_|WARNING:-DO-NOT-SHARE-THIS…" spellcheck="false"></textarea>
+        <div class="mt-1.5 flex items-baseline justify-between gap-3">
+          <p class="text-faint" data-i18n="cookieHelp">Paste as many as you like, in any format. They are split automatically.</p>
+          <span class="shrink-0 font-mono text-[11.5px] text-muted" id="cookie-count"></span>
+        </div>
+        <div class="mt-4 flex justify-end gap-2">
+          <button type="button" class="btn" data-close data-i18n="cancel">Cancel</button>
+          <button class="btn btn-solid" type="submit" id="cookie-submit" disabled>Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="pointer-events-none fixed bottom-48 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2"></div>
+
+<script src="main.js"></script>
+</body>
+</html>

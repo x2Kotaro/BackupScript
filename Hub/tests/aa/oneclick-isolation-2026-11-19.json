@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-19",
+  "source": "Hub/Scripts/AA.luau",
+  "sourceSha256": "1afefbbd65de47f2735a91e442c7c127dae56f4550e4838ee27c6f0edb49da52",
+  "behavior": {
+    "runtimeProfile": "Separate from raw UI settings and persisted configuration",
+    "modes": [
+      "Gem Farm",
+      "Infinity Mansion",
+      "Story",
+      "Daily Challenge"
+    ],
+    "toggleCallbacks": "Only other One Click modes can be synchronized",
+    "manualEdits": "Preserved while One Click is on and after it stops",
+    "legacySettings": "Old OneClickBackup is restored once before UI initialization",
+    "execution": "Reuses existing gameplay workers through an effective runtime settings view"
+  },
+  "tests": {
+    "offlinePassed": 224,
+    "failed": 0,
+    "dexIsolatedPassed": 37,
+    "compile": "passed",
+    "coverage": [
+      "Enable and disable all four modes without changing saved manual settings",
+      "Exactly one effective join mode",
+      "Mode switching affects only One Click toggles",
+      "Manual edits survive stopping",
+      "Legacy backup restoration and saved-mode startup",
+      "Story difficulty and next-act command",
+      "Mansion furthest room and Hard difficulty",
+      "Daily lobby return",
+      "Gem wave-50 early exit with normal toggle off",
+      "Start and wave-skip votes with normal toggles off",
+      "Macro runtime pause without changing Macro toggle"
+    ]
+  },
+  "limitations": "Dex checks used isolated configuration and mocked gameplay endpoints; no live farming run was started or interrupted for this change."
+}

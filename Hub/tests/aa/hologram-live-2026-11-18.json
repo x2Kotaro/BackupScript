@@ -1,0 +1,224 @@
+{
+  "date": "2026-11-18",
+  "source": "Hub/Scripts/AA.luau",
+  "sourceSha256": "81f44f73bea0c05e24fc31d556f20616bc90296ede636dd0a0f50f2597b32914",
+  "account": "winzy001z",
+  "place": 14229839966,
+  "job": "ff81a352-6737-4c6a-b864-84ad16e6a110",
+  "level": "namek_level_1",
+  "map": "namek_cartoon",
+  "method": "Real client/server placement through actual AutoLoop and QuickPlace. Test copy disables settings writes, webhook sending, automatic joining and map writes; UI library loaded from repository. Normal mode tested in Manual and Auto. Production placement functions unchanged apart from whitespace in validation callback.",
+  "baseline": {
+    "intentionalCollision": {
+      "message": "Cannot place unit here!",
+      "ok": true,
+      "result": "nil",
+      "newUnits": 0
+    },
+    "regressionBefore": {
+      "passed": 166,
+      "failed": 8
+    },
+    "note": "Audited geometry overlap is conservative: a road-overlap sample was accepted by the server. Such overlap was not treated as proof of server rejection."
+  },
+  "checks": {
+    "normalPlacementAccepted": true,
+    "autoPlacementAccepted": true,
+    "allAutoFootprintsInsideCircle": true,
+    "repeatedCopiesAccepted": true,
+    "tooSmallZoneReturnsNoPoint": true
+  },
+  "tests": {
+    "offlinePassed": 174,
+    "offlineFailed": 0,
+    "newFocusedChecks": 23,
+    "compile": "passed"
+  },
+  "attempts": [
+    {
+      "at": 17795.303017625003,
+      "position": [
+        -2968.699951171875,
+        91.80620574951172,
+        -730.7999877929688
+      ],
+      "id": "guts_berserker",
+      "mode": "Normal Hologram",
+      "accepted": true
+    },
+    {
+      "at": 17800.385032833336,
+      "position": [
+        -2982.199951171875,
+        89.19194030761719,
+        -703.7999877929688
+      ],
+      "id": "speedwagon",
+      "mode": "Normal Hologram",
+      "accepted": true
+    },
+    {
+      "at": 17839.51854745834,
+      "zone": {
+        "path": 100,
+        "footprintInside": true,
+        "radius": 16,
+        "kind": "Farm",
+        "gap": 8.178750991821289,
+        "unitRadius": 5
+      },
+      "id": "bulma",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2865.199951171875,
+        91.84353637695312,
+        -757.7999877929688
+      ],
+      "accepted": true
+    },
+    {
+      "at": 17840.334580208335,
+      "zone": {
+        "path": 67,
+        "footprintInside": true,
+        "radius": 18,
+        "kind": "Air",
+        "gap": 9.001846313476562,
+        "unitRadius": 1.865
+      },
+      "id": "bee_girl_evolved",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2905.699951171875,
+        94.39076232910156,
+        -717.2999877929688
+      ],
+      "accepted": true
+    },
+    {
+      "at": 17841.535582416676,
+      "zone": {
+        "path": 67,
+        "footprintInside": true,
+        "radius": 18,
+        "kind": "Air",
+        "gap": 4.518973350524902,
+        "unitRadius": 1.865
+      },
+      "id": "leafa_evolved",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2905.699951171875,
+        91.80620574951172,
+        -721.7999877929688
+      ],
+      "accepted": true
+    },
+    {
+      "at": 17860.16209912501,
+      "zone": {
+        "path": 29,
+        "footprintInside": true,
+        "radius": 17,
+        "kind": "Ground",
+        "gap": 12.017662048339844,
+        "unitRadius": 5
+      },
+      "id": "hoshino_2_evolved",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2969.347900390625,
+        91.80620574951172,
+        -715.5344848632812
+      ],
+      "accepted": true
+    },
+    {
+      "at": 17885.735315916667,
+      "zone": {
+        "path": 100,
+        "footprintInside": true,
+        "radius": 16,
+        "kind": "Farm",
+        "gap": 5.358497142791748,
+        "unitRadius": 3
+      },
+      "id": "speedwagon",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2854.871826171875,
+        91.84353637695312,
+        -755.4970703125
+      ],
+      "accepted": true
+    },
+    {
+      "at": 17893.531766250002,
+      "zone": {
+        "path": 100,
+        "footprintInside": true,
+        "radius": 16,
+        "kind": "Farm",
+        "gap": 10.51496410369873,
+        "unitRadius": 3
+      },
+      "id": "speedwagon",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2863.699951171875,
+        91.72053527832031,
+        -742.7999877929688
+      ],
+      "accepted": true
+    },
+    {
+      "at": 17894.314616333344,
+      "zone": {
+        "path": 67,
+        "footprintInside": true,
+        "radius": 18,
+        "kind": "Air",
+        "gap": 4.549382209777832,
+        "unitRadius": 1.865
+      },
+      "id": "leafa_evolved",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2905.699951171875,
+        91.80620574951172,
+        -730.7999877929688
+      ],
+      "accepted": true
+    },
+    {
+      "at": 17924.93416533334,
+      "zone": {
+        "path": 67,
+        "footprintInside": true,
+        "radius": 18,
+        "kind": "Air",
+        "gap": 5.972448825836182,
+        "unitRadius": 1.865
+      },
+      "id": "leafa_evolved",
+      "mode": "Hologram Auto Play",
+      "position": [
+        -2910.199951171875,
+        91.80620574951172,
+        -721.7999877929688
+      ],
+      "accepted": true
+    },
+    {
+      "at": 18055.58554033334,
+      "position": [
+        -2973.199951171875,
+        95.39076232910156,
+        -718.7999877929688
+      ],
+      "id": "bee_girl_evolved",
+      "mode": "Normal Hologram",
+      "accepted": true
+    }
+  ]
+}

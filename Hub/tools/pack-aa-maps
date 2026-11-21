@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Pack learned Anime Adventures map files into Scripts/AA.luau.
+
+Reads every <map>_<lanes>.json from the hub's Maps folder (Ground / Hill / Bad / Good,
+written by Event.LearnMap / Event.MapSave) and rewrites the block between
+`-- MAPPACK BEGIN` and `-- MAPPACK END` in AA.luau with one compact string per map.
+
+Format (decoded by Event.MapUnpack): a stream of variable-length numbers, 6 bits per char
+(alphabet below), low 5 bits = data, bit 5 = "more follows"; signed values are zigzagged.
+  Ground, Hill: x0 z0 (tenths) then per column: di (columns skipped + 1, 0 = end), segment count,
+    per segment: dj (rows from previous segment end), length, Y runs until the segment is full:
+    dy (hundredths, from the previous Y), repeat count
+  Good: count, then x y z (tenths / hundredths / tenths, zigzag)
+  Bad: count, then cell x z (zigzag)
+
+Usage: tools/pack-aa-maps [maps folder] [AA.luau]
+"""
+import json
+import os
+import re
+import sys
+
+ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-"
+STEP = 15  # grid step 1.5 studs in tenths
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAPS = os.path.expanduser("~/Opiumware/workspace/Valkyrie Hub/AnimeAdventures/Maps")
+SCRIPT = os.path.join(ROOT, "Scripts", "AA.luau")
+
+
+def zig(n):
+    return n * 2 if n >= 0 else -n * 2 - 1
+
+
+def put(out, n):
+    assert n >= 0
+    while True:
+        low = n & 31
+        n >>= 5
+        if n:
+            out.append(ALPHABET[low | 32])
+        else:
+            out.append(ALPHABET[low])
+            return
+
+
+def tenths(v):
+    return int(round(v * 10))
+
+
+def hundredths(v):
+    return int(round(v * 100))
+
+
+def pack_points(out, points):
+    if not points:
+        put(out, 0)
+        put(out, 0)
+        put(out, 0)
+        return
+    xs = sorted({tenths(p[0]) for p in points})
+    zs = sorted({tenths(p[2]) for p in points})
+    x0, z0 = xs[0], zs[0]
+    columns = {}
+    for p in points:
+        x, z = tenths(p[0]), tenths(p[2])
+        assert (x - x0) % STEP == 0 and (z - z0) % STEP == 0, ("off grid", p)
+        columns.setdefault((x - x0) // STEP, {})[(z - z0) // STEP] = hundredths(p[1])
+    put(out, zig(x0))
+    put(out, zig(z0))
+    last_i, last_y = -1, 0
+    for i in sorted(columns):
+        rows = columns[i]
+        js = sorted(rows)
+        segments = []
+        for j in js:
+            if segments and segments[-1][0] + segments[-1][1] == j:
+                segments[-1][1] += 1
+            else:
+                segments.append([j, 1])
+        put(out, i - last_i)
+        last_i = i
+        put(out, len(segments))
+        prev_end = 0
+        for start, length in segments:
+            put(out, start - prev_end)
+            put(out, length)
+            prev_end = start + length
+            runs = []
+            for j in range(start, start + length):
+                y = rows[j]
+                if runs and runs[-1][0] == y:
+                    runs[-1][1] += 1
+                else:
+                    runs.append([y, 1])
+            for y, count in runs:
+                put(out, zig(y - last_y))
+                put(out, count)
+                last_y = y
+    put(out, 0)
+
+
+def pack(data):
+    out = []
+    pack_points(out, data.get("Ground") or [])
+    pack_points(out, data.get("Hill") or [])
+    good = data.get("Good") or []
+    put(out, len(good))
+    for p in good:
+        put(out, zig(tenths(p[0])))
+        put(out, zig(hundredths(p[1])))
+        put(out, zig(tenths(p[2])))
+    bad = data.get("Bad") or []
+    put(out, len(bad))
+    for key in bad:
+        a, b = key.split(",")
+        put(out, zig(int(a)))
+        put(out, zig(int(b)))
+    return "".join(out)
+
+
+def main():
+    maps = sys.argv[1] if len(sys.argv) > 1 else MAPS
+    script = sys.argv[2] if len(sys.argv) > 2 else SCRIPT
+    lines = []
+    total = 0
+    for name in sorted(os.listdir(maps)):
+        if not name.endswith(".json") or name.endswith("_test.json"):
+            continue
+        with open(os.path.join(maps, name)) as f:
+            data = json.load(f)
+        if not isinstance(data.get("Ground"), list):
+            continue
+        packed = pack(data)
+        total += len(packed)
+        lines.append('    ["%s"] = "%s",' % (name[:-5], packed))
+        print("%-22s ground %6d  hill %5d  -> %7d chars" % (name[:-5], len(data["Ground"]), len(data.get("Hill") or []), len(packed)))
+    with open(script) as f:
+        source = f.read()
+    block = "-- MAPPACK BEGIN\nEvent.MapPack = {\n" + "\n".join(lines) + "\n}\n-- MAPPACK END"
+    source, count = re.subn(r"-- MAPPACK BEGIN\n.*?-- MAPPACK END", lambda _: block, source, flags=re.S)
+    if count != 1:
+        sys.exit("AA.luau has no MAPPACK block")
+    with open(script, "w") as f:
+        f.write(source)
+    print("%d maps, %d chars" % (len(lines), total))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#040508" />
+    <title>{{title}}</title>
+    <meta name="description" content="{{description}}" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/images/favicon-32x32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/FamiljenGroteskVariable_Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/MartianMono_Light.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/NeueHaasDisplay_Roman.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/PPEditorialNew_Ultralight.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="module" src="{{script}}"></script>
+  </head>
+  <body>
+    <!-- @include loader -->
+    <!-- @include header -->
+    <div id="page-content" style="opacity:0;visibility:hidden;pointer-events:none">
+      <main class="relative z-1 overflow-x-clip">
+{{content}}
+      </main>
+      <!-- @include footer -->
+    </div>
+    <!-- @include contact-popup -->
+  </body>
+</html>

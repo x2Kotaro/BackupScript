@@ -1,0 +1,12 @@
+{
+  "name": "valkyrie-relauncher-ui",
+  "private": true,
+  "scripts": {
+    "css": "tailwindcss -i styles/app.css -o ui/app.css --minify",
+    "css:watch": "tailwindcss -i styles/app.css -o ui/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "aa": {
+    "file": "AA.luau",
+    "slug": "aa"
+  },
+  "az": {
+    "file": "Anime-Zero.lua",
+    "slug": "anime-zero"
+  },
+  "aztest": {
+    "file": "Anime-Zero.lua",
+    "slug": "anime-zero-test"
+  },
+  "ctd": {
+    "file": "Cameraman-TD.luau",
+    "slug": "cameraman-tower-defense"
+  },
+  "gfc": {
+    "file": "GFC.lua",
+    "slug": "grow-a-chicken-fighter"
+  },
+  "gfckt": {
+    "file": "GFCKT.lua",
+    "slug": "grow-a-chicken-fighter-kaitan"
+  },
+  "haze": {
+    "file": "HazeSea.lua",
+    "slug": "haze-seas"
+  },
+  "kl": {
+    "file": "KingLegacy.lua",
+    "slug": "kinglegacy"
+  },
+  "kt": {
+    "file": "Anime-Zero-KT.lua",
+    "slug": "anime-zero-kaitan"
+  },
+  "loader": {
+    "file": "Loader.lua",
+    "slug": "loading"
+  },
+  "ltf": {
+    "file": "LTF.lua",
+    "slug": "ltf-lua"
+  },
+  "milenium": {
+    "file": "main.luau",
+    "slug": "milenium-lib"
+  },
+  "slayer": {
+    "file": "Slayer2.lua",
+    "slug": "slayer2"
+  },
+  "ste": {
+    "file": "STE.lua",
+    "slug": "steal-an-egg"
+  },
+  "whitelist_check": {
+    "file": "Loader.lua",
+    "slug": "loading"
+  }
+}

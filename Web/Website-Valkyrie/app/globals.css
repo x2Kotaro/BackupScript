@@ -1,0 +1,864 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* ══ Brand ══
+     The logo's three blues, darkest to lightest. Storefront accents use these
+     and nothing else; the back office maps its --bo-* accent onto them too. */
+  --brand-deep: #415faa;   /* 65,95,170 */
+  --brand: #23afdc;        /* 35,175,220 */
+  --brand-soft: #6ec8d2;   /* 110,200,210 */
+  --brand-btn-gradient: linear-gradient(120deg, #3b5694 0%, #2690b8 60%, #4ea3b3 100%);
+  --brand-gradient: linear-gradient(135deg, #415faa 0%, #23afdc 55%, #6ec8d2 100%);
+  --brand-text-gradient: linear-gradient(90deg, #23afdc 0%, #6ec8d2 55%, #8fd6dd 100%);
+  --site-bg: #070a12;
+
+  /* Custom dark theme colors for Valkyrie Hub */
+  --dark-900: #08090a;
+  --dark-800: #090a0d;
+  --dark-700: #0c0c0f;
+  --dark-600: #111214;
+  --dark-500: #18191c;
+  --dark-400: #18181b;
+  --dark-300: #21222c;
+  --dark-200: #22242b;
+
+  /* ══ Back office (--bo-*) ══
+     Monochrome token scale for the admin area. Dark-mode defaults live here so
+     screens rendered outside the dashboard shell (2FA gate, route loaders)
+     resolve them too; the dashboard re-declares the same names per theme. */
+  --bo-accent: #ffffff;
+  --bo-accent-hover: #e4e4e7;
+  --bo-accent-contrast: #09090b;
+  --bo-tone-faint-bg: rgba(255, 255, 255, 0.03);
+  --bo-tone-soft-bg: rgba(255, 255, 255, 0.06);
+  --bo-tone-strong-bg: rgba(255, 255, 255, 0.10);
+  --bo-tone-stronger-bg: rgba(255, 255, 255, 0.16);
+  --bo-tone-soft-border: rgba(255, 255, 255, 0.14);
+  --bo-tone-strong-border: rgba(255, 255, 255, 0.30);
+  --bo-focus-border: rgba(255, 255, 255, 0.55);
+  --bo-chart-line: #ffffff;
+  --bo-chart-line-alt: #71717a;
+
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.145 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --border: oklch(0.269 0 0);
+  --input: oklch(0.269 0 0);
+  --ring: oklch(0.439 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.269 0 0);
+  --sidebar-ring: oklch(0.439 0 0);
+}
+
+/* ══ Section typography ══
+   One scale for every landing-page section, so headings stop drifting between
+   2.5rem/2.6rem and semibold/bold. Prompt — not the Chakra Petch used by the
+   wordmark — because these headings are Thai and Chakra Petch has no Thai
+   glyphs; setting it would silently fall back and lose the weight. */
+.section-title {
+  font-size: clamp(1.75rem, 4.4vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.section-subtitle {
+  max-width: 46ch;
+  margin: 0.75rem auto 0;
+  color: #8d8e93;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.8;
+}
+
+/* Card heading inside a section — one step down from .section-title. */
+.card-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.card-text {
+  color: #8d8e93;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.75;
+}
+
+/* ══ Site navigation ══
+   Full-width bar, 78px tall. It stays `fixed` rather than sitting in flow
+   because every page already reserves its own top padding (pt-20 / pt-28)
+   from when the navbar was a floating pill — keeping it out of flow means
+   those pages need no change. */
+.font-line {
+  font-family: var(--font-line-seed), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  width: 100%;
+  background: transparent;
+  transition: background .25s ease, backdrop-filter .25s ease, border-color .25s ease;
+  border-bottom: 1px solid transparent;
+}
+
+.topbar.is-scrolled {
+  background: rgba(11, 12, 14, .8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: rgba(255, 255, 255, .075);
+}
+
+.navbar {
+  height: 78px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.brand {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 193px;
+  transition: opacity .2s ease;
+}
+
+.brand:hover {
+  opacity: .78;
+}
+
+.brand img {
+  width: 47px;
+  height: 47px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 13px rgba(255, 255, 255, .08));
+}
+
+.brand-name strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.brand-name small {
+  color: #85868b;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .48em;
+  margin-top: 7px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-links a {
+  position: relative;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8d8e93;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color .2s ease, background .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.nav-links a:hover {
+  color: #e7e7e9;
+  background: rgba(255, 255, 255, .035);
+  transform: translateY(-1px);
+}
+
+.nav-links a.active {
+  color: #f5f5f6;
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(255, 255, 255, .075);
+}
+
+.nav-links a.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -19px;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: #eaeaec;
+  box-shadow: 0 0 14px rgba(255, 255, 255, .55);
+  transform: translateX(-50%);
+}
+
+.nav-links svg,
+.discord-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 15px;
+  min-width: 250px;
+}
+
+.online-indicator {
+  color: #737479;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.online-indicator i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #56a27f;
+  box-shadow: 0 0 9px rgba(86, 162, 127, .7);
+}
+
+.discord-button {
+  height: 39px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ededee;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .045));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .06), 0 8px 25px rgba(0, 0, 0, .25);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .2s, border-color .2s, transform .2s;
+}
+
+.discord-button:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, .13);
+  border-color: rgba(255, 255, 255, .25);
+}
+
+.mobile-discord,
+.menu-toggle,
+.drawer-account {
+  display: none;
+}
+
+/* Profile trigger sits where the login button would be, so it inherits the
+   same 39px rhythm as .discord-button. */
+.profile-trigger {
+  width: 39px;
+  height: 39px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: border-color .2s, transform .2s;
+}
+
+.profile-trigger:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, .35);
+}
+
+.profile-trigger img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 1040px) {
+  .navbar {
+    gap: 15px;
+  }
+
+  .brand {
+    min-width: auto;
+  }
+
+  .brand-name {
+    display: none;
+  }
+
+  .nav-actions {
+    min-width: auto;
+  }
+
+  .online-indicator {
+    display: none;
+  }
+
+  .nav-links a {
+    padding: 0 11px;
+  }
+}
+
+@media (max-width: 760px) {
+  .navbar {
+    height: 68px;
+    padding: 0 18px;
+  }
+
+  .brand img {
+    width: 43px;
+    height: 43px;
+  }
+
+  .brand-name {
+    display: flex;
+  }
+
+  .nav-actions>.discord-button {
+    display: none;
+  }
+
+  .menu-toggle {
+    width: 41px;
+    height: 41px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .11);
+    border-radius: 9px;
+    display: grid;
+    place-content: center;
+    gap: 6px;
+    color: white;
+    background: rgba(255, 255, 255, .045);
+    cursor: pointer;
+  }
+
+  .menu-toggle span {
+    width: 17px;
+    height: 1px;
+    display: block;
+    background: currentColor;
+    transition: transform .25s ease;
+  }
+
+  .menu-toggle.is-open span:first-child {
+    transform: translateY(3.5px) rotate(45deg);
+  }
+
+  .menu-toggle.is-open span:last-child {
+    transform: translateY(-3.5px) rotate(-45deg);
+  }
+
+  .nav-drawer {
+    position: absolute;
+    top: 68px;
+    left: 0;
+    right: 0;
+    padding: 12px 18px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+    background: rgba(6, 7, 8, .97);
+    box-shadow: 0 30px 60px rgba(0, 0, 0, .45);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: opacity .22s ease, visibility .22s ease, transform .22s ease;
+  }
+
+  .nav-drawer.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  .nav-links {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .nav-links a {
+    min-height: 49px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+
+  .nav-links a.active::after {
+    left: 0;
+    top: 13px;
+    bottom: 13px;
+    width: 2px;
+    height: auto;
+    transform: none;
+  }
+
+  .mobile-discord {
+    display: flex;
+    width: 100%;
+    margin-top: 10px;
+    justify-content: space-between;
+  }
+
+  /* Account rows only exist in the drawer on small screens — on desktop the
+     same links live in the profile dropdown. */
+  .drawer-account {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, .08);
+  }
+}
+
+@theme inline {
+  --font-prompt: var(--font-line-seed), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-line-seed), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  /* Highlighted text: white block, black letters. Gradient text fills with
+     transparent, so it needs its fill set back to show while selected. */
+  ::selection {
+    background-color: #ffffff;
+    color: #000000;
+    -webkit-text-fill-color: #000000;
+  }
+
+  body {
+    background-color: var(--site-bg);
+    color: white;
+    font-family: var(--font-line-seed), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Every heading on the site is semibold. Individual headings that still carry
+     a Tailwind weight class override this, so those are set to font-semibold at
+     the call site too — this rule covers the ones with no explicit weight. */
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 600;
+  }
+}
+
+/* Scroll reveals, staggers and route transitions are Framer Motion now —
+   see lib/motion.ts and components/motion/. Nothing animation-related for
+   those lives in this file any more. */
+
+.gradient-text {
+  background: linear-gradient(to bottom, #ffffff 0%, #ffffff 30%, rgba(255, 255, 255, 0.5) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Premium Background Effects */
+.grid-background {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image:
+    linear-gradient(to right, rgba(110, 200, 210, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(110, 200, 210, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center center;
+}
+
+/* Static half of the background glow — the drift is animated by
+   <MovingGlow /> (components/motion/moving-glow.tsx). No `filter: blur`: the
+   radial gradient is already soft, and a full-screen blur re-run on every
+   drift frame was the most expensive paint on the storefront. Only the
+   transform animates, on its own compositor layer. */
+.moving-glow {
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+      rgba(35, 175, 220, 0.09) 0%,
+      rgba(65, 95, 170, 0.05) 28%,
+      rgba(65, 95, 170, 0.015) 45%,
+      transparent 62%);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Marquee shell — the track is moved by <Marquee /> */
+.marquee-container {
+  overflow: hidden;
+  width: 100%;
+  max-width: 100vw;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+}
+
+.marquee-track {
+  display: flex;
+  gap: 0px;
+  width: max-content;
+  will-change: transform;
+}
+
+.marquee-set {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0px;
+}
+
+.marquee-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-shrink: 0;
+  padding: 0 4rem;
+  white-space: nowrap;
+  letter-spacing: -0.025em;
+}
+
+/* ══ Brand utilities ══
+   Split-colour headings: the accent half of a title takes the brand gradient
+   (`<span class="text-brand">HUB</span>`), the rest stays white. */
+.text-brand {
+  background-image: var(--brand-text-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Primary call to action: a flat brand-blue fill, no glow. */
+.btn-brand {
+  background-image: var(--brand-btn-gradient);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: scale 0.2s ease-in-out;
+}
+/* Purchase flow buttons: flat white with black text, no gradient,
+   no hover colour change. */
+.btn-buy {
+  background: #ffffff;
+  color: #000000;
+  transition: scale 0.2s ease-in-out;
+}
+.btn-buy:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: #71717a;
+  cursor: not-allowed;
+}
+.btn-brand:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  background-image: none;
+  color: #71717a;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ══ Bubble Buttons ══
+   Glossy 3D pill buttons. The primary one carries the brand gradient;
+   soft and danger stay glass. */
+.btn-bubble,
+.btn-bubble-soft,
+.btn-bubble-danger {
+  border: none;
+  border-radius: 9999px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform 0.3s cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 0.3s cubic-bezier(0.23, 1, 0.32, 1),
+    background 0.3s ease,
+    color 0.3s ease;
+  will-change: transform;
+}
+
+/* Square-ish variant for full-width rows where a pill looks off */
+.btn-bubble.btn-bubble-block,
+.btn-bubble-soft.btn-bubble-block,
+.btn-bubble-danger.btn-bubble-block {
+  border-radius: 1rem;
+}
+
+/* ── Primary: brand gradient bubble ──
+   Muted deep blue into blue into cyan, so it does not glare. The colour
+   holds on hover; dark drop shadow only, no glow. */
+.btn-bubble {
+  background-image: var(--brand-btn-gradient);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.15),
+    0 10px 24px -12px rgba(0, 0, 0, 0.9);
+  transition:
+    transform 0.3s cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 0.3s cubic-bezier(0.23, 1, 0.32, 1),
+    color 0.3s ease;
+}
+
+.btn-bubble:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.12),
+    0 16px 30px -14px rgba(0, 0, 0, 0.95);
+}
+
+.btn-bubble:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.3),
+    0 4px 10px -8px rgba(0, 0, 0, 0.9);
+}
+
+/* ── Secondary: dark glass bubble ── */
+.btn-bubble-soft {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 100%);
+  color: rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 10px 24px -12px rgba(0, 0, 0, 0.95);
+}
+
+.btn-bubble-soft:hover:not(:disabled) {
+  transform: translateY(-2px);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 16px 32px -14px rgba(0, 0, 0, 1);
+}
+
+.btn-bubble-soft:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* ── Destructive: red glass bubble ── */
+.btn-bubble-danger {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.22) 0%, rgba(239, 68, 68, 0.08) 100%);
+  color: #fca5a5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(239, 68, 68, 0.25),
+    0 10px 24px -12px rgba(0, 0, 0, 0.95);
+}
+
+.btn-bubble-danger:hover:not(:disabled) {
+  transform: translateY(-2px);
+  color: #fff;
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.4) 0%, rgba(239, 68, 68, 0.18) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 0 0 1px rgba(239, 68, 68, 0.4),
+    0 16px 32px -14px rgba(0, 0, 0, 1),
+    0 0 24px -8px rgba(239, 68, 68, 0.5);
+}
+
+.btn-bubble-danger:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(239, 68, 68, 0.3);
+}
+
+/* ── Destructive inside the back office: same weight, no hue ──
+   Danger reads through a hard outline + bright label instead of red. */
+.backoffice .btn-bubble-danger {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+  color: var(--bo-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.35),
+    0 0 0 1px var(--bo-tone-strong-border),
+    0 10px 24px -12px rgba(0, 0, 0, 0.95);
+}
+
+.backoffice .btn-bubble-danger:hover:not(:disabled) {
+  color: var(--bo-accent-contrast);
+  background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 16px 32px -14px rgba(0, 0, 0, 1);
+}
+
+.backoffice .btn-bubble-danger:active:not(:disabled) {
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+/* ── Disabled: flat, no depth ── */
+.btn-bubble:disabled,
+.btn-bubble-soft:disabled,
+.btn-bubble-danger:disabled {
+  background: rgba(255, 255, 255, 0.05);
+  background-image: none;
+  color: rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transform: none;
+  cursor: not-allowed;
+}
+
+/* ── Route transitions, scroll reveals and staggers ──
+   All Framer Motion now: <PageTransition>, <Reveal>, <Stagger>, <StaggerItem>.
+   Curves and durations live in lib/motion.ts, and reduced-motion is handled
+   globally by <MotionProvider> (`reducedMotion="user"`). */
+
+/* ── Scrollable area with no visible scrollbar ── */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Bubble star (rating) ── */
+.bubble-star {
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1), filter 0.3s ease;
+}
+
+.bubble-star:hover {
+  transform: translateY(-3px) scale(1.08);
+}
+
+.bubble-star:active {
+  transform: translateY(1px) scale(0.94);
+}
+
+.bubble-star.is-on svg {
+  filter: drop-shadow(0 4px 10px rgba(255, 255, 255, 0.45));
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .btn-bubble,
+  .btn-bubble-soft,
+  .btn-bubble-danger,
+  .bubble-star {
+    transition: none;
+  }
+
+  .btn-bubble:hover:not(:disabled),
+  .btn-bubble-soft:hover:not(:disabled),
+  .btn-bubble-danger:hover:not(:disabled),
+  .bubble-star:hover {
+    transform: none;
+  }
+}
+/* Navbar entrance: slide down from above the viewport on first paint. */
+@keyframes navbar-drop {
+  from { opacity: 0; transform: translateY(-120%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* `backwards`, not `both`, and no will-change: a lingering transform would make
+   the navbar the containing block for its position:fixed click-away overlays. */
+.navbar-drop {
+  animation: navbar-drop 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .navbar-drop { animation: none; }
+}

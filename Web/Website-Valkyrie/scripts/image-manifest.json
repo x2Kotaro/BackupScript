@@ -1,0 +1,32 @@
+[
+  {
+    "table": "product",
+    "id": "cms9zs2rc0001la045x0wtlv4",
+    "was": "720290f33c64504f3c6a205d152f99e3a4b910e7bb406d49a303dce4b5a3d06c",
+    "value": "/images/db/product-cms9zs2rc0001la045x0wtlv4-f3c26809ff.png"
+  },
+  {
+    "table": "product",
+    "id": "cms9zw59v0001jv04t4t4gi27",
+    "was": "3ae8e564bb2007dd40d9807183ebf793ae4adeef1d6f6365622b9a8ae0586060",
+    "value": "/images/db/product-cms9zw59v0001jv04t4t4gi27-cc9ba7c9ee.jpg"
+  },
+  {
+    "table": "product",
+    "id": "cmsrud4os0001k104fwe7xw6m",
+    "was": "0753e26fb571f21c0aeafb2820090f9153ad8bcf00299a11d1f0d5446b7727d4",
+    "value": "/images/db/product-cmsrud4os0001k104fwe7xw6m-9b7e0847ae.png"
+  },
+  {
+    "table": "product",
+    "id": "cmsulv66r0002jr04jpibsptd",
+    "was": "1ea797ed0c9bb3653adce21fa2a634ff3b98ea3adbf19b1fe094493c3ec8d43a",
+    "value": "/images/db/product-cmsulv66r0002jr04jpibsptd-0aa232048f.png"
+  },
+  {
+    "table": "category",
+    "id": "cms9y4i6l0002gt04nghhtudc",
+    "was": "12db25c506731bee5641b7e6e7f5c25c2dcae7efa1384d41600f77783fbaa1a3",
+    "value": "/images/db/category-cms9y4i6l0002gt04nghhtudc-dd71e721c6.png"
+  }
+]

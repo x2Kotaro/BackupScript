@@ -1,0 +1,301 @@
+{
+  "7ds": {
+    "cx": -89.87033271789551,
+    "cz": -257.88568115234375,
+    "id": "7ds_level_1",
+    "map": "Fabled Kingdom",
+    "size": 220,
+    "world": "7ds"
+  },
+  "amegakure": {
+    "cx": -38.07563400268555,
+    "cz": 12.881561279296875,
+    "id": "amegakure_level_1",
+    "map": "Rain Village",
+    "size": 215,
+    "world": "amegakure"
+  },
+  "aot": {
+    "cx": -3008.490966796875,
+    "cz": -698.5930480957031,
+    "id": "aot_level_1",
+    "map": "Walled City",
+    "size": 105,
+    "world": "aot"
+  },
+  "berserk": {
+    "cx": -262.8870849609375,
+    "cz": -6.354639053344727,
+    "id": "berserk_level_1",
+    "map": "Snowy Kingdom",
+    "size": 200,
+    "world": "berserk"
+  },
+  "bleach_legend": {
+    "cx": -169.22625350952148,
+    "cz": 538.8246154785156,
+    "id": "bleach_legend_1",
+    "map": "Spirit Town",
+    "size": 180,
+    "world": "bleach_legend"
+  },
+  "bsd": {
+    "cx": 1931.1499633789062,
+    "cz": -1523.6235961914062,
+    "id": "summer2_event",
+    "map": "Sky Aircraft",
+    "size": 210,
+    "world": "bsd"
+  },
+  "clover": {
+    "cx": -103.47473001480103,
+    "cz": -12.56190299987793,
+    "id": "clover_level_1",
+    "map": "Magic Hills",
+    "size": 230,
+    "world": "clover"
+  },
+  "csm_city": {
+    "cx": -351.15008544921875,
+    "cz": -576.4260559082031,
+    "id": "summer2_event",
+    "map": "Hellish City",
+    "size": 145,
+    "world": "csm_city"
+  },
+  "demonslayer": {
+    "cx": -2904.0081787109375,
+    "cz": -139.3461151123047,
+    "id": "demonslayer_level_1",
+    "map": "Snowy Town",
+    "size": 140,
+    "world": "demonslayer"
+  },
+  "demonslayer_raid": {
+    "cx": 56.53843975067139,
+    "cz": 348.27882385253906,
+    "id": "demonslayer_raid_1",
+    "map": "Nightmare Train",
+    "size": 190,
+    "world": "demonslayer_raid_1"
+  },
+  "dressrosa": {
+    "cx": 7.527225494384766,
+    "cz": -186.5042953491211,
+    "id": "dressrosa_level_1",
+    "map": "Puppet Island",
+    "size": 195,
+    "world": "dressrosa"
+  },
+  "eclipse": {
+    "cx": 9.277853012084961,
+    "cz": 31.646888732910156,
+    "id": "eclipse_portal",
+    "map": "Otherwordly Plane",
+    "size": 255,
+    "world": "eclipse"
+  },
+  "entertainment_district": {
+    "cx": -88.7522873878479,
+    "cz": -78.88992500305176,
+    "id": "entertainment_district_level_1",
+    "map": "Cursed Festival",
+    "size": 180,
+    "world": "entertainment_district"
+  },
+  "fate": {
+    "cx": -189.12970733642578,
+    "cz": -502.7059783935547,
+    "id": "fate_level_1",
+    "map": "Mountain Temple",
+    "size": 135,
+    "world": "fate"
+  },
+  "hueco": {
+    "cx": -191.50526428222656,
+    "cz": -705.5049438476562,
+    "id": "hueco_level_1",
+    "map": "Spirit World",
+    "size": 265,
+    "world": "hueco"
+  },
+  "hxhant": {
+    "cx": -146.01583099365234,
+    "cz": 2992.7833251953125,
+    "id": "hxhant_level_1",
+    "map": "Ant Kingdom",
+    "size": 175,
+    "world": "hxhant"
+  },
+  "jjk": {
+    "cx": 364.43824768066406,
+    "cz": -117.12217330932617,
+    "id": "jjk_level_1",
+    "map": "Haunted Academy",
+    "size": 130,
+    "world": "jjk"
+  },
+  "jojo": {
+    "cx": -55.233471393585205,
+    "cz": -539.7537994384766,
+    "id": "jojo_level_1",
+    "map": "Space Center",
+    "size": 150,
+    "world": "jojo"
+  },
+  "kai_planet": {
+    "cx": -133.49782180786133,
+    "cz": -30.426177978515625,
+    "id": "kai_planet_level_1",
+    "map": "Sacred Planet",
+    "size": 210,
+    "world": "kai_planet"
+  },
+  "kontown": {
+    "cx": -12.0,
+    "cz": 50.0,
+    "id": "summer2_event",
+    "image": 139726948966462,
+    "map": "Adventurer Town",
+    "size": 190,
+    "world": "kontown"
+  },
+  "magnolia": {
+    "cx": -630.8809509277344,
+    "cz": -815.6820983886719,
+    "id": "magnolia_level_1",
+    "map": "Magic Town",
+    "size": 150,
+    "world": "magnolia"
+  },
+  "marineford": {
+    "cam": [
+      -2966.1106,
+      565.9404,
+      -50.55,
+      0,
+      0.8192,
+      -0.5736,
+      0,
+      0.5736,
+      0.8192,
+      1,
+      0,
+      0
+    ],
+    "crop": 0.849624060150376,
+    "cx": -2587.550048828125,
+    "cz": -50.54999923706055,
+    "fov": 20,
+    "id": "marineford_level_1",
+    "map": "Navy Bay",
+    "size": 195,
+    "view": "tilt55 from -X (base ship side)",
+    "world": "marineford",
+    "y": 25.3
+  },
+  "mha": {
+    "cx": -61.267385959625244,
+    "cz": 45.56224298477173,
+    "id": "mha_level_1",
+    "map": "Ruined City",
+    "size": 150,
+    "world": "mha"
+  },
+  "morioh": {
+    "cx": -560.3313903808594,
+    "cz": -144.2600555419922,
+    "id": "morioh_level_1",
+    "map": "Strange Town",
+    "size": 205,
+    "world": "morioh"
+  },
+  "namek": {
+    "cx": -2910.91064453125,
+    "cz": -711.5346374511719,
+    "id": "namek_level_1",
+    "map": "Planet Greenie",
+    "size": 120,
+    "world": "namek"
+  },
+  "naruto": {
+    "cx": -885.4159240722656,
+    "cz": 299.91529846191406,
+    "id": "naruto_level_1",
+    "map": "Sand Village",
+    "size": 130,
+    "world": "naruto"
+  },
+  "opm": {
+    "cx": -294.9655532836914,
+    "cz": 1383.2012329101562,
+    "id": "opm_level_1",
+    "map": "Alien Spaceship",
+    "size": 155,
+    "world": "opm"
+  },
+  "overlord": {
+    "cx": 209.81553268432617,
+    "cz": -9.436779022216797,
+    "id": "overlord_level_1",
+    "map": "Dungeon Throne",
+    "size": 180,
+    "world": "overlord"
+  },
+  "sao": {
+    "cx": 113.81312274932861,
+    "cz": 20.143654108047485,
+    "id": "sao_level_1",
+    "map": "Virtual Dungeon",
+    "size": 180,
+    "world": "sao"
+  },
+  "shibuya": {
+    "cx": 299.78836822509766,
+    "cz": -1186.9065551757812,
+    "id": "shibuya_level_1",
+    "map": "Shibuya District",
+    "size": 225,
+    "world": "shibuya"
+  },
+  "skypiea": {
+    "cx": -1780.4865112304688,
+    "cz": -219.579,
+    "id": "skypiea_portal",
+    "map": "Sky Island",
+    "size": 279.3,
+    "world": "skypiea"
+  },
+  "tokyo_ghoul": {
+    "cx": -2939.5419921875,
+    "cz": -82.6732177734375,
+    "id": "tokyoghoul_level_1",
+    "map": "Fiend City",
+    "size": 155,
+    "world": "tokyo_ghoul"
+  },
+  "uchiha": {
+    "cx": 255.35906219482422,
+    "cz": -546.6435089111328,
+    "id": "uchiha_level_1",
+    "map": "Storm Hideout",
+    "size": 175,
+    "world": "uchiha"
+  },
+  "west_city": {
+    "cx": -2325.0784912109375,
+    "cz": -67.93007850646973,
+    "id": "west_city_raid",
+    "map": "Future City",
+    "size": 160,
+    "world": "west_city"
+  },
+  "west_city_frieza": {
+    "cx": -2325.0784912109375,
+    "cz": -61.760026931762695,
+    "id": "west_city_frieza_level_1",
+    "map": "Future City (Tyrant's Invasion)",
+    "size": 150,
+    "world": "west_city_frieza"
+  }
+}

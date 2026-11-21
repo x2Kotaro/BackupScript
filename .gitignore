@@ -1,0 +1,20 @@
+# Local credentials and machine-specific files
+/Password/
+.DS_Store
+
+# Generated dependencies and build output
+node_modules/
+**/node_modules/
+**/target/
+**/.next/
+
+# Local environment and runtime caches
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+
+# Generated website build output
+/Web/Website-Valkyrie/dist/
+/Web/Trionn/dist/

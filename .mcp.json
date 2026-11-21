@@ -8,6 +8,11 @@
       "type": "stdio",
       "command": "/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP",
       "args": ["--stdio"]
+    },
+    "rea": {
+      "type": "stdio",
+      "command": "rea",
+      "args": ["--mcp"]
     }
   }
 }

@@ -1,0 +1,37 @@
+{
+  "Desert": {
+    "cx": 451.373,
+    "cz": 351.373,
+    "file": "desert.png",
+    "size": 188.378,
+    "y": 615.429
+  },
+  "Toilet City": {
+    "cx": -16.05,
+    "cz": 446.345,
+    "file": "toilet_city.png",
+    "size": 161.919,
+    "y": -49.27
+  },
+  "Cameraman HQ": {
+    "file": "cameraman_hq.png",
+    "cx": -89.859,
+    "cz": 388.097,
+    "size": 118.108,
+    "y": 599.232
+  },
+  "Toilet HQ": {
+    "file": "toilet_hq.png",
+    "cx": 343.143,
+    "cz": -40.826,
+    "size": 288.887,
+    "y": -78.667
+  },
+  "Halloween Town": {
+    "file": "halloween_town.png",
+    "cx": -70.907,
+    "cz": 684.75,
+    "size": 183.974,
+    "y": 599.364
+  }
+}

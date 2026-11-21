@@ -1,0 +1,5222 @@
+[
+  {
+    "id": "ace",
+    "name": "Fire Fist",
+    "rarity": "Secret",
+    "file": "unit-fire-fist.webp",
+    "source": "https://anime-adventures.info/assets/img/u/ace.webp",
+    "model": "ace",
+    "kind": "inventory"
+  },
+  {
+    "id": "ainz",
+    "name": "Supreme Being",
+    "rarity": "Secret",
+    "file": "unit-supreme-being.webp",
+    "source": "https://anime-adventures.info/assets/img/u/ainz.webp",
+    "model": "ainz",
+    "kind": "inventory"
+  },
+  {
+    "id": "ainz_evolved",
+    "name": "Supreme Being (Sovereign)",
+    "rarity": "Secret",
+    "file": "unit-supreme-being-sovereign.webp",
+    "source": "https://anime-adventures.info/assets/img/u/ainz_evolved.webp",
+    "model": "ainz_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "aizen",
+    "name": "Illusionist",
+    "rarity": "Mythic",
+    "file": "unit-illusionist.webp",
+    "source": "existing",
+    "model": "aizen",
+    "kind": "inventory"
+  },
+  {
+    "id": "aizen_christmas",
+    "name": "Illusionist (Transcended)",
+    "rarity": "Secret",
+    "file": "unit-illusionist-transcended.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aizen_christmas.webp",
+    "model": "aizen_christmas",
+    "kind": "inventory"
+  },
+  {
+    "id": "aizen_chrys",
+    "name": "Illusionist (Chrysalis)",
+    "rarity": "Mythic",
+    "file": "unit-illusionist-chrysalis.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aizen_chrys.webp",
+    "model": "aizen_chrys",
+    "kind": "inventory"
+  },
+  {
+    "id": "aizen_evolved",
+    "name": "Illusionist (Betrayal)",
+    "rarity": "Mythic",
+    "file": "unit-illusionist-betrayal.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aizen_evolved.webp",
+    "model": "aizen_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "aizen_hog",
+    "name": "Illusionist (Fusion)",
+    "rarity": "Mythic",
+    "file": "unit-illusionist-fusion.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aizen_hog.webp",
+    "model": "aizen_hog",
+    "kind": "inventory"
+  },
+  {
+    "id": "aizen_hog_evolved",
+    "name": "Illusionist (Final)",
+    "rarity": "Mythic",
+    "file": "unit-illusionist-final.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aizen_hog_evolved.webp",
+    "model": "aizen_hog_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "akainu",
+    "name": "Magma",
+    "rarity": "Mythic",
+    "file": "unit-magma.webp",
+    "source": "https://anime-adventures.info/assets/img/u/akainu.webp",
+    "model": "akainu",
+    "kind": "inventory"
+  },
+  {
+    "id": "akainu_evolved",
+    "name": "Captain Magma",
+    "rarity": "Mythic",
+    "file": "unit-captain-magma.webp",
+    "source": "https://anime-adventures.info/assets/img/u/akainu_evolved.webp",
+    "model": "akainu",
+    "kind": "inventory"
+  },
+  {
+    "id": "akaza_unit",
+    "name": "Martial Demon",
+    "rarity": "Legendary",
+    "file": "unit-martial-demon.webp",
+    "source": "https://anime-adventures.info/assets/img/u/akaza_unit.webp",
+    "model": "akaza_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "akaza_unit_evolved",
+    "name": "Martial Demon (Destruction)",
+    "rarity": "Mythic",
+    "file": "unit-martial-demon-destruction.webp",
+    "source": "https://anime-adventures.info/assets/img/u/akaza_unit_evolved.webp",
+    "model": "akaza_unit_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "akeno",
+    "name": "Azure Seraph",
+    "rarity": "Mythic",
+    "file": "unit-azure-seraph.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/b/ba/Akemy.png/revision/latest?cb=20250822214540",
+    "model": "akeno",
+    "kind": "inventory"
+  },
+  {
+    "id": "akeno_evolved",
+    "name": "Azure Seraph (Fallen Angel)",
+    "rarity": "Mythic",
+    "file": "unit-azure-seraph-fallen-angel.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/7/71/Akemy_%28Fallen_Angel%29.png/revision/latest?cb=20250823153916",
+    "model": "akeno",
+    "kind": "inventory"
+  },
+  {
+    "id": "aki",
+    "name": "Curse",
+    "rarity": "Mythic",
+    "file": "unit-curse.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aki.webp",
+    "model": "aki",
+    "kind": "inventory"
+  },
+  {
+    "id": "aki_evolved",
+    "name": "Curse (Contract)",
+    "rarity": "Mythic",
+    "file": "unit-curse-contract.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aki_evolved.webp",
+    "model": "aki",
+    "kind": "inventory"
+  },
+  {
+    "id": "akutagawa",
+    "name": "Black Dog",
+    "rarity": "Mythic",
+    "file": "unit-black-dog.webp",
+    "source": "https://anime-adventures.info/assets/img/u/akutagawa.webp",
+    "model": "akutagawa",
+    "kind": "inventory"
+  },
+  {
+    "id": "akutagawa_evolved",
+    "name": "Black Dog (HellHound)",
+    "rarity": "Mythic",
+    "file": "unit-black-dog-hellhound.webp",
+    "source": "https://anime-adventures.info/assets/img/u/akutagawa_evolved.webp",
+    "model": "akutagawa_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "albedo",
+    "name": "Cherub",
+    "rarity": "Mythic",
+    "file": "unit-cherub.webp",
+    "source": "existing",
+    "model": "albedo",
+    "kind": "inventory"
+  },
+  {
+    "id": "albedo_evolved",
+    "name": "Cherub (Queen)",
+    "rarity": "Mythic",
+    "file": "unit-cherub-queen.webp",
+    "source": "existing",
+    "model": "albedo",
+    "kind": "inventory"
+  },
+  {
+    "id": "all_might",
+    "name": "Prime Force",
+    "rarity": "Mythic",
+    "file": "unit-prime-force.webp",
+    "source": "https://anime-adventures.info/assets/img/u/all_might.webp",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "all_might_evolved",
+    "name": "Prime Force (Peace)",
+    "rarity": "Mythic",
+    "file": "unit-prime-force-peace.webp",
+    "source": "https://anime-adventures.info/assets/img/u/all_might_evolved.webp",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "alucard",
+    "name": "Dracula",
+    "rarity": "Secret",
+    "file": "unit-dracula.webp",
+    "source": "https://anime-adventures.info/assets/img/u/alucard.webp",
+    "model": "alucard",
+    "kind": "inventory"
+  },
+  {
+    "id": "alucard_evolved",
+    "name": "Dracula (Unholy King)",
+    "rarity": "Secret",
+    "file": "unit-dracula-unholy-king.webp",
+    "source": "Shared game character_model alucard: alucard",
+    "model": "alucard",
+    "kind": "inventory"
+  },
+  {
+    "id": "amon",
+    "name": "Amo",
+    "rarity": "Rare",
+    "file": "unit-amo.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/e/ee/Amon.webp/revision/latest?cb=20220828213913",
+    "model": "amon",
+    "kind": "inventory"
+  },
+  {
+    "id": "android21",
+    "name": "Artificial AAA",
+    "rarity": "Exclusive",
+    "file": "unit-artificial-aaa.webp",
+    "source": "https://anime-adventures.info/assets/img/u/android21.webp",
+    "model": "android21",
+    "kind": "inventory"
+  },
+  {
+    "id": "angel_devil",
+    "name": "Paragon",
+    "rarity": "Mythic",
+    "file": "unit-paragon.webp",
+    "source": "https://anime-adventures.info/assets/img/u/angel_devil.webp",
+    "model": "angel_devil",
+    "kind": "inventory"
+  },
+  {
+    "id": "angel_devil_evolved",
+    "name": "Paragon (Devil)",
+    "rarity": "Mythic",
+    "file": "unit-paragon-devil.webp",
+    "source": "https://anime-adventures.info/assets/img/u/angel_devil_evolved.webp",
+    "model": "angel_devil_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "aokiji",
+    "name": "Frost Navy",
+    "rarity": "Mythic",
+    "file": "unit-frost-navy.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aokiji.webp",
+    "model": "aokiji",
+    "kind": "inventory"
+  },
+  {
+    "id": "aokiji_evolved",
+    "name": "Frost Navy (Blue Pigeon)",
+    "rarity": "Mythic",
+    "file": "unit-frost-navy-blue-pigeon.webp",
+    "source": "https://anime-adventures.info/assets/img/u/aokiji_evolved.webp",
+    "model": "aokiji",
+    "kind": "inventory"
+  },
+  {
+    "id": "aqua",
+    "name": "Water Goddess",
+    "rarity": "Mythic",
+    "file": "unit-water-goddess.webp",
+    "source": "existing",
+    "model": "aqua",
+    "kind": "inventory"
+  },
+  {
+    "id": "aqua_evolved",
+    "name": "Water Goddess (Holy)",
+    "rarity": "Mythic",
+    "file": "unit-water-goddess-holy.webp",
+    "source": "existing",
+    "model": "aqua",
+    "kind": "inventory"
+  },
+  {
+    "id": "archer",
+    "name": "Faker",
+    "rarity": "Mythic",
+    "file": "unit-faker.webp",
+    "source": "existing",
+    "model": "archer",
+    "kind": "inventory"
+  },
+  {
+    "id": "archer_evolved",
+    "name": "Faker (Hero's Soul)",
+    "rarity": "Mythic",
+    "file": "unit-faker-hero-s-soul.webp",
+    "source": "existing",
+    "model": "archer",
+    "kind": "inventory"
+  },
+  {
+    "id": "arima",
+    "name": "White Ghost",
+    "rarity": "Mythic",
+    "file": "unit-white-ghost.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/1/1f/Ariva.png/revision/latest?cb=20250207034743",
+    "model": "arima",
+    "kind": "inventory"
+  },
+  {
+    "id": "arima_evolved",
+    "name": "White Ghost (Reaper)",
+    "rarity": "Mythic",
+    "file": "unit-white-ghost-reaper.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/c/c5/Ariva_%28Reaper%29.png/revision/latest?cb=20250207034654",
+    "model": "arima",
+    "kind": "inventory"
+  },
+  {
+    "id": "armin",
+    "name": "Arlem",
+    "rarity": "Mythic",
+    "file": "unit-arlem.webp",
+    "source": "existing",
+    "model": "armin",
+    "kind": "inventory"
+  },
+  {
+    "id": "asta",
+    "name": "Magic Disbeliever",
+    "rarity": "Mythic",
+    "file": "unit-magic-disbeliever.webp",
+    "source": "existing",
+    "model": "asta",
+    "kind": "inventory"
+  },
+  {
+    "id": "asta_evolved",
+    "name": "Magic Disbeliever (Dark)",
+    "rarity": "Mythic",
+    "file": "unit-magic-disbeliever-dark.webp",
+    "source": "existing",
+    "model": "asta_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "asuna",
+    "name": "Gamer Girl",
+    "rarity": "Mythic",
+    "file": "unit-gamer-girl.webp",
+    "source": "existing",
+    "model": "asuna",
+    "kind": "inventory"
+  },
+  {
+    "id": "asuna_evolved",
+    "name": "Gamer Girl (Flash)",
+    "rarity": "Mythic",
+    "file": "unit-gamer-girl-flash.webp",
+    "source": "existing",
+    "model": "asuna",
+    "kind": "inventory"
+  },
+  {
+    "id": "atsushi",
+    "name": "Tiger",
+    "rarity": "Mythic",
+    "file": "unit-tiger.webp",
+    "source": "existing",
+    "model": "atsushi",
+    "kind": "inventory"
+  },
+  {
+    "id": "atsushi_evolved",
+    "name": "Tiger (Moonlight Beast)",
+    "rarity": "Mythic",
+    "file": "unit-tiger-moonlight-beast.webp",
+    "source": "existing",
+    "model": "atsushi_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "avdol",
+    "name": "Flamefeather",
+    "rarity": "Mythic",
+    "file": "unit-flamefeather.webp",
+    "source": "existing",
+    "model": "avdol",
+    "kind": "inventory"
+  },
+  {
+    "id": "avdol_evolved",
+    "name": "Flamefeather (Arcane Blaze)",
+    "rarity": "Mythic",
+    "file": "unit-flamefeather-arcane-blaze.webp",
+    "source": "existing",
+    "model": "avdol",
+    "kind": "inventory"
+  },
+  {
+    "id": "bakugou",
+    "name": "Explosion Hero",
+    "rarity": "Rare",
+    "file": "unit-explosion-hero.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "bakugou_2",
+    "name": "Explosion Hero (Bang)",
+    "rarity": "Mythic",
+    "file": "unit-explosion-hero-bang.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "bakugou_2_evolved",
+    "name": "Explosion Hero (Impact)",
+    "rarity": "Mythic",
+    "file": "unit-explosion-hero-impact.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "bambietta",
+    "name": "Bomb Angel",
+    "rarity": "Mythic",
+    "file": "unit-bomb-angel.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/c/c9/Bombietta.png/revision/latest?cb=20250416202723",
+    "model": "bambietta",
+    "kind": "inventory"
+  },
+  {
+    "id": "ban",
+    "name": "Crimson Thief",
+    "rarity": "Mythic",
+    "file": "unit-crimson-thief.webp",
+    "source": "existing",
+    "model": "ban",
+    "kind": "inventory"
+  },
+  {
+    "id": "ban_evolved",
+    "name": "Crimson Thief (Hunt)",
+    "rarity": "Mythic",
+    "file": "unit-crimson-thief-hunt.webp",
+    "source": "existing",
+    "model": "ban",
+    "kind": "inventory"
+  },
+  {
+    "id": "bang",
+    "name": "Waterfist",
+    "rarity": "Mythic",
+    "file": "unit-waterfist.webp",
+    "source": "existing",
+    "model": "bang",
+    "kind": "inventory"
+  },
+  {
+    "id": "bang_evolved",
+    "name": "Waterfist (White Tooth)",
+    "rarity": "Mythic",
+    "file": "unit-waterfist-white-tooth.webp",
+    "source": "existing",
+    "model": "bang",
+    "kind": "inventory"
+  },
+  {
+    "id": "bee_girl",
+    "name": "Honey",
+    "rarity": "Mythic",
+    "file": "unit-honey.webp",
+    "source": "existing",
+    "model": "bee_girl",
+    "kind": "inventory"
+  },
+  {
+    "id": "bee_girl_evolved",
+    "name": "Honey (Hive)",
+    "rarity": "Mythic",
+    "file": "unit-honey-hive.webp",
+    "source": "existing",
+    "model": "bee_girl",
+    "kind": "inventory"
+  },
+  {
+    "id": "blackbeard",
+    "name": "Blackhair",
+    "rarity": "Legendary",
+    "file": "unit-blackhair.webp",
+    "source": "existing",
+    "model": "blackbeard",
+    "kind": "inventory"
+  },
+  {
+    "id": "boa",
+    "name": "Heart Princess",
+    "rarity": "Mythic",
+    "file": "unit-heart-princess.webp",
+    "source": "existing",
+    "model": "boa",
+    "kind": "inventory"
+  },
+  {
+    "id": "boros",
+    "name": "Alien King",
+    "rarity": "Secret",
+    "file": "unit-alien-king.webp",
+    "source": "existing",
+    "model": "boros",
+    "kind": "inventory"
+  },
+  {
+    "id": "boros_evolved",
+    "name": "Lord Alien King",
+    "rarity": "Secret",
+    "file": "unit-lord-alien-king.webp",
+    "source": "existing",
+    "model": "boros_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "boxxo",
+    "name": "Dispenser",
+    "rarity": "Exclusive",
+    "file": "unit-dispenser.webp",
+    "source": "existing",
+    "model": "boxxo",
+    "kind": "inventory"
+  },
+  {
+    "id": "broly",
+    "name": "Bro",
+    "rarity": "Mythic",
+    "file": "unit-bro.webp",
+    "source": "existing",
+    "model": "broly",
+    "kind": "inventory"
+  },
+  {
+    "id": "broly_evolved",
+    "name": "Super Bro",
+    "rarity": "Mythic",
+    "file": "unit-super-bro.webp",
+    "source": "existing",
+    "model": "broly_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "brook",
+    "name": "Skeleton",
+    "rarity": "Mythic",
+    "file": "unit-skeleton.webp",
+    "source": "existing",
+    "model": "brook",
+    "kind": "inventory"
+  },
+  {
+    "id": "brook_evolved",
+    "name": "Skeleton (Soul King)",
+    "rarity": "Mythic",
+    "file": "unit-skeleton-soul-king.webp",
+    "source": "existing",
+    "model": "brook",
+    "kind": "inventory"
+  },
+  {
+    "id": "buddha",
+    "name": "Enlightened",
+    "rarity": "Secret",
+    "file": "unit-enlightened.webp",
+    "source": "existing",
+    "model": "buddha",
+    "kind": "inventory"
+  },
+  {
+    "id": "buddha_evolved",
+    "name": "Enlightened (Nirvana)",
+    "rarity": "Secret",
+    "file": "unit-enlightened-nirvana.webp",
+    "source": "existing",
+    "model": "buddha",
+    "kind": "inventory"
+  },
+  {
+    "id": "buggy",
+    "name": "Stitches",
+    "rarity": "Exclusive",
+    "file": "unit-stitches.webp",
+    "source": "existing",
+    "model": "buggy",
+    "kind": "inventory"
+  },
+  {
+    "id": "bulma",
+    "name": "Bulby",
+    "rarity": "Legendary",
+    "file": "unit-bulby.webp",
+    "source": "existing",
+    "model": "bulma",
+    "kind": "inventory"
+  },
+  {
+    "id": "buu",
+    "name": "Bubblegum",
+    "rarity": "Secret",
+    "file": "unit-bubblegum.webp",
+    "source": "existing",
+    "model": "buu",
+    "kind": "inventory"
+  },
+  {
+    "id": "buu_evolved",
+    "name": "Bubblegum (Ultimate)",
+    "rarity": "Secret",
+    "file": "unit-bubblegum-ultimate.webp",
+    "source": "existing",
+    "model": "buu",
+    "kind": "inventory"
+  },
+  {
+    "id": "byakuya",
+    "name": "Lotus Samurai",
+    "rarity": "Epic",
+    "file": "unit-lotus-samurai.webp",
+    "source": "https://web.archive.org/web/20240531203632id_/https://static.wikia.nocookie.net/animeadventures/images/4/43/Bakayua.png/revision/latest",
+    "model": "byakuya",
+    "kind": "inventory"
+  },
+  {
+    "id": "caesar",
+    "name": "Julias",
+    "rarity": "Exclusive",
+    "file": "unit-julias.webp",
+    "source": "existing",
+    "model": "caesar",
+    "kind": "inventory"
+  },
+  {
+    "id": "caesarclown",
+    "name": "Gas",
+    "rarity": "Mythic",
+    "file": "unit-gas.webp",
+    "source": "existing",
+    "model": "caesarclown",
+    "kind": "inventory"
+  },
+  {
+    "id": "caesarclown_evolved",
+    "name": "Gas (Toxic)",
+    "rarity": "Mythic",
+    "file": "unit-gas-toxic.webp",
+    "source": "existing",
+    "model": "caesarclown",
+    "kind": "inventory"
+  },
+  {
+    "id": "carrot",
+    "name": "Bunny",
+    "rarity": "Mythic",
+    "file": "unit-bunny.webp",
+    "source": "existing",
+    "model": "carrot",
+    "kind": "inventory"
+  },
+  {
+    "id": "carrot_evolved",
+    "name": "Bunny (Night)",
+    "rarity": "Mythic",
+    "file": "unit-bunny-night.webp",
+    "source": "existing",
+    "model": "carrot_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "cell_imperfect",
+    "name": "Experiment X (Imperfect)",
+    "rarity": "Epic",
+    "file": "unit-experiment-x-imperfect.webp",
+    "source": "existing",
+    "model": "cell_imperfect",
+    "kind": "inventory"
+  },
+  {
+    "id": "cell_perfect",
+    "name": "Experiment X (Perfect)",
+    "rarity": "Mythic",
+    "file": "unit-experiment-x-perfect.webp",
+    "source": "existing",
+    "model": "cell_perfect",
+    "kind": "inventory"
+  },
+  {
+    "id": "cell_semi_perfect",
+    "name": "Experiment X (Semi-Perfect)",
+    "rarity": "Legendary",
+    "file": "unit-experiment-x-semi-perfect.webp",
+    "source": "existing",
+    "model": "cell_semi_perfect",
+    "kind": "inventory"
+  },
+  {
+    "id": "cell_super_perfect",
+    "name": "Experiment X (SUPER PERFECT)",
+    "rarity": "Mythic",
+    "file": "unit-experiment-x-super-perfect.webp",
+    "source": "existing",
+    "model": "cell_super_perfect",
+    "kind": "inventory"
+  },
+  {
+    "id": "chad",
+    "name": "Brawler",
+    "rarity": "Mythic",
+    "file": "unit-brawler.webp",
+    "source": "existing",
+    "model": "chad",
+    "kind": "inventory"
+  },
+  {
+    "id": "chad_evolved",
+    "name": "Brawler (Soul)",
+    "rarity": "Mythic",
+    "file": "unit-brawler-soul.webp",
+    "source": "existing",
+    "model": "chad",
+    "kind": "inventory"
+  },
+  {
+    "id": "charmy",
+    "name": "Cotton",
+    "rarity": "Mythic",
+    "file": "unit-cotton.webp",
+    "source": "existing",
+    "model": "charmy",
+    "kind": "inventory"
+  },
+  {
+    "id": "charmy_evolved",
+    "name": "Cotton (Sheep)",
+    "rarity": "Mythic",
+    "file": "unit-cotton-sheep.webp",
+    "source": "existing",
+    "model": "charmy",
+    "kind": "inventory"
+  },
+  {
+    "id": "chihiro",
+    "name": "Vengeful Swordsman",
+    "rarity": "Secret",
+    "file": "unit-vengeful-swordsman.webp",
+    "source": "existing",
+    "model": "chihiro",
+    "kind": "inventory"
+  },
+  {
+    "id": "chihiro_evolved",
+    "name": "Vengeful Swordsman (Sky Reaver)",
+    "rarity": "Secret",
+    "file": "unit-vengeful-swordsman-sky-reaver.webp",
+    "source": "existing",
+    "model": "chihiro",
+    "kind": "inventory"
+  },
+  {
+    "id": "chika",
+    "name": "Spirit Sniper",
+    "rarity": "Mythic",
+    "file": "unit-spirit-sniper.webp",
+    "source": "existing",
+    "model": "chika",
+    "kind": "inventory"
+  },
+  {
+    "id": "chika_evolved",
+    "name": "Spirit Sniper (Prodigy)",
+    "rarity": "Mythic",
+    "file": "unit-spirit-sniper-prodigy.webp",
+    "source": "existing",
+    "model": "chika",
+    "kind": "inventory"
+  },
+  {
+    "id": "chuya",
+    "name": "Gravity Mage",
+    "rarity": "Mythic",
+    "file": "unit-gravity-mage.webp",
+    "source": "existing",
+    "model": "chuya",
+    "kind": "inventory"
+  },
+  {
+    "id": "chuya_evolved",
+    "name": "Gravity Mage (Void)",
+    "rarity": "Mythic",
+    "file": "unit-gravity-mage-void.webp",
+    "source": "existing",
+    "model": "chuya",
+    "kind": "inventory"
+  },
+  {
+    "id": "cid",
+    "name": "Umbra",
+    "rarity": "Secret",
+    "file": "unit-umbra.webp",
+    "source": "existing",
+    "model": "cid",
+    "kind": "inventory"
+  },
+  {
+    "id": "cid_evolved",
+    "name": "Umbra (Nuclear)",
+    "rarity": "Secret",
+    "file": "unit-umbra-nuclear.webp",
+    "source": "existing",
+    "model": "cid",
+    "kind": "inventory"
+  },
+  {
+    "id": "conrad",
+    "name": "Connor",
+    "rarity": "Mythic",
+    "file": "unit-connor.webp",
+    "source": "existing",
+    "model": "conrad",
+    "kind": "inventory"
+  },
+  {
+    "id": "conrad_evolved",
+    "name": "Connor (Wizard King)",
+    "rarity": "Mythic",
+    "file": "unit-connor-wizard-king.webp",
+    "source": "existing",
+    "model": "conrad",
+    "kind": "inventory"
+  },
+  {
+    "id": "cooler",
+    "name": "Fridge",
+    "rarity": "Mythic",
+    "file": "unit-fridge.webp",
+    "source": "existing",
+    "model": "cooler",
+    "kind": "inventory"
+  },
+  {
+    "id": "cranel",
+    "name": "Player",
+    "rarity": "Mythic",
+    "file": "unit-player.webp",
+    "source": "existing",
+    "model": "cranel",
+    "kind": "inventory"
+  },
+  {
+    "id": "cranel_evolved",
+    "name": "Player (Argus)",
+    "rarity": "Mythic",
+    "file": "unit-player-argus.webp",
+    "source": "existing",
+    "model": "cranel",
+    "kind": "inventory"
+  },
+  {
+    "id": "crocodile",
+    "name": "Sandy",
+    "rarity": "Epic",
+    "file": "unit-sandy.webp",
+    "source": "https://web.archive.org/web/20230430163444id_/https://static.wikia.nocookie.net/animeadventures/images/8/80/Croc.png/revision/latest/scale-to-width-down/100?cb=20220904112028",
+    "model": "crocodile",
+    "kind": "inventory"
+  },
+  {
+    "id": "dabi",
+    "name": "Scorch",
+    "rarity": "Legendary",
+    "file": "unit-scorch.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "daki",
+    "name": "Saka",
+    "rarity": "Secret",
+    "file": "unit-saka.webp",
+    "source": "existing",
+    "model": "daki",
+    "kind": "inventory"
+  },
+  {
+    "id": "daki_evolved",
+    "name": "Saka (Ribbon)",
+    "rarity": "Secret",
+    "file": "unit-saka-ribbon.webp",
+    "source": "existing",
+    "model": "daki",
+    "kind": "inventory"
+  },
+  {
+    "id": "darkness",
+    "name": "Armored Crusader",
+    "rarity": "Mythic",
+    "file": "unit-armored-crusader.webp",
+    "source": "existing",
+    "model": "darkness",
+    "kind": "inventory"
+  },
+  {
+    "id": "darkness_evolved",
+    "name": "Armored Crusader (Noble)",
+    "rarity": "Mythic",
+    "file": "unit-armored-crusader-noble.webp",
+    "source": "existing",
+    "model": "darkness",
+    "kind": "inventory"
+  },
+  {
+    "id": "dazai",
+    "name": "InHuman",
+    "rarity": "Secret",
+    "file": "unit-inhuman.webp",
+    "source": "existing",
+    "model": "dazai",
+    "kind": "inventory"
+  },
+  {
+    "id": "dazai_evolved",
+    "name": "InHuman (Nullifier)",
+    "rarity": "Secret",
+    "file": "unit-inhuman-nullifier.webp",
+    "source": "existing",
+    "model": "dazai",
+    "kind": "inventory"
+  },
+  {
+    "id": "deku",
+    "name": "Verdant Hero",
+    "rarity": "Rare",
+    "file": "unit-verdant-hero.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "deku_vigilante",
+    "name": "Verdant Hero (String)",
+    "rarity": "Mythic",
+    "file": "unit-verdant-hero-string.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "deku_vigilante_evolved",
+    "name": "Verdant Hero (Dark)",
+    "rarity": "Mythic",
+    "file": "unit-verdant-hero-dark.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "demiurge",
+    "name": "Lucifer",
+    "rarity": "Mythic",
+    "file": "unit-lucifer.webp",
+    "source": "existing",
+    "model": "demiurge",
+    "kind": "inventory"
+  },
+  {
+    "id": "demiurge_evolved",
+    "name": "Lucifer (Demon Emperor)",
+    "rarity": "Mythic",
+    "file": "unit-lucifer-demon-emperor.webp",
+    "source": "existing",
+    "model": "demiurge",
+    "kind": "inventory"
+  },
+  {
+    "id": "denji",
+    "name": "Blade Beast",
+    "rarity": "Mythic",
+    "file": "unit-blade-beast.webp",
+    "source": "existing",
+    "model": "denji_chainsaw",
+    "kind": "inventory"
+  },
+  {
+    "id": "denji_evolved",
+    "name": "Blade Beast (Hybrid)",
+    "rarity": "Mythic",
+    "file": "unit-blade-beast-hybrid.webp",
+    "source": "existing",
+    "model": "denji_chainsaw",
+    "kind": "inventory"
+  },
+  {
+    "id": "denji_secret",
+    "name": "Blade Beast (Past)",
+    "rarity": "Secret",
+    "file": "unit-blade-beast-past.webp",
+    "source": "existing",
+    "model": "denji_chainsaw_secret",
+    "kind": "inventory"
+  },
+  {
+    "id": "diane",
+    "name": "Hammer Giantess",
+    "rarity": "Mythic",
+    "file": "unit-hammer-giantess.webp",
+    "source": "existing",
+    "model": "diane",
+    "kind": "inventory"
+  },
+  {
+    "id": "diane_evolved",
+    "name": "Hammer Giantess (Creation)",
+    "rarity": "Mythic",
+    "file": "unit-hammer-giantess-creation.webp",
+    "source": "existing",
+    "model": "diane",
+    "kind": "inventory"
+  },
+  {
+    "id": "diavolo",
+    "name": "Devil Boss",
+    "rarity": "Mythic",
+    "file": "unit-devil-boss.webp",
+    "source": "existing",
+    "model": "diavolo",
+    "kind": "inventory"
+  },
+  {
+    "id": "dio",
+    "name": "JIO",
+    "rarity": "Legendary",
+    "file": "unit-jio.webp",
+    "source": "https://web.archive.org/web/20240531203537id_/https://static.wikia.nocookie.net/animeadventures/images/e/ea/JIO.png/revision/latest",
+    "model": "dio",
+    "kind": "inventory"
+  },
+  {
+    "id": "dio_heaven",
+    "name": "JIO (Over Heaven)",
+    "rarity": "Secret",
+    "file": "unit-jio-over-heaven.webp",
+    "source": "existing",
+    "model": "dio_heaven",
+    "kind": "inventory"
+  },
+  {
+    "id": "doflamingo",
+    "name": "Stringy",
+    "rarity": "Secret",
+    "file": "unit-stringy.webp",
+    "source": "https://anime-adventures.info/assets/img/u/doflamingo.webp",
+    "model": "doflamingo",
+    "kind": "inventory"
+  },
+  {
+    "id": "doflamingo_evolved",
+    "name": "Stringy (Awakened)",
+    "rarity": "Secret",
+    "file": "unit-stringy-awakened.webp",
+    "source": "https://anime-adventures.info/assets/img/u/doflamingo_evolved.webp",
+    "model": "doflamingo",
+    "kind": "inventory"
+  },
+  {
+    "id": "dokuro",
+    "name": "Violentine",
+    "rarity": "Mythic",
+    "file": "unit-violentine.webp",
+    "source": "https://anime-adventures.info/assets/img/u/dokuro.webp",
+    "model": "dokuro",
+    "kind": "inventory"
+  },
+  {
+    "id": "dokuro_evolved",
+    "name": "Violentine (Brutal Angel)",
+    "rarity": "Mythic",
+    "file": "unit-violentine-brutal-angel.webp",
+    "source": "https://anime-adventures.info/assets/img/u/dokuro_evolved.webp",
+    "model": "dokuro",
+    "kind": "inventory"
+  },
+  {
+    "id": "dominico",
+    "name": "Weather",
+    "rarity": "Mythic",
+    "file": "unit-weather.webp",
+    "source": "https://anime-adventures.info/assets/img/u/dominico.webp",
+    "model": "dominico",
+    "kind": "inventory"
+  },
+  {
+    "id": "dominico_evolved",
+    "name": "Heavy Weather",
+    "rarity": "Mythic",
+    "file": "unit-heavy-weather.webp",
+    "source": "https://anime-adventures.info/assets/img/u/dominico_evolved.webp",
+    "model": "dominico",
+    "kind": "inventory"
+  },
+  {
+    "id": "elyssia",
+    "name": "Elyssia",
+    "rarity": "Mythic",
+    "file": "unit-elyssia.webp",
+    "source": "existing",
+    "model": "elyssia",
+    "kind": "inventory"
+  },
+  {
+    "id": "elyssia_eel",
+    "name": "Abyssal Eel",
+    "rarity": "Mythic",
+    "file": null,
+    "source": null,
+    "model": "elyssia_eel",
+    "kind": "summon",
+    "note": "Internal summon: zero placement cost and _hide_upgrade_on_spawn=true. Never appears in inventory, team, or unit drops; field rows do not show portraits."
+  },
+  {
+    "id": "elyssia_evolved",
+    "name": "Elyssia (Abyssal)",
+    "rarity": "Mythic",
+    "file": "unit-elyssia-abyssal.webp",
+    "source": "existing",
+    "model": "elyssia",
+    "kind": "inventory"
+  },
+  {
+    "id": "emilia",
+    "name": "Ice Lily",
+    "rarity": "Mythic",
+    "file": "unit-ice-lily.webp",
+    "source": "https://anime-adventures.info/assets/img/u/emilia.webp",
+    "model": "emilia",
+    "kind": "inventory"
+  },
+  {
+    "id": "endeavor",
+    "name": "Flame Hero",
+    "rarity": "Mythic",
+    "file": "unit-flame-hero.webp",
+    "source": "https://anime-adventures.info/assets/img/u/endeavor.webp",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "endeavor_evolved",
+    "name": "Flame Hero (Hellfire)",
+    "rarity": "Mythic",
+    "file": "unit-flame-hero-hellfire.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "enel",
+    "name": "Sky God",
+    "rarity": "Secret",
+    "file": "unit-sky-god.webp",
+    "source": "existing",
+    "model": "enel",
+    "kind": "inventory"
+  },
+  {
+    "id": "enel_evolved",
+    "name": "Sky God (Rumble)",
+    "rarity": "Secret",
+    "file": "unit-sky-god-rumble.webp",
+    "source": "existing",
+    "model": "enel",
+    "kind": "inventory"
+  },
+  {
+    "id": "enel_ship",
+    "name": "Storm Ark",
+    "rarity": "Mythic",
+    "file": "unit-storm-ark.webp",
+    "source": "Dex: Workspace.enel_ship.enel_ship, PlaceId 8304191830",
+    "model": "enel_ship",
+    "note": "Viewport snapshot of a clone; original model unchanged.",
+    "kind": "summon"
+  },
+  {
+    "id": "eren",
+    "name": "Usurper",
+    "rarity": "Legendary",
+    "file": "unit-usurper.webp",
+    "source": "existing",
+    "model": "attack_titan_smaller",
+    "kind": "inventory"
+  },
+  {
+    "id": "eren_final",
+    "name": "Usurper (Founder)",
+    "rarity": "Mythic",
+    "file": "unit-usurper-founder.webp",
+    "source": "existing",
+    "model": "eren_final",
+    "kind": "inventory"
+  },
+  {
+    "id": "ermes",
+    "name": "Hermy",
+    "rarity": "Mythic",
+    "file": "unit-hermy.webp",
+    "source": "existing",
+    "model": "ermes",
+    "kind": "inventory"
+  },
+  {
+    "id": "ermes_evolved",
+    "name": "Hermy (Duplicate)",
+    "rarity": "Mythic",
+    "file": "unit-hermy-duplicate.webp",
+    "source": "existing",
+    "model": "ermes",
+    "kind": "inventory"
+  },
+  {
+    "id": "erwin",
+    "name": "Commander",
+    "rarity": "Legendary",
+    "file": "unit-commander.webp",
+    "source": "existing",
+    "model": "erwin",
+    "kind": "inventory"
+  },
+  {
+    "id": "erza",
+    "name": "Elize",
+    "rarity": "Mythic",
+    "file": "unit-elize.webp",
+    "source": "existing",
+    "model": "erza",
+    "kind": "inventory"
+  },
+  {
+    "id": "erza_evolved__placeholder",
+    "name": "Elize (Random Equip)",
+    "rarity": "Mythic",
+    "file": "unit-elize-random-equip.webp",
+    "source": "Same Elize portrait with black RGB and preserved alpha, matching game _black_in_gui=true.",
+    "model": "erza_evolved__placeholder",
+    "kind": "placeholder"
+  },
+  {
+    "id": "erza_lightning",
+    "name": "Elize (Lightning)",
+    "rarity": "Mythic",
+    "file": "unit-elize-lightning.webp",
+    "source": "https://www.game.guide/images/anime-adventures/units/elize-lightning.webp",
+    "model": "erza_lightning",
+    "kind": "inventory"
+  },
+  {
+    "id": "erza_samurai",
+    "name": "Elize (True Soul)",
+    "rarity": "Mythic",
+    "file": "unit-elize-true-soul.webp",
+    "source": "existing",
+    "model": "erza_samurai",
+    "kind": "inventory"
+  },
+  {
+    "id": "erza_valkyrie",
+    "name": "Elize (Valkyrie)",
+    "rarity": "Mythic",
+    "file": "unit-elize-valkyrie.webp",
+    "source": "existing",
+    "model": "erza_valkyrie",
+    "kind": "inventory"
+  },
+  {
+    "id": "escanor",
+    "name": "Hubris (Day)",
+    "rarity": "Mythic",
+    "file": "unit-hubris-day.webp",
+    "source": "https://www.game.guide/images/anime-adventures/units/hubris-day.webp",
+    "model": "escanor",
+    "kind": "inventory"
+  },
+  {
+    "id": "escanor_evolved",
+    "name": "Hubris (The One)",
+    "rarity": "Mythic",
+    "file": "unit-hubris-the-one.webp",
+    "source": "existing",
+    "model": "escanor_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "escanor_weak",
+    "name": "Hubris (Night)",
+    "rarity": "Mythic",
+    "file": "unit-hubris-night.webp",
+    "source": "existing",
+    "model": "escanor_weak",
+    "kind": "inventory"
+  },
+  {
+    "id": "esdeath",
+    "name": "Ice Queen",
+    "rarity": "Secret",
+    "file": "unit-ice-queen.webp",
+    "source": "existing",
+    "model": "esdeath",
+    "kind": "inventory"
+  },
+  {
+    "id": "esdeath_evolved",
+    "name": "Ice Queen (Empire's Strongest)",
+    "rarity": "Secret",
+    "file": "unit-ice-queen-empire-s-strongest.webp",
+    "source": "existing",
+    "model": "esdeath",
+    "kind": "inventory"
+  },
+  {
+    "id": "eto",
+    "name": "Kyra",
+    "rarity": "Mythic",
+    "file": "unit-kyra.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/b/b3/Eta.png/revision/latest?cb=20250416203837",
+    "model": "eto",
+    "kind": "inventory"
+  },
+  {
+    "id": "eto_evolved",
+    "name": "Kyra (Bloodeye)",
+    "rarity": "Mythic",
+    "file": "unit-kyra-bloodeye.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/b/b8/Eta_%28One-Eye%29.png/revision/latest?cb=20250416211138",
+    "model": "eto",
+    "kind": "inventory"
+  },
+  {
+    "id": "evileye",
+    "name": "Crystal Rose",
+    "rarity": "Mythic",
+    "file": "unit-crystal-rose.webp",
+    "source": "existing",
+    "model": "evileye",
+    "kind": "inventory"
+  },
+  {
+    "id": "evileye_evolved",
+    "name": "Crystal Rose (Impact)",
+    "rarity": "Mythic",
+    "file": "unit-crystal-rose-impact.webp",
+    "source": "existing",
+    "model": "evileye",
+    "kind": "inventory"
+  },
+  {
+    "id": "feitan",
+    "name": "Spider",
+    "rarity": "Mythic",
+    "file": "unit-spider.webp",
+    "source": "existing",
+    "model": "feitan",
+    "kind": "inventory"
+  },
+  {
+    "id": "feitan_evolved",
+    "name": "Spider (Immolation)",
+    "rarity": "Mythic",
+    "file": "unit-spider-immolation.webp",
+    "source": "existing",
+    "model": "feitan",
+    "kind": "inventory"
+  },
+  {
+    "id": "femto",
+    "name": "Griffin (Darkness)",
+    "rarity": "Mythic",
+    "file": "unit-griffin-darkness.webp",
+    "source": "existing",
+    "model": "femto",
+    "kind": "inventory"
+  },
+  {
+    "id": "femto_egg",
+    "name": "Griffin (Ascension)",
+    "rarity": "Mythic",
+    "file": "unit-griffin-ascension.webp",
+    "source": "existing",
+    "model": "femto_egg",
+    "kind": "inventory"
+  },
+  {
+    "id": "frieren",
+    "name": "Elf Mage",
+    "rarity": "Mythic",
+    "file": "unit-elf-mage.webp",
+    "source": "existing",
+    "model": "frieren",
+    "kind": "inventory"
+  },
+  {
+    "id": "frieren_evolved",
+    "name": "Elf Mage (Aura)",
+    "rarity": "Mythic",
+    "file": "unit-elf-mage-aura.webp",
+    "source": "existing",
+    "model": "frieren",
+    "kind": "inventory"
+  },
+  {
+    "id": "frieza",
+    "name": "Tyrant (Final)",
+    "rarity": "Epic",
+    "file": "unit-tyrant-final.webp",
+    "source": "https://web.archive.org/web/20240531204045id_/https://static.wikia.nocookie.net/animeadventures/images/e/e1/Freezo_(Final).png/revision/latest",
+    "model": "frieza",
+    "kind": "inventory"
+  },
+  {
+    "id": "frieza_golden",
+    "name": "Golden Tyrant",
+    "rarity": "Mythic",
+    "file": "unit-golden-tyrant.webp",
+    "source": "existing",
+    "model": "frieza_golden",
+    "kind": "inventory"
+  },
+  {
+    "id": "frieza_golden_evolved",
+    "name": "Golden Tyrant (Emperor)",
+    "rarity": "Mythic",
+    "file": "unit-golden-tyrant-emperor.webp",
+    "source": "existing",
+    "model": "frieza_golden",
+    "kind": "inventory"
+  },
+  {
+    "id": "frieza_mecha",
+    "name": "Mecha Tyrant",
+    "rarity": "Legendary",
+    "file": "unit-mecha-tyrant.webp",
+    "source": "https://web.archive.org/web/20230430184120id_/https://static.wikia.nocookie.net/animeadventures/images/2/2e/Mecha_Freezo.png/revision/latest/scale-to-width-down/100?cb=20221002064051",
+    "model": "frieza_mecha",
+    "kind": "inventory"
+  },
+  {
+    "id": "fugo",
+    "name": "Toxic",
+    "rarity": "Mythic",
+    "file": "unit-toxic.webp",
+    "source": "Shared game character_model fugo: fugo_evolved",
+    "model": "fugo",
+    "kind": "inventory"
+  },
+  {
+    "id": "fugo_evolved",
+    "name": "Toxic (Rage)",
+    "rarity": "Mythic",
+    "file": "unit-toxic-rage.webp",
+    "source": "existing",
+    "model": "fugo",
+    "kind": "inventory"
+  },
+  {
+    "id": "fujitora",
+    "name": "Gravity",
+    "rarity": "Mythic",
+    "file": "unit-gravity.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/8/8b/Gravity_Navy.png/revision/latest?cb=20250413200321",
+    "model": "fujitora",
+    "kind": "inventory"
+  },
+  {
+    "id": "fujitora_evolved",
+    "name": "Gravity (Sage)",
+    "rarity": "Mythic",
+    "file": "unit-gravity-sage.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/5/5f/Gravity_Navy_%28Admiral%29.png/revision/latest?cb=20250413200333",
+    "model": "fujitora",
+    "kind": "inventory"
+  },
+  {
+    "id": "future_gohan",
+    "name": "Future Savior",
+    "rarity": "Exclusive",
+    "file": "unit-future-savior.webp",
+    "source": "existing",
+    "model": "future_gohan",
+    "kind": "inventory"
+  },
+  {
+    "id": "gaara",
+    "name": "Sand Ninja",
+    "rarity": "Epic",
+    "file": "unit-sand-ninja.webp",
+    "source": "https://web.archive.org/web/20240531203435id_/https://static.wikia.nocookie.net/animeadventures/images/e/ef/Gaaro.png/revision/latest",
+    "model": "gaara",
+    "kind": "inventory"
+  },
+  {
+    "id": "gabimaru",
+    "name": "Flower Ninja",
+    "rarity": "Mythic",
+    "file": "unit-flower-ninja.webp",
+    "source": "existing",
+    "model": "gabimaru",
+    "kind": "inventory"
+  },
+  {
+    "id": "gabimaru_evolved",
+    "name": "Flower Ninja (Austere Flame)",
+    "rarity": "Mythic",
+    "file": "unit-flower-ninja-austere-flame.webp",
+    "source": "existing",
+    "model": "gabimaru",
+    "kind": "inventory"
+  },
+  {
+    "id": "gajeel",
+    "name": "Blacksteel",
+    "rarity": "Legendary",
+    "file": "unit-blacksteel.webp",
+    "source": "https://web.archive.org/web/20230430182514id_/https://static.wikia.nocookie.net/animeadventures/images/f/fd/Gajule.png/revision/latest/scale-to-width-down/100?cb=20220921033021",
+    "model": "gajeel",
+    "kind": "inventory"
+  },
+  {
+    "id": "gaku",
+    "name": "Killstreak",
+    "rarity": "Mythic",
+    "file": "unit-killstreak.webp",
+    "source": "existing",
+    "model": "gaku",
+    "kind": "inventory"
+  },
+  {
+    "id": "gaku_evolved",
+    "name": "Killstreak (Speedrun)",
+    "rarity": "Mythic",
+    "file": "unit-killstreak-speedrun.webp",
+    "source": "existing",
+    "model": "gaku",
+    "kind": "inventory"
+  },
+  {
+    "id": "genos",
+    "name": "Cyborg",
+    "rarity": "Epic",
+    "file": "unit-cyborg.webp",
+    "source": "https://web.archive.org/web/20230116021349id_/https://static.wikia.nocookie.net/animeadventures/images/3/39/Geno.png/revision/latest/scale-to-width-down/50?cb=20220904111845",
+    "model": "genos",
+    "kind": "inventory"
+  },
+  {
+    "id": "genos_2",
+    "name": "Cyborg (Overdrive)",
+    "rarity": "Mythic",
+    "file": "unit-cyborg-overdrive.webp",
+    "source": "existing",
+    "model": "genos_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "genos_2_evolved",
+    "name": "Cyborg (Incinerate)",
+    "rarity": "Mythic",
+    "file": "unit-cyborg-incinerate.webp",
+    "source": "existing",
+    "model": "genos_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "geten",
+    "name": "Ice Shaper",
+    "rarity": "Legendary",
+    "file": "unit-ice-shaper.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "geto",
+    "name": "Gazu",
+    "rarity": "Secret",
+    "file": "unit-gazu.webp",
+    "source": "existing",
+    "model": "geto",
+    "kind": "inventory"
+  },
+  {
+    "id": "geto_evolved",
+    "name": "Gazu (Maximum)",
+    "rarity": "Secret",
+    "file": "unit-gazu-maximum.webp",
+    "source": "existing",
+    "model": "geto",
+    "kind": "inventory"
+  },
+  {
+    "id": "ghiaccio",
+    "name": "Skater",
+    "rarity": "Mythic",
+    "file": "unit-skater.webp",
+    "source": "existing",
+    "model": "ghiaccio",
+    "kind": "inventory"
+  },
+  {
+    "id": "ghiaccio_evolved",
+    "name": "Skater (Album)",
+    "rarity": "Mythic",
+    "file": "unit-skater-album.webp",
+    "source": "existing",
+    "model": "ghiaccio_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "ghostkun",
+    "name": "Ghost-kun",
+    "rarity": "Mythic",
+    "file": "unit-ghost-kun.webp",
+    "source": "existing",
+    "model": "ghostkun",
+    "kind": "inventory"
+  },
+  {
+    "id": "ghostkun_evolved",
+    "name": "Ghost-kun (Bound)",
+    "rarity": "Mythic",
+    "file": "unit-ghost-kun-bound.webp",
+    "source": "existing",
+    "model": "ghostkun",
+    "kind": "inventory"
+  },
+  {
+    "id": "gildarts",
+    "name": "Crush",
+    "rarity": "Mythic",
+    "file": "unit-crush.webp",
+    "source": "existing",
+    "model": "gildarts",
+    "kind": "inventory"
+  },
+  {
+    "id": "gildarts_evolved",
+    "name": "Crush (Ace)",
+    "rarity": "Mythic",
+    "file": "unit-crush-ace.webp",
+    "source": "existing",
+    "model": "gildarts_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "gilgamesh",
+    "name": "Golden King",
+    "rarity": "Secret",
+    "file": "unit-golden-king.webp",
+    "source": "existing",
+    "model": "gilgamesh",
+    "kind": "inventory"
+  },
+  {
+    "id": "gilgamesh_evolved",
+    "name": "Golden King (Lord of Heroes)",
+    "rarity": "Secret",
+    "file": "unit-golden-king-lord-of-heroes.webp",
+    "source": "existing",
+    "model": "gilgamesh",
+    "kind": "inventory"
+  },
+  {
+    "id": "gin",
+    "name": "White Snake",
+    "rarity": "Mythic",
+    "file": "unit-white-snake.webp",
+    "source": "existing",
+    "model": "gin",
+    "kind": "inventory"
+  },
+  {
+    "id": "gin_evolved",
+    "name": "White Snake (Sacred Spear)",
+    "rarity": "Mythic",
+    "file": "unit-white-snake-sacred-spear.webp",
+    "source": "existing",
+    "model": "gin",
+    "kind": "inventory"
+  },
+  {
+    "id": "giorno",
+    "name": "Gold Boy",
+    "rarity": "Legendary",
+    "file": "unit-gold-boy.webp",
+    "source": "https://web.archive.org/web/20230430182601id_/https://static.wikia.nocookie.net/animeadventures/images/9/91/Jiorno.png/revision/latest/thumbnail-down/width/19/height/20?cb=20220904111456",
+    "model": "giorno",
+    "kind": "inventory"
+  },
+  {
+    "id": "giselle",
+    "name": "Zombie",
+    "rarity": "Mythic",
+    "file": "unit-zombie.webp",
+    "source": "existing",
+    "model": "giselle",
+    "kind": "inventory"
+  },
+  {
+    "id": "giselle_evolved",
+    "name": "Zombie (Risen)",
+    "rarity": "Mythic",
+    "file": "unit-zombie-risen.webp",
+    "source": "existing",
+    "model": "giselle",
+    "kind": "inventory"
+  },
+  {
+    "id": "gogeta_failed",
+    "name": "Veko",
+    "rarity": "Secret",
+    "file": "unit-veko.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/c/cf/%3F%3F%3F.png/revision/latest?cb=20230402190151",
+    "model": "gogeta_failed",
+    "kind": "inventory"
+  },
+  {
+    "id": "gogeta_failed__placeholder",
+    "name": "???",
+    "rarity": "Secret",
+    "file": "unit-unknown.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/c/cf/%3F%3F%3F.png/revision/latest?cb=20230402190151",
+    "model": "gogeta_failed",
+    "kind": "placeholder"
+  },
+  {
+    "id": "gojo",
+    "name": "Paradox",
+    "rarity": "Mythic",
+    "file": "unit-paradox.webp",
+    "source": "existing",
+    "model": "gojo",
+    "kind": "inventory"
+  },
+  {
+    "id": "gojo_evolved",
+    "name": "Paradox (Divine Sight)",
+    "rarity": "Mythic",
+    "file": "unit-paradox-divine-sight.webp",
+    "source": "existing",
+    "model": "gojo_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "goku",
+    "name": "Carrot",
+    "rarity": "Rare",
+    "file": "unit-carrot.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/f/f5/Goku_Cover.webp/revision/latest?cb=20220828213913",
+    "model": "goku",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "goku_black",
+    "name": "Carrot Black",
+    "rarity": "Legendary",
+    "file": "unit-carrot-black.webp",
+    "source": "existing",
+    "model": "goku_black",
+    "kind": "inventory"
+  },
+  {
+    "id": "goku_ssb",
+    "name": "Carrot (Super)",
+    "rarity": "Legendary",
+    "file": "unit-carrot-super.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(goku_ssb)",
+    "model": "goku_ssb",
+    "kind": "inventory"
+  },
+  {
+    "id": "goku_ssj3",
+    "name": "Carrot (Super III)",
+    "rarity": "Mythic",
+    "file": "unit-carrot-super-iii.webp",
+    "source": "existing",
+    "model": "goku_ssj3",
+    "kind": "inventory"
+  },
+  {
+    "id": "goku_ssj3_evolved",
+    "name": "Carrot (Ultra)",
+    "rarity": "Mythic",
+    "file": "unit-carrot-ultra.webp",
+    "source": "existing",
+    "model": "goku_ssj3",
+    "kind": "inventory"
+  },
+  {
+    "id": "gon",
+    "name": "Gene",
+    "rarity": "Legendary",
+    "file": "unit-gene.webp",
+    "source": "Existing local portrait; original source unavailable.",
+    "model": "gon",
+    "kind": "inventory"
+  },
+  {
+    "id": "gon_adult",
+    "name": "Gene (Adult)",
+    "rarity": "Mythic",
+    "file": "unit-gene-adult.webp",
+    "source": "existing",
+    "model": "gon_adult",
+    "kind": "inventory"
+  },
+  {
+    "id": "gon_adult_evolved",
+    "name": "Gene (???)",
+    "rarity": "Mythic",
+    "file": "unit-gene.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(gon_adult_evolved)",
+    "model": "gon_adult",
+    "kind": "inventory"
+  },
+  {
+    "id": "gowther",
+    "name": "Doll",
+    "rarity": "Mythic",
+    "file": "unit-doll.webp",
+    "source": "existing",
+    "model": "gowther",
+    "kind": "inventory"
+  },
+  {
+    "id": "gowther_evolved",
+    "name": "Doll (Spirit Archer)",
+    "rarity": "Mythic",
+    "file": "unit-doll-spirit-archer.webp",
+    "source": "existing",
+    "model": "gowther",
+    "kind": "inventory"
+  },
+  {
+    "id": "gray",
+    "name": "Cold Mage",
+    "rarity": "Mythic",
+    "file": "unit-cold-mage.webp",
+    "source": "existing",
+    "model": "gray",
+    "kind": "inventory"
+  },
+  {
+    "id": "gray_evolved",
+    "name": "Cold Mage (Devil Slayer)",
+    "rarity": "Mythic",
+    "file": "unit-cold-mage-devil-slayer.webp",
+    "source": "existing",
+    "model": "gray_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "gremmy",
+    "name": "Dreamer",
+    "rarity": "Mythic",
+    "file": "unit-dreamer.webp",
+    "source": "existing",
+    "model": "gremmy",
+    "kind": "inventory"
+  },
+  {
+    "id": "gremmy_evolved",
+    "name": "Dreamer (Visionary)",
+    "rarity": "Mythic",
+    "file": "unit-dreamer-visionary.webp",
+    "source": "existing",
+    "model": "gremmy",
+    "kind": "inventory"
+  },
+  {
+    "id": "griffith",
+    "name": "Griffin",
+    "rarity": "Mythic",
+    "file": "unit-griffin.webp",
+    "source": "existing",
+    "model": "griffith",
+    "kind": "inventory"
+  },
+  {
+    "id": "griffith_reincarnation",
+    "name": "Griffin (Reincarnation)",
+    "rarity": "Mythic",
+    "file": "unit-griffin-reincarnation.webp",
+    "source": "existing",
+    "model": "griffith_reincarnation",
+    "kind": "inventory"
+  },
+  {
+    "id": "grimmjow",
+    "name": "Iceclaw",
+    "rarity": "Legendary",
+    "file": "unit-iceclaw.webp",
+    "source": "https://web.archive.org/web/20240531203618id_/https://static.wikia.nocookie.net/animeadventures/images/5/57/Grim_Jaw.png/revision/latest",
+    "model": "grimmjow",
+    "kind": "inventory"
+  },
+  {
+    "id": "grimmjow_res",
+    "name": "Iceclaw (Rebirth)",
+    "rarity": "Mythic",
+    "file": "unit-iceclaw-rebirth.webp",
+    "source": "existing",
+    "model": "grimmjow_res",
+    "kind": "inventory"
+  },
+  {
+    "id": "grimmjow_res_evolved",
+    "name": "Iceclaw (Azure Fang)",
+    "rarity": "Mythic",
+    "file": "unit-iceclaw-azure-fang.webp",
+    "source": "existing",
+    "model": "grimmjow_res",
+    "kind": "inventory"
+  },
+  {
+    "id": "guts",
+    "name": "Berserker",
+    "rarity": "Mythic",
+    "file": "unit-berserker.webp",
+    "source": "existing",
+    "model": "guts",
+    "kind": "inventory"
+  },
+  {
+    "id": "guts_berserker",
+    "name": "Berserker (Rage)",
+    "rarity": "Mythic",
+    "file": "unit-berserker-rage.webp",
+    "source": "existing",
+    "model": "guts_berserker",
+    "kind": "inventory"
+  },
+  {
+    "id": "gyutaro",
+    "name": "Sepsis",
+    "rarity": "Mythic",
+    "file": "unit-sepsis.webp",
+    "source": "existing",
+    "model": "gyutaro",
+    "kind": "inventory"
+  },
+  {
+    "id": "gyutaro_evolved",
+    "name": "Sepsis (Moon)",
+    "rarity": "Mythic",
+    "file": "unit-sepsis-moon.webp",
+    "source": "existing",
+    "model": "gyutaro",
+    "kind": "inventory"
+  },
+  {
+    "id": "hakari",
+    "name": "Gambler",
+    "rarity": "Mythic",
+    "file": "unit-gambler.webp",
+    "source": "existing",
+    "model": "hakari",
+    "kind": "inventory"
+  },
+  {
+    "id": "hakari_evolved",
+    "name": "Gambler (Jackpot)",
+    "rarity": "Mythic",
+    "file": "unit-gambler-jackpot.webp",
+    "source": "existing",
+    "model": "hakari",
+    "kind": "inventory"
+  },
+  {
+    "id": "haku",
+    "name": "Mirror Ninja",
+    "rarity": "Mythic",
+    "file": "unit-mirror-ninja.webp",
+    "source": "existing",
+    "model": "haku",
+    "kind": "inventory"
+  },
+  {
+    "id": "haku_evolved",
+    "name": "Mirror Ninja (Reflection)",
+    "rarity": "Mythic",
+    "file": "unit-mirror-ninja-reflection.webp",
+    "source": "existing",
+    "model": "haku",
+    "kind": "inventory"
+  },
+  {
+    "id": "hange",
+    "name": "Eccentric Researcher",
+    "rarity": "Mythic",
+    "file": "unit-eccentric-researcher.webp",
+    "source": "existing",
+    "model": "hange",
+    "kind": "inventory"
+  },
+  {
+    "id": "hange_evolved",
+    "name": "Eccentric Researcher (Captain)",
+    "rarity": "Mythic",
+    "file": "unit-eccentric-researcher-captain.webp",
+    "source": "existing",
+    "model": "hange",
+    "kind": "inventory"
+  },
+  {
+    "id": "harribel",
+    "name": "Hammerhead",
+    "rarity": "Mythic",
+    "file": "unit-hammerhead.webp",
+    "source": "existing",
+    "model": "harribel",
+    "kind": "inventory"
+  },
+  {
+    "id": "harribel_evolved",
+    "name": "Hammerhead (Shark Empress)",
+    "rarity": "Mythic",
+    "file": "unit-hammerhead-shark-empress.webp",
+    "source": "existing",
+    "model": "harribel",
+    "kind": "inventory"
+  },
+  {
+    "id": "hawks",
+    "name": "Falcon",
+    "rarity": "Mythic",
+    "file": "unit-falcon.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "hawks_evolved",
+    "name": "Falcon (Feather Strike)",
+    "rarity": "Mythic",
+    "file": "unit-falcon-feather-strike.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "heathcliff",
+    "name": "Crusader",
+    "rarity": "Mythic",
+    "file": "unit-crusader.webp",
+    "source": "existing",
+    "model": "heathcliff",
+    "kind": "inventory"
+  },
+  {
+    "id": "heathcliff_evolved",
+    "name": "Crusader (Admin)",
+    "rarity": "Mythic",
+    "file": "unit-crusader-admin.webp",
+    "source": "existing",
+    "model": "heathcliff",
+    "kind": "inventory"
+  },
+  {
+    "id": "hei",
+    "name": "Black Assassin",
+    "rarity": "Mythic",
+    "file": "unit-black-assassin.webp",
+    "source": "existing",
+    "model": "hei",
+    "kind": "inventory"
+  },
+  {
+    "id": "hei_evolved",
+    "name": "Black Assassin (Reaper)",
+    "rarity": "Mythic",
+    "file": "unit-black-assassin-reaper.webp",
+    "source": "existing",
+    "model": "hei",
+    "kind": "inventory"
+  },
+  {
+    "id": "hidan_unit",
+    "name": "Death Ninja",
+    "rarity": "Mythic",
+    "file": "unit-death-ninja.webp",
+    "source": "existing",
+    "model": "hidan_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "hidan_unit_evolved",
+    "name": "Death Ninja (Immortal Butcher)",
+    "rarity": "Mythic",
+    "file": "unit-death-ninja-immortal-butcher.webp",
+    "source": "existing",
+    "model": "hidan_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "hiei",
+    "name": "Demonshade",
+    "rarity": "Exclusive",
+    "file": "unit-demonshade.webp",
+    "source": "existing",
+    "model": "hiei",
+    "kind": "inventory"
+  },
+  {
+    "id": "himeno",
+    "name": "Ghosty",
+    "rarity": "Mythic",
+    "file": "unit-ghosty.webp",
+    "source": "existing",
+    "model": "himeno",
+    "kind": "inventory"
+  },
+  {
+    "id": "himeno_evolved",
+    "name": "Ghosty (Sacrifice)",
+    "rarity": "Mythic",
+    "file": "unit-ghosty-sacrifice.webp",
+    "source": "existing",
+    "model": "himeno",
+    "kind": "inventory"
+  },
+  {
+    "id": "hinami",
+    "name": "Fiend Girl",
+    "rarity": "Mythic",
+    "file": "unit-fiend-girl.webp",
+    "source": "existing",
+    "model": "hinami",
+    "kind": "inventory"
+  },
+  {
+    "id": "hinami_evolved",
+    "name": "Fiend Girl (Buttterfly)",
+    "rarity": "Mythic",
+    "file": "unit-fiend-girl-buttterfly.webp",
+    "source": "Shared game character_model hinami: hinami",
+    "model": "hinami",
+    "kind": "inventory"
+  },
+  {
+    "id": "hisoka",
+    "name": "Magician",
+    "rarity": "Legendary",
+    "file": "unit-magician.webp",
+    "source": "existing",
+    "model": "hisoka",
+    "kind": "inventory"
+  },
+  {
+    "id": "homura",
+    "name": "Shadowgirl",
+    "rarity": "Secret",
+    "file": "unit-shadowgirl.webp",
+    "source": "existing",
+    "model": "homura",
+    "kind": "inventory"
+  },
+  {
+    "id": "homura_evolved",
+    "name": "Shadowgirl (Time Traveller)",
+    "rarity": "Secret",
+    "file": "unit-shadowgirl-time-traveller.webp",
+    "source": "existing",
+    "model": "homura",
+    "kind": "inventory"
+  },
+  {
+    "id": "hoshino",
+    "name": "Idol",
+    "rarity": "Mythic",
+    "file": "unit-idol.webp",
+    "source": "existing",
+    "model": "hoshino",
+    "idFile": "unit-id-hoshino.webp",
+    "idSource": "https://anime-adventures.info/assets/img/u/hoshino.webp",
+    "kind": "inventory"
+  },
+  {
+    "id": "hoshino_2",
+    "name": "Idol",
+    "rarity": "Mythic",
+    "file": "unit-idol.webp",
+    "source": "existing",
+    "model": "hoshino_2",
+    "idFile": "unit-id-hoshino_2.webp",
+    "idSource": "https://anime-adventures.info/assets/img/u/hoshino_2.webp",
+    "kind": "inventory"
+  },
+  {
+    "id": "hoshino_2_evolved",
+    "name": "Idol (Star)",
+    "rarity": "Mythic",
+    "file": "unit-idol-star.webp",
+    "source": "existing",
+    "model": "hoshino_2",
+    "idFile": "unit-id-hoshino_2_evolved.webp",
+    "idSource": "https://anime-adventures.info/assets/img/u/hoshino_2_evolved.webp",
+    "kind": "inventory"
+  },
+  {
+    "id": "hoshino_evolved",
+    "name": "Idol (Star)",
+    "rarity": "Mythic",
+    "file": "unit-idol-star.webp",
+    "source": "existing",
+    "model": "hoshino",
+    "idFile": "unit-id-hoshino_evolved.webp",
+    "idSource": "https://anime-adventures.info/assets/img/u/hoshino_evolved.webp",
+    "kind": "inventory"
+  },
+  {
+    "id": "ichigo",
+    "name": "Spirit Reaper",
+    "rarity": "Rare",
+    "file": "unit-spirit-reaper.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/2/29/Ichigo_Cover.webp/revision/latest?cb=20220828214216",
+    "model": "ichigo",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "ichigo_hollow",
+    "name": "Spirit Reaper (Full Hollow)",
+    "rarity": "Secret",
+    "file": "unit-spirit-reaper-full-hollow.webp",
+    "source": "existing",
+    "model": "ichigo_hollow",
+    "kind": "inventory"
+  },
+  {
+    "id": "ichigo_mask",
+    "name": "Spirit Reaper (Masked)",
+    "rarity": "Epic",
+    "file": "unit-spirit-reaper-masked.webp",
+    "source": "https://web.archive.org/web/20240531204625id_/https://static.wikia.nocookie.net/animeadventures/images/7/73/Ichi_(Masked).png/revision/latest",
+    "model": "ichigo_mask",
+    "kind": "inventory"
+  },
+  {
+    "id": "ichigo_mugetsu",
+    "name": "Spirit Reaper (Dusk)",
+    "rarity": "Mythic",
+    "file": "unit-spirit-reaper-dusk.webp",
+    "source": "existing",
+    "model": "ichigo_mugetsu",
+    "kind": "inventory"
+  },
+  {
+    "id": "ichigo_mugetsu_evolved",
+    "name": "Spirit Reaper (Final Dusk)",
+    "rarity": "Mythic",
+    "file": "unit-spirit-reaper-final-dusk.webp",
+    "source": "existing",
+    "model": "ichigo_mugetsu_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "illya",
+    "name": "Lilia",
+    "rarity": "Mythic",
+    "file": "unit-lilia.webp",
+    "source": "existing",
+    "model": "illya",
+    "kind": "inventory"
+  },
+  {
+    "id": "illya_evolved",
+    "name": "Lilia (Homunculus)",
+    "rarity": "Mythic",
+    "file": "unit-lilia-homunculus.webp",
+    "source": "existing",
+    "model": "illya",
+    "kind": "inventory"
+  },
+  {
+    "id": "inosuke",
+    "name": "Beast",
+    "rarity": "Epic",
+    "file": "unit-beast.webp",
+    "source": "https://web.archive.org/web/20240531203603id_/https://static.wikia.nocookie.net/animeadventures/images/c/ce/Inosoku.png/revision/latest",
+    "model": "inosuke",
+    "kind": "inventory"
+  },
+  {
+    "id": "inuyasha",
+    "name": "Dog Demon",
+    "rarity": "Exclusive",
+    "file": "unit-dog-demon.webp",
+    "source": "existing",
+    "model": "inuyasha",
+    "kind": "inventory"
+  },
+  {
+    "id": "ippo",
+    "name": "Boxer",
+    "rarity": "Exclusive",
+    "file": "unit-boxer.webp",
+    "source": "existing",
+    "model": "ippo",
+    "kind": "inventory"
+  },
+  {
+    "id": "isagi",
+    "name": "Messi",
+    "rarity": "Exclusive",
+    "file": "unit-messi.webp",
+    "source": "existing",
+    "model": "isagi",
+    "kind": "inventory"
+  },
+  {
+    "id": "ishmael",
+    "name": "Fishi",
+    "rarity": "Mythic",
+    "file": "unit-fishi.webp",
+    "source": "existing",
+    "model": "ishmael",
+    "kind": "inventory"
+  },
+  {
+    "id": "ishmael_evolved",
+    "name": "Fishi (Obsession)",
+    "rarity": "Mythic",
+    "file": "unit-fishi-obsession.webp",
+    "source": "existing",
+    "model": "ishmael",
+    "kind": "inventory"
+  },
+  {
+    "id": "issei",
+    "name": "Dragon Knight",
+    "rarity": "Mythic",
+    "file": "unit-dragon-knight.webp",
+    "source": "existing",
+    "model": "issei",
+    "kind": "inventory"
+  },
+  {
+    "id": "issei_evolved",
+    "name": "Dragon Knight (Gauntlet)",
+    "rarity": "Mythic",
+    "file": "unit-dragon-knight-gauntlet.webp",
+    "source": "existing",
+    "model": "issei_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "itachi",
+    "name": "Izo",
+    "rarity": "Legendary",
+    "file": "unit-izo.webp",
+    "source": "https://web.archive.org/web/20230430185355id_/https://static.wikia.nocookie.net/animeadventures/images/f/f1/Itochi.png/revision/latest/thumbnail-down/width/19/height/20?cb=20220904111551",
+    "model": "itachi",
+    "kind": "inventory"
+  },
+  {
+    "id": "itachi_2",
+    "name": "Izo (Black Fire)",
+    "rarity": "Mythic",
+    "file": "unit-izo-black-fire.webp",
+    "source": "existing",
+    "model": "itachi_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "itachi_2_evolved",
+    "name": "Izo (Samurai)",
+    "rarity": "Mythic",
+    "file": "unit-izo-samurai.webp",
+    "source": "existing",
+    "model": "itachi_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "itadori",
+    "name": "Ian",
+    "rarity": "Mythic",
+    "file": "unit-ian.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/c/cd/Itukoda.png/revision/latest?cb=20250416203452",
+    "model": "itadori",
+    "kind": "inventory"
+  },
+  {
+    "id": "izumi",
+    "name": "Scarlet Slayer",
+    "rarity": "Mythic",
+    "file": "unit-scarlet-slayer.webp",
+    "source": "existing",
+    "model": "izumi",
+    "kind": "inventory"
+  },
+  {
+    "id": "izumi_evolved",
+    "name": "Scarlet Slayer (Cursed Frost)",
+    "rarity": "Mythic",
+    "file": "unit-scarlet-slayer-cursed-frost.webp",
+    "source": "existing",
+    "model": "izumi",
+    "kind": "inventory"
+  },
+  {
+    "id": "jellal",
+    "name": "Jelly",
+    "rarity": "Secret",
+    "file": "unit-jelly.webp",
+    "source": "existing",
+    "model": "jellal",
+    "kind": "inventory"
+  },
+  {
+    "id": "jellal_evolved",
+    "name": "Jelly (Heaven)",
+    "rarity": "Secret",
+    "file": "unit-jelly-heaven.webp",
+    "source": "existing",
+    "model": "jellal_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "jin_mori",
+    "name": "Wukong",
+    "rarity": "Exclusive",
+    "file": "unit-wukong.webp",
+    "source": "existing",
+    "model": "jin_mori",
+    "kind": "inventory"
+  },
+  {
+    "id": "jiraiya",
+    "name": "Toad Sensei",
+    "rarity": "Mythic",
+    "file": "unit-toad-sensei.webp",
+    "source": "existing",
+    "model": "jiraiya",
+    "kind": "inventory"
+  },
+  {
+    "id": "jiraiya_evolved",
+    "name": "Toad Sensei (Toad Sage)",
+    "rarity": "Mythic",
+    "file": "unit-toad-sensei-toad-sage.webp",
+    "source": "existing",
+    "model": "jiraiya",
+    "kind": "inventory"
+  },
+  {
+    "id": "jolyne",
+    "name": "Dolphin",
+    "rarity": "Mythic",
+    "file": "unit-dolphin.webp",
+    "source": "existing",
+    "model": "jolyne",
+    "kind": "inventory"
+  },
+  {
+    "id": "jolyne_evolved",
+    "name": "Dolphin (Determination)",
+    "rarity": "Mythic",
+    "file": "unit-dolphin-determination.webp",
+    "source": "existing",
+    "model": "jolyne",
+    "kind": "inventory"
+  },
+  {
+    "id": "jonathan",
+    "name": "Johna",
+    "rarity": "Rare",
+    "file": "unit-johna.webp",
+    "source": "https://www.game.guide/images/anime-adventures/units/johna.webp",
+    "model": "jonathan",
+    "kind": "inventory"
+  },
+  {
+    "id": "josuke",
+    "name": "Jose",
+    "rarity": "Rare",
+    "file": "unit-jose.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(josuke)",
+    "model": "josuke",
+    "kind": "inventory"
+  },
+  {
+    "id": "josuke_2",
+    "name": "Jose (Shining Gem)",
+    "rarity": "Mythic",
+    "file": "unit-jose-shining-gem.webp",
+    "source": "existing",
+    "model": "josuke_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "josuke_2_evolved",
+    "name": "Jose (Unbreakable)",
+    "rarity": "Mythic",
+    "file": "unit-jose-unbreakable.webp",
+    "source": "existing",
+    "model": "josuke_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "jotaro",
+    "name": "Delinquent",
+    "rarity": "Epic",
+    "file": "unit-delinquent.webp",
+    "source": "https://web.archive.org/web/20240531203450id_/https://static.wikia.nocookie.net/animeadventures/images/8/85/Jokujo.png/revision/latest",
+    "model": "jotaro",
+    "kind": "inventory"
+  },
+  {
+    "id": "jotaro_p6",
+    "name": "Delinquent (Serious)",
+    "rarity": "Mythic",
+    "file": "unit-delinquent-serious.webp",
+    "source": "existing",
+    "model": "jotaro_p6",
+    "kind": "inventory"
+  },
+  {
+    "id": "jotaro_p6_evolved",
+    "name": "Delinquent (The Universe)",
+    "rarity": "Mythic",
+    "file": "unit-delinquent-the-universe.webp",
+    "source": "existing",
+    "model": "jotaro_p6",
+    "kind": "inventory"
+  },
+  {
+    "id": "jozu",
+    "name": "Bozo",
+    "rarity": "Exclusive",
+    "file": "unit-bozo.webp",
+    "source": "existing",
+    "model": "jozu",
+    "kind": "inventory"
+  },
+  {
+    "id": "judar",
+    "name": "Dark Mage",
+    "rarity": "Secret",
+    "file": "unit-dark-mage.webp",
+    "source": "existing",
+    "model": "judar",
+    "kind": "inventory"
+  },
+  {
+    "id": "judar_evolved",
+    "name": "Dark Mage (Fallen Star)",
+    "rarity": "Secret",
+    "file": "unit-dark-mage-fallen-star.webp",
+    "source": "existing",
+    "model": "judar_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "julius",
+    "name": "Time Wizard",
+    "rarity": "Mythic",
+    "file": "unit-time-wizard.webp",
+    "source": "existing",
+    "model": "julius",
+    "kind": "inventory"
+  },
+  {
+    "id": "julius_evolved",
+    "name": "Time Wizard (Chronos)",
+    "rarity": "Mythic",
+    "file": "unit-time-wizard-chronos.webp",
+    "source": "existing",
+    "model": "julius",
+    "kind": "inventory"
+  },
+  {
+    "id": "juuzou",
+    "name": "Harlequin",
+    "rarity": "Mythic",
+    "file": "unit-harlequin.webp",
+    "source": "existing",
+    "model": "juuzou",
+    "kind": "inventory"
+  },
+  {
+    "id": "juuzou_evolved",
+    "name": "Harlequin (Joker)",
+    "rarity": "Mythic",
+    "file": "unit-harlequin-joker.webp",
+    "source": "existing",
+    "model": "juuzou",
+    "kind": "inventory"
+  },
+  {
+    "id": "juvia",
+    "name": "Jane",
+    "rarity": "Legendary",
+    "file": "unit-jane.webp",
+    "source": "existing",
+    "model": "juvia",
+    "kind": "inventory"
+  },
+  {
+    "id": "kakashi",
+    "name": "Copy Ninja",
+    "rarity": "Epic",
+    "file": "unit-copy-ninja.webp",
+    "source": "https://web.archive.org/web/20230116013827id_/https://static.wikia.nocookie.net/animeadventures/images/e/eb/Kazashu.png/revision/latest/scale-to-width-down/50?cb=20220904111803",
+    "model": "kakashi",
+    "kind": "inventory"
+  },
+  {
+    "id": "kakyoin",
+    "name": "Karyn",
+    "rarity": "Epic",
+    "file": "unit-karyn.webp",
+    "source": "https://web.archive.org/web/20240531203621id_/https://static.wikia.nocookie.net/animeadventures/images/1/1d/Karyoin.png/revision/latest",
+    "model": "kakyoin",
+    "kind": "inventory"
+  },
+  {
+    "id": "kaneki",
+    "name": "Ghoul",
+    "rarity": "Rare",
+    "file": "unit-ghoul.webp",
+    "source": "https://web.archive.org/web/20240531203705id_/https://static.wikia.nocookie.net/animeadventures/images/f/f1/Kazeki.png/revision/latest",
+    "model": "kaneki",
+    "kind": "inventory"
+  },
+  {
+    "id": "kaneki_2",
+    "name": "Ghoul (Centipede)",
+    "rarity": "Legendary",
+    "file": "unit-ghoul-centipede.webp",
+    "source": "https://web.archive.org/web/20230116013833id_/https://static.wikia.nocookie.net/animeadventures/images/4/4a/Kazeki_%28Centipede%29.png/revision/latest?cb=20220930053618",
+    "model": "kaneki_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "katakuri",
+    "name": "Mochi",
+    "rarity": "Mythic",
+    "file": "unit-mochi.webp",
+    "source": "existing",
+    "model": "katakuri",
+    "kind": "inventory"
+  },
+  {
+    "id": "katakuri_evolved",
+    "name": "Mochi (Rage)",
+    "rarity": "Mythic",
+    "file": "unit-mochi-rage.webp",
+    "source": "existing",
+    "model": "katakuri",
+    "kind": "inventory"
+  },
+  {
+    "id": "kenpachi",
+    "name": "Packy",
+    "rarity": "Mythic",
+    "file": "unit-packy.webp",
+    "source": "existing",
+    "model": "kenpachi",
+    "kind": "inventory"
+  },
+  {
+    "id": "kenpachi_evolved",
+    "name": "Packy (Maniac)",
+    "rarity": "Mythic",
+    "file": "unit-packy-maniac.webp",
+    "source": "existing",
+    "model": "kenpachi_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "kenshin",
+    "name": "Katana",
+    "rarity": "Exclusive",
+    "file": "unit-katana.webp",
+    "source": "existing",
+    "model": "kenshin",
+    "kind": "inventory"
+  },
+  {
+    "id": "kento",
+    "name": "Ratio",
+    "rarity": "Mythic",
+    "file": "unit-ratio.webp",
+    "source": "existing",
+    "model": "kento",
+    "kind": "inventory"
+  },
+  {
+    "id": "kento_evolved",
+    "name": "Ratio (Overtime)",
+    "rarity": "Secret",
+    "file": "unit-ratio-overtime.webp",
+    "source": "existing",
+    "model": "kento",
+    "kind": "inventory"
+  },
+  {
+    "id": "killua",
+    "name": "Killer",
+    "rarity": "Epic",
+    "file": "unit-killer.webp",
+    "source": "https://web.archive.org/web/20240531203642id_/https://static.wikia.nocookie.net/animeadventures/images/9/9f/Kizzua.png/revision/latest",
+    "model": "killua",
+    "kind": "inventory"
+  },
+  {
+    "id": "killua_godspeed",
+    "name": "Killer (Whirlwind)",
+    "rarity": "Mythic",
+    "file": "unit-killer-whirlwind.webp",
+    "source": "existing",
+    "model": "killua_godspeed",
+    "kind": "inventory"
+  },
+  {
+    "id": "killua_godspeed_evolved",
+    "name": "Killer (Godspeed)",
+    "rarity": "Mythic",
+    "file": "unit-killer-godspeed.webp",
+    "source": "existing",
+    "model": "killua_godspeed_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "kimimaro",
+    "name": "Bone Priest",
+    "rarity": "Exclusive",
+    "file": "unit-bone-priest.webp",
+    "source": "existing",
+    "model": "kimimaro",
+    "kind": "inventory"
+  },
+  {
+    "id": "king_7ds",
+    "name": "Fairy Ruler",
+    "rarity": "Mythic",
+    "file": "unit-fairy-ruler.webp",
+    "source": "existing",
+    "model": "king_7ds",
+    "kind": "inventory"
+  },
+  {
+    "id": "king_7ds_evolved",
+    "name": "Fairy Ruler (Sloth)",
+    "rarity": "Mythic",
+    "file": "unit-fairy-ruler-sloth.webp",
+    "source": "existing",
+    "model": "king_7ds",
+    "kind": "inventory"
+  },
+  {
+    "id": "kira",
+    "name": "Calm Killer",
+    "rarity": "Mythic",
+    "file": "unit-calm-killer.webp",
+    "source": "existing",
+    "model": "kira",
+    "kind": "inventory"
+  },
+  {
+    "id": "kira_evolved",
+    "name": "Calm Killer (Meets the End)",
+    "rarity": "Mythic",
+    "file": "unit-calm-killer-meets-the-end.webp",
+    "source": "existing",
+    "model": "kira",
+    "kind": "inventory"
+  },
+  {
+    "id": "kirito",
+    "name": "Gamer",
+    "rarity": "Mythic",
+    "file": "unit-gamer.webp",
+    "source": "existing",
+    "model": "kirito",
+    "kind": "inventory"
+  },
+  {
+    "id": "kirito_evolved",
+    "name": "Gamer (Dual)",
+    "rarity": "Mythic",
+    "file": "unit-gamer-dual.webp",
+    "source": "existing",
+    "model": "kirito",
+    "kind": "inventory"
+  },
+  {
+    "id": "kisame_unit",
+    "name": "Sharkfin",
+    "rarity": "Mythic",
+    "file": "unit-sharkfin.webp",
+    "source": "existing",
+    "model": "kisame_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "kisame_unit_evolved",
+    "name": "Sharkfin (Tailless Beast)",
+    "rarity": "Mythic",
+    "file": "unit-sharkfin-tailless-beast.webp",
+    "source": "existing",
+    "model": "kisame_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "kisuke",
+    "name": "Trickster",
+    "rarity": "Mythic",
+    "file": "unit-trickster.webp",
+    "source": "existing",
+    "model": "kisuke",
+    "kind": "inventory"
+  },
+  {
+    "id": "kisuke_evolved",
+    "name": "Trickster (Release)",
+    "rarity": "Secret",
+    "file": "unit-trickster-release.webp",
+    "source": "existing",
+    "model": "kisuke_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "kite",
+    "name": "Chance",
+    "rarity": "Mythic",
+    "file": "unit-chance.webp",
+    "source": "existing",
+    "model": "kite",
+    "kind": "inventory"
+  },
+  {
+    "id": "kite_evolved__placeholder",
+    "name": "Chance (Random Blessing)",
+    "rarity": "Secret",
+    "file": "unit-chance-random-blessing.webp",
+    "source": "Shared game character_model kite: kite",
+    "model": "kite",
+    "kind": "placeholder"
+  },
+  {
+    "id": "kite_evolved_focus",
+    "name": "Chance (Focus)",
+    "rarity": "Secret",
+    "file": "unit-chance-focus.webp",
+    "source": "existing",
+    "model": "kite",
+    "kind": "inventory"
+  },
+  {
+    "id": "kite_evolved_frenzy",
+    "name": "Chance (Frenzy)",
+    "rarity": "Secret",
+    "file": "unit-chance-frenzy.webp",
+    "source": "existing",
+    "model": "kite",
+    "kind": "inventory"
+  },
+  {
+    "id": "kite_evolved_lethal",
+    "name": "Chance (Lethal)",
+    "rarity": "Secret",
+    "file": "unit-chance-lethal.webp",
+    "source": "existing",
+    "model": "kite",
+    "kind": "inventory"
+  },
+  {
+    "id": "kite_evolved_precision",
+    "name": "Chance (Precision)",
+    "rarity": "Secret",
+    "file": "unit-chance-precision.webp",
+    "source": "existing",
+    "model": "kite",
+    "kind": "inventory"
+  },
+  {
+    "id": "kizaru_unit",
+    "name": "Zap",
+    "rarity": "Legendary",
+    "file": "unit-zap.webp",
+    "source": "existing",
+    "model": "kizaru_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "klein",
+    "name": "Virtual Samurai",
+    "rarity": "Mythic",
+    "file": "unit-virtual-samurai.webp",
+    "source": "existing",
+    "model": "klein",
+    "kind": "inventory"
+  },
+  {
+    "id": "klein_evolved",
+    "name": "Virtual Samurai (Bachelor)",
+    "rarity": "Mythic",
+    "file": "unit-virtual-samurai-bachelor.webp",
+    "source": "existing",
+    "model": "klein",
+    "kind": "inventory"
+  },
+  {
+    "id": "kobeni",
+    "name": "Cowardly",
+    "rarity": "Mythic",
+    "file": "unit-cowardly.webp",
+    "source": "existing",
+    "model": "kobeni",
+    "kind": "inventory"
+  },
+  {
+    "id": "kobeni_evolved",
+    "name": "Cowardly (Scared)",
+    "rarity": "Mythic",
+    "file": "unit-cowardly-scared.webp",
+    "source": "existing",
+    "model": "kobeni",
+    "kind": "inventory"
+  },
+  {
+    "id": "koichi",
+    "name": "Reliable Student",
+    "rarity": "Mythic",
+    "file": "unit-reliable-student.webp",
+    "source": "existing",
+    "model": "koichi",
+    "kind": "inventory"
+  },
+  {
+    "id": "koichi_evolved",
+    "name": "Reliable Student (Echoes)",
+    "rarity": "Mythic",
+    "file": "unit-reliable-student-echoes.webp",
+    "source": "existing",
+    "model": "koichi",
+    "kind": "inventory"
+  },
+  {
+    "id": "konan_unit",
+    "name": "Akane",
+    "rarity": "Mythic",
+    "file": "unit-akane.webp",
+    "source": "existing",
+    "model": "konan_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "konan_unit_evolved",
+    "name": "Akane (Angel)",
+    "rarity": "Mythic",
+    "file": "unit-akane-angel.webp",
+    "source": "existing",
+    "model": "konan_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "koneko",
+    "name": "Catgirl",
+    "rarity": "Mythic",
+    "file": "unit-catgirl.webp",
+    "source": "existing",
+    "model": "koneko",
+    "kind": "inventory"
+  },
+  {
+    "id": "koneko_evolved",
+    "name": "Catgirl (Hell-Cat)",
+    "rarity": "Mythic",
+    "file": "unit-catgirl-hell-cat.webp",
+    "source": "existing",
+    "model": "koneko",
+    "kind": "inventory"
+  },
+  {
+    "id": "krillin",
+    "name": "Kolo",
+    "rarity": "Rare",
+    "file": "unit-kolo.webp",
+    "source": "https://web.archive.org/web/20240531203552id_/https://static.wikia.nocookie.net/animeadventures/images/6/6d/Krillo.png/revision/latest",
+    "model": "krillin",
+    "kind": "inventory"
+  },
+  {
+    "id": "kuma_unit",
+    "name": "Panda",
+    "rarity": "Exclusive",
+    "file": "unit-panda.webp",
+    "source": "existing",
+    "model": "kuma_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "kyoko",
+    "name": "Kaori",
+    "rarity": "Mythic",
+    "file": "unit-kaori.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/e/e4/Kyko.png/revision/latest?cb=20250822214810",
+    "model": "kyoko",
+    "kind": "inventory"
+  },
+  {
+    "id": "kyoko_evolved",
+    "name": "Kaori (Crimson Spear)",
+    "rarity": "Mythic",
+    "file": "unit-kaori-crimson-spear.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/7/7e/Kyko_%28Crimson_Spear%29.png/revision/latest?cb=20250823154908",
+    "model": "kyoko",
+    "kind": "inventory"
+  },
+  {
+    "id": "lancer",
+    "name": "Spearer",
+    "rarity": "Mythic",
+    "file": "unit-spearer.webp",
+    "source": "existing",
+    "model": "lancer",
+    "kind": "inventory"
+  },
+  {
+    "id": "lancer_evolved",
+    "name": "Spearer (Child of Light)",
+    "rarity": "Mythic",
+    "file": "unit-spearer-child-of-light.webp",
+    "source": "existing",
+    "model": "lancer",
+    "kind": "inventory"
+  },
+  {
+    "id": "law",
+    "name": "Operator",
+    "rarity": "Epic",
+    "file": "unit-operator.webp",
+    "source": "https://web.archive.org/web/20230116013824id_/https://static.wikia.nocookie.net/animeadventures/images/f/ff/Lao.png/revision/latest?cb=20220904112003",
+    "model": "law",
+    "kind": "inventory"
+  },
+  {
+    "id": "law_2",
+    "name": "Operator (Place)",
+    "rarity": "Mythic",
+    "file": "unit-operator-place.webp",
+    "source": "existing",
+    "model": "law_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "law_2_evolved",
+    "name": "Operator (ZONE)",
+    "rarity": "Mythic",
+    "file": "unit-operator-zone.webp",
+    "source": "existing",
+    "model": "law_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "leafa",
+    "name": "Elfy",
+    "rarity": "Mythic",
+    "file": "unit-elfy.webp",
+    "source": "existing",
+    "model": "leafa",
+    "kind": "inventory"
+  },
+  {
+    "id": "leafa_evolved",
+    "name": "Elfy (Sylph)",
+    "rarity": "Mythic",
+    "file": "unit-elfy-sylph.webp",
+    "source": "existing",
+    "model": "leafa",
+    "kind": "inventory"
+  },
+  {
+    "id": "lelouch",
+    "name": "Phantom King",
+    "rarity": "Secret",
+    "file": "unit-phantom-king.webp",
+    "source": "existing",
+    "model": "lelouch",
+    "kind": "inventory"
+  },
+  {
+    "id": "lelouch_evolved",
+    "name": "Phantom King (Emperor)",
+    "rarity": "Secret",
+    "file": "unit-phantom-king-emperor.webp",
+    "source": "existing",
+    "model": "lelouch",
+    "kind": "inventory"
+  },
+  {
+    "id": "levi",
+    "name": "Lex",
+    "rarity": "Mythic",
+    "file": "unit-lex.webp",
+    "source": "existing",
+    "model": "levi",
+    "kind": "inventory"
+  },
+  {
+    "id": "levi_evolved",
+    "name": "Lex Akoman",
+    "rarity": "Mythic",
+    "file": "unit-lex-akoman.webp",
+    "source": "existing",
+    "model": "levi",
+    "kind": "inventory"
+  },
+  {
+    "id": "levy",
+    "name": "Word Mage",
+    "rarity": "Mythic",
+    "file": "unit-word-mage.webp",
+    "source": "existing",
+    "model": "levy",
+    "kind": "inventory"
+  },
+  {
+    "id": "levy_evolved",
+    "name": "Word Mage (Script)",
+    "rarity": "Mythic",
+    "file": "unit-word-mage-script.webp",
+    "source": "existing",
+    "model": "levy",
+    "kind": "inventory"
+  },
+  {
+    "id": "luck",
+    "name": "Karma",
+    "rarity": "Mythic",
+    "file": "unit-karma.webp",
+    "source": "existing",
+    "model": "luck",
+    "kind": "inventory"
+  },
+  {
+    "id": "luck_evolved",
+    "name": "Karma (Thunder Fiend)",
+    "rarity": "Mythic",
+    "file": "unit-karma-thunder-fiend.webp",
+    "source": "existing",
+    "model": "luck_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "lucy",
+    "name": "Lyla",
+    "rarity": "Mythic",
+    "file": "unit-lyla.webp",
+    "source": "existing",
+    "model": "lucy",
+    "kind": "inventory"
+  },
+  {
+    "id": "lucy_evolved",
+    "name": "Lyla (Celestial)",
+    "rarity": "Secret",
+    "file": "unit-lyla-celestial.webp",
+    "source": "existing",
+    "model": "lucy_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "luffy",
+    "name": "Joyo",
+    "rarity": "Rare",
+    "file": "unit-joyo.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/f/f4/Luffy_Cover.webp/revision/latest?cb=20220828214304",
+    "model": "luffy",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "luffy_g4",
+    "name": "Joyo (Bounce)",
+    "rarity": "Mythic",
+    "file": "unit-joyo-bounce.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(luffy_g4)",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "luffy_g4_evolved",
+    "name": "Joyo (Mode IV)",
+    "rarity": "Mythic",
+    "file": "unit-joyo-mode-iv.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(luffy_g4_evolved)",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "luffy_marineford",
+    "name": "Joyo (Navy Bay)",
+    "rarity": "Epic",
+    "file": "unit-joyo-navy-bay.webp",
+    "source": "https://web.archive.org/web/20240531203428id_/https://static.wikia.nocookie.net/animeadventures/images/4/45/Luffo_(Marine's_Ford).png/revision/latest",
+    "model": "luffy_marineford",
+    "kind": "inventory"
+  },
+  {
+    "id": "luffy_nightmare",
+    "name": "Nightmare Joyo",
+    "rarity": "Legendary",
+    "file": "unit-nightmare-joyo.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(luffy_nightmare)",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "madara",
+    "name": "Kyzen",
+    "rarity": "Mythic",
+    "file": "unit-kyzen.webp",
+    "source": "existing",
+    "model": "madara",
+    "kind": "inventory"
+  },
+  {
+    "id": "madara_evolved",
+    "name": "Kyzen (Founder)",
+    "rarity": "Mythic",
+    "file": "unit-kyzen-founder.webp",
+    "source": "existing",
+    "model": "madara",
+    "kind": "inventory"
+  },
+  {
+    "id": "madoka",
+    "name": "Magic Girl",
+    "rarity": "Mythic",
+    "file": "unit-magic-girl.webp",
+    "source": "existing",
+    "model": "madoka",
+    "kind": "inventory"
+  },
+  {
+    "id": "madoka_evolved",
+    "name": "Magic Girl (Salvation)",
+    "rarity": "Mythic",
+    "file": "unit-magic-girl-salvation.webp",
+    "source": "Shared game character_model madoka: madoka",
+    "model": "madoka",
+    "kind": "inventory"
+  },
+  {
+    "id": "magna",
+    "name": "Flame Wizard",
+    "rarity": "Legendary",
+    "file": "unit-flame-wizard.webp",
+    "source": "https://web.archive.org/web/20240531203449id_/https://static.wikia.nocookie.net/animeadventures/images/2/2c/Magnu.png/revision/latest",
+    "model": "magna",
+    "kind": "inventory"
+  },
+  {
+    "id": "mahoraga",
+    "name": "Holy Warlord",
+    "rarity": "Mythic",
+    "file": "unit-holy-warlord.webp",
+    "source": "https://www.youtube.com/watch?v=cv900oZ9yO8",
+    "model": "mahoraga",
+    "imageSource": "https://i.ytimg.com/vi/cv900oZ9yO8/maxresdefault.jpg",
+    "note": "Crop of the Holy Warlord in the showcase thumbnail.",
+    "kind": "summon"
+  },
+  {
+    "id": "mami",
+    "name": "Millie",
+    "rarity": "Mythic",
+    "file": "unit-millie.webp",
+    "source": "existing",
+    "model": "mami",
+    "kind": "inventory"
+  },
+  {
+    "id": "mami_evolved",
+    "name": "Millie (Holy)",
+    "rarity": "Mythic",
+    "file": "unit-millie-holy.webp",
+    "source": "existing",
+    "model": "mami",
+    "kind": "inventory"
+  },
+  {
+    "id": "marco",
+    "name": "Phoenix",
+    "rarity": "Secret",
+    "file": "unit-phoenix.webp",
+    "source": "existing",
+    "model": "marco",
+    "kind": "inventory"
+  },
+  {
+    "id": "marco_evolved",
+    "name": "Phoenix (Mythic Flames)",
+    "rarity": "Secret",
+    "file": "unit-phoenix-mythic-flames.webp",
+    "source": "existing",
+    "model": "marco",
+    "kind": "inventory"
+  },
+  {
+    "id": "mash",
+    "name": "Bodybuilder",
+    "rarity": "Mythic",
+    "file": "unit-bodybuilder.webp",
+    "source": "existing",
+    "model": "mash",
+    "kind": "inventory"
+  },
+  {
+    "id": "mash_evolved",
+    "name": "Bodybuilder (Muscles)",
+    "rarity": "Mythic",
+    "file": "unit-bodybuilder-muscles.webp",
+    "source": "existing",
+    "model": "mash",
+    "kind": "inventory"
+  },
+  {
+    "id": "mechamaru",
+    "name": "Robot",
+    "rarity": "Mythic",
+    "file": "unit-robot.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/f/f8/Robot_Sorceror.png/revision/latest?cb=20250310175204",
+    "model": "mechamaru",
+    "kind": "inventory"
+  },
+  {
+    "id": "medea",
+    "name": "Hex",
+    "rarity": "Mythic",
+    "file": "unit-hex.webp",
+    "source": "existing",
+    "model": "medea",
+    "kind": "inventory"
+  },
+  {
+    "id": "medea_evolved",
+    "name": "Hex (Witch of Betrayal)",
+    "rarity": "Mythic",
+    "file": "unit-hex-witch-of-betrayal.webp",
+    "source": "existing",
+    "model": "medea",
+    "kind": "inventory"
+  },
+  {
+    "id": "megumi",
+    "name": "Shadow Sorcerer",
+    "rarity": "Mythic",
+    "file": "unit-shadow-sorcerer.webp",
+    "source": "existing",
+    "model": "megumi",
+    "kind": "inventory"
+  },
+  {
+    "id": "megumi2",
+    "name": "Shadow Sorcerer (Incident)",
+    "rarity": "Mythic",
+    "file": "unit-shadow-sorcerer-incident.webp",
+    "source": "existing",
+    "model": "megumi2",
+    "kind": "inventory"
+  },
+  {
+    "id": "megumi2_evolved",
+    "name": "Shadow Sorcerer (Ritual)",
+    "rarity": "Mythic",
+    "file": "unit-shadow-sorcerer-ritual.webp",
+    "source": "existing",
+    "model": "megumi2",
+    "kind": "inventory"
+  },
+  {
+    "id": "megumi_evolved",
+    "name": "Shadow Sorcerer (Hybrid Shadow)",
+    "rarity": "Mythic",
+    "file": "unit-shadow-sorcerer-hybrid-shadow.webp",
+    "source": "existing",
+    "model": "megumi",
+    "kind": "inventory"
+  },
+  {
+    "id": "megumin",
+    "name": "Explosion Mage",
+    "rarity": "Secret",
+    "file": "unit-explosion-mage.webp",
+    "source": "existing",
+    "model": "megumin",
+    "kind": "inventory"
+  },
+  {
+    "id": "megumin_evolved",
+    "name": "Explosion Mage (Archdemon)",
+    "rarity": "Secret",
+    "file": "unit-explosion-mage-archdemon.webp",
+    "source": "existing",
+    "model": "megumin",
+    "kind": "inventory"
+  },
+  {
+    "id": "meliodas",
+    "name": "Wratho",
+    "rarity": "Mythic",
+    "file": "unit-wratho.webp",
+    "source": "existing",
+    "model": "meliodas",
+    "kind": "inventory"
+  },
+  {
+    "id": "meliodas_evolved",
+    "name": "Wratho (Assault)",
+    "rarity": "Mythic",
+    "file": "unit-wratho-assault.webp",
+    "source": "existing",
+    "model": "meliodas_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "merlin",
+    "name": "Infinity Mage",
+    "rarity": "Secret",
+    "file": "unit-infinity-mage.webp",
+    "source": "existing",
+    "model": "merlin",
+    "kind": "inventory"
+  },
+  {
+    "id": "merlin_evolved",
+    "name": "Infinity Mage (Endless)",
+    "rarity": "Secret",
+    "file": "unit-infinity-mage-endless.webp",
+    "source": "existing",
+    "model": "merlin",
+    "kind": "inventory"
+  },
+  {
+    "id": "meruem",
+    "name": "Ant",
+    "rarity": "Mythic",
+    "file": "unit-ant.webp",
+    "source": "existing",
+    "model": "meruem",
+    "kind": "inventory"
+  },
+  {
+    "id": "meruem_evolved",
+    "name": "King Ant",
+    "rarity": "Mythic",
+    "file": "unit-king-ant.webp",
+    "source": "existing",
+    "model": "meruem_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "metal_knight",
+    "name": "Iron Sentinel",
+    "rarity": "Mythic",
+    "file": "unit-iron-sentinel.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/4/45/Iron_Knight.png/revision/latest?cb=20250408223624",
+    "model": "metal_knight",
+    "kind": "inventory"
+  },
+  {
+    "id": "metal_knight_drone",
+    "name": "Iron Sentinel Drone",
+    "rarity": "Mythic",
+    "file": null,
+    "source": null,
+    "model": "metal_knight_drone",
+    "kind": "summon",
+    "note": "Internal summon: zero placement cost and _hide_upgrade_on_spawn=true. Never appears in inventory, team, or unit drops; field rows do not show portraits."
+  },
+  {
+    "id": "metal_knight_evolved",
+    "name": "Iron Sentinel (Arsenal)",
+    "rarity": "Mythic",
+    "file": "unit-iron-sentinel-arsenal.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/3/34/Iron_Knight_%28Arsenal%29.png/revision/latest?cb=20250408223631",
+    "model": "metal_knight",
+    "kind": "inventory"
+  },
+  {
+    "id": "mihawk",
+    "name": "Zenith",
+    "rarity": "Legendary",
+    "file": "unit-zenith.webp",
+    "source": "https://web.archive.org/web/20230430163442id_/https://static.wikia.nocookie.net/animeadventures/images/0/01/Mivawk.png/revision/latest/thumbnail-down/width/19/height/20?cb=20220904111653",
+    "model": "mihawk",
+    "kind": "inventory"
+  },
+  {
+    "id": "minato",
+    "name": "Flash Ninja",
+    "rarity": "Mythic",
+    "file": "unit-flash-ninja.webp",
+    "source": "existing",
+    "model": "minato",
+    "kind": "inventory"
+  },
+  {
+    "id": "mirko",
+    "name": "Lunar Hare",
+    "rarity": "Mythic",
+    "file": "unit-lunar-hare.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "mirko_evolved",
+    "name": "Lunar Hare (Tiger)",
+    "rarity": "Mythic",
+    "file": "unit-lunar-hare-tiger.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "monet",
+    "name": "Siren",
+    "rarity": "Mythic",
+    "file": "unit-siren.webp",
+    "source": "existing",
+    "model": "monet",
+    "kind": "inventory"
+  },
+  {
+    "id": "monet_evolved",
+    "name": "Siren (Harpy)",
+    "rarity": "Mythic",
+    "file": "unit-siren-harpy.webp",
+    "source": "existing",
+    "model": "monet",
+    "kind": "inventory"
+  },
+  {
+    "id": "moria",
+    "name": "Morbid",
+    "rarity": "Mythic",
+    "file": "unit-morbid.webp",
+    "source": "existing",
+    "model": "moria",
+    "kind": "inventory"
+  },
+  {
+    "id": "moria_evolved",
+    "name": "Morbid (Shadow Lord)",
+    "rarity": "Mythic",
+    "file": "unit-morbid-shadow-lord.webp",
+    "source": "existing",
+    "model": "moria",
+    "kind": "inventory"
+  },
+  {
+    "id": "nagumo",
+    "name": "Switchblade",
+    "rarity": "Secret",
+    "file": "unit-switchblade.webp",
+    "source": "existing",
+    "model": "nagumo",
+    "kind": "inventory"
+  },
+  {
+    "id": "nagumo_evolved",
+    "name": "Switchblade (Deception)",
+    "rarity": "Secret",
+    "file": "unit-switchblade-deception.webp",
+    "source": "existing",
+    "model": "nagumo",
+    "kind": "inventory"
+  },
+  {
+    "id": "nami",
+    "name": "Weather Girl",
+    "rarity": "Mythic",
+    "file": "unit-weather-girl.webp",
+    "source": "existing",
+    "model": "nami",
+    "kind": "inventory"
+  },
+  {
+    "id": "nami_evolved",
+    "name": "Weather Girl (Thief)",
+    "rarity": "Mythic",
+    "file": "unit-weather-girl-thief.webp",
+    "source": "existing",
+    "model": "nami",
+    "kind": "inventory"
+  },
+  {
+    "id": "narberal",
+    "name": "Thunder Maid",
+    "rarity": "Mythic",
+    "file": "unit-thunder-maid.webp",
+    "source": "existing",
+    "model": "narberal",
+    "kind": "inventory"
+  },
+  {
+    "id": "narberal_evolved",
+    "name": "Thunder Maid (Servant)",
+    "rarity": "Mythic",
+    "file": "unit-thunder-maid-servant.webp",
+    "source": "existing",
+    "model": "narberal",
+    "kind": "inventory"
+  },
+  {
+    "id": "naruto",
+    "name": "Senkuro",
+    "rarity": "Rare",
+    "file": "unit-senkuro.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/a/a6/Naruto_R.webp/revision/latest?cb=20220828213912",
+    "model": "naruto",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "naruto_6tails",
+    "name": "Senkuro (Six Tails)",
+    "rarity": "Mythic",
+    "file": "unit-senkuro-six-tails.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/d/df/Fox_Ninja_%28Six_Tails%29.png/revision/latest?cb=20250823154813",
+    "model": "naruto_6tails",
+    "kind": "inventory"
+  },
+  {
+    "id": "naruto_pts",
+    "name": "Senkuro (Hellshroud)",
+    "rarity": "Legendary",
+    "file": "unit-senkuro-hellshroud.webp",
+    "source": "https://web.archive.org/web/20240531203709id_/https://static.wikia.nocookie.net/animeadventures/images/f/fe/Noruto_(Demon_Cloak).png/revision/latest",
+    "model": "naruto_pts",
+    "kind": "inventory"
+  },
+  {
+    "id": "naruto_pts_evolved",
+    "name": "Senkuro (Beast Cloak)",
+    "rarity": "Mythic",
+    "file": "unit-senkuro-beast-cloak.webp",
+    "source": "https://www.game.guide/images/anime-adventures/units/senkuro-beast-cloak.webp",
+    "model": "naruto_pts_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "naruto_sage",
+    "name": "Senkuro (Sage)",
+    "rarity": "Mythic",
+    "file": "unit-senkuro-sage.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/a/a8/Fox_Ninja_%28Sage%29.png/revision/latest?cb=20250823152703",
+    "model": "naruto_sage",
+    "kind": "inventory"
+  },
+  {
+    "id": "natsu",
+    "name": "Dragonslayer",
+    "rarity": "Mythic",
+    "file": "unit-dragonslayer.webp",
+    "source": "existing",
+    "model": "natsu",
+    "kind": "inventory"
+  },
+  {
+    "id": "natsu_evolved",
+    "name": "Dragonslayer (Lightning Mode)",
+    "rarity": "Mythic",
+    "file": "unit-dragonslayer-lightning-mode.webp",
+    "source": "existing",
+    "model": "natsu_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "nejire",
+    "name": "Windspire",
+    "rarity": "Exclusive",
+    "file": "unit-windspire.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "netero",
+    "name": "Prayer Master",
+    "rarity": "Mythic",
+    "file": "unit-prayer-master.webp",
+    "source": "existing",
+    "model": "netero",
+    "kind": "inventory"
+  },
+  {
+    "id": "netero_evolved",
+    "name": "Chairman Prayer Master",
+    "rarity": "Mythic",
+    "file": "unit-chairman-prayer-master.webp",
+    "source": "existing",
+    "model": "netero_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "nezuko",
+    "name": "Petal",
+    "rarity": "Rare",
+    "file": "unit-petal.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/5/57/Nezuko_Cover.webp/revision/latest?cb=20220828214215",
+    "model": "nezuko",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "nobara",
+    "name": "Hammergirl",
+    "rarity": "Legendary",
+    "file": "unit-hammergirl.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(nobara)",
+    "model": "nobara",
+    "kind": "inventory"
+  },
+  {
+    "id": "noelle",
+    "name": "Aquatic Mage",
+    "rarity": "Mythic",
+    "file": "unit-aquatic-mage.webp",
+    "source": "existing",
+    "model": "noelle",
+    "kind": "inventory"
+  },
+  {
+    "id": "noelle_evolved",
+    "name": "Aquatic Mage (Valkyrie Armor)",
+    "rarity": "Mythic",
+    "file": "unit-aquatic-mage-valkyrie-armor.webp",
+    "source": "existing",
+    "model": "noelle_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "nokotan",
+    "name": "Deer-tan",
+    "rarity": "Exclusive",
+    "file": "unit-deer-tan.webp",
+    "source": "existing",
+    "model": "nokotan",
+    "kind": "inventory"
+  },
+  {
+    "id": "noro",
+    "name": "Norro",
+    "rarity": "Legendary",
+    "file": "unit-norro.webp",
+    "source": "https://web.archive.org/web/20230430163444id_/https://static.wikia.nocookie.net/animeadventures/images/b/b7/Norro.png/revision/latest/thumbnail-down/width/19/height/20?cb=20220904111631",
+    "model": "noro",
+    "kind": "inventory"
+  },
+  {
+    "id": "obito",
+    "name": "Toby",
+    "rarity": "Mythic",
+    "file": "unit-toby.webp",
+    "source": "existing",
+    "model": "obito",
+    "kind": "inventory"
+  },
+  {
+    "id": "osaka",
+    "name": "Kansai",
+    "rarity": "Mythic",
+    "file": "unit-kansai.webp",
+    "source": "existing",
+    "model": "osaka",
+    "kind": "inventory"
+  },
+  {
+    "id": "osaka_evolved",
+    "name": "Kansai (Daydream)",
+    "rarity": "Mythic",
+    "file": "unit-kansai-daydream.webp",
+    "source": "existing",
+    "model": "osaka",
+    "kind": "inventory"
+  },
+  {
+    "id": "osaragi",
+    "name": "Somber",
+    "rarity": "Mythic",
+    "file": "unit-somber.webp",
+    "source": "existing",
+    "model": "osaragi",
+    "kind": "inventory"
+  },
+  {
+    "id": "osaragi_evolved",
+    "name": "Somber (Buzzsaw)",
+    "rarity": "Mythic",
+    "file": "unit-somber-buzzsaw.webp",
+    "source": "existing",
+    "model": "osaragi",
+    "kind": "inventory"
+  },
+  {
+    "id": "overhaul",
+    "name": "Restructure",
+    "rarity": "Epic",
+    "file": "unit-restructure.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "pain",
+    "name": "Raukai",
+    "rarity": "Legendary",
+    "file": "unit-raukai.webp",
+    "source": "https://web.archive.org/web/20240531203435id_/https://static.wikia.nocookie.net/animeadventures/images/b/be/Agony.png/revision/latest",
+    "model": "pain",
+    "kind": "inventory"
+  },
+  {
+    "id": "pain_2",
+    "name": "Raukai (Path)",
+    "rarity": "Secret",
+    "file": "unit-raukai-path.webp",
+    "source": "existing",
+    "model": "pain_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "pain_2_evolved",
+    "name": "Raukai (Divine)",
+    "rarity": "Secret",
+    "file": "unit-raukai-divine.webp",
+    "source": "Shared game character_model pain_2: pain_2",
+    "model": "pain_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "perona",
+    "name": "Ghost Lady",
+    "rarity": "Mythic",
+    "file": "unit-ghost-lady.webp",
+    "source": "existing",
+    "model": "perona",
+    "kind": "inventory"
+  },
+  {
+    "id": "perona_evolved",
+    "name": "Ghost Lady (Princess)",
+    "rarity": "Mythic",
+    "file": "unit-ghost-lady-princess.webp",
+    "source": "existing",
+    "model": "perona",
+    "kind": "inventory"
+  },
+  {
+    "id": "piccolo",
+    "name": "Green Alien",
+    "rarity": "Epic",
+    "file": "unit-green-alien.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(piccolo)",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "piccolo_fused",
+    "name": "Green Alien (Fusion)",
+    "rarity": "Secret",
+    "file": "unit-green-alien-fusion.webp",
+    "source": "existing",
+    "model": "piccolo_fused",
+    "kind": "inventory"
+  },
+  {
+    "id": "piccolo_fused_evolved",
+    "name": "Green Alien (Nameless)",
+    "rarity": "Secret",
+    "file": "unit-green-alien-nameless.webp",
+    "source": "existing",
+    "model": "piccolo_fused",
+    "kind": "inventory"
+  },
+  {
+    "id": "pitou",
+    "name": "Cat Guard",
+    "rarity": "Mythic",
+    "file": "unit-cat-guard.webp",
+    "source": "existing",
+    "model": "pitou",
+    "kind": "inventory"
+  },
+  {
+    "id": "pitou_evolved",
+    "name": "Cat Guard (Ballet)",
+    "rarity": "Mythic",
+    "file": "unit-cat-guard-ballet.webp",
+    "source": "existing",
+    "model": "pitou_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "poseidon",
+    "name": "Sea God",
+    "rarity": "Secret",
+    "file": "unit-sea-god.webp",
+    "source": "existing",
+    "model": "poseidon",
+    "kind": "inventory"
+  },
+  {
+    "id": "poseidon_evolved",
+    "name": "Sea God (Tyrant of the Seas)",
+    "rarity": "Secret",
+    "file": "unit-sea-god-tyrant-of-the-seas.webp",
+    "source": "existing",
+    "model": "poseidon",
+    "kind": "inventory"
+  },
+  {
+    "id": "power",
+    "name": "Blood",
+    "rarity": "Mythic",
+    "file": "unit-blood.webp",
+    "source": "existing",
+    "model": "power",
+    "kind": "inventory"
+  },
+  {
+    "id": "power_evolved",
+    "name": "Blood (Unleashed)",
+    "rarity": "Mythic",
+    "file": "unit-blood-unleashed.webp",
+    "source": "existing",
+    "model": "power",
+    "kind": "inventory"
+  },
+  {
+    "id": "pucci",
+    "name": "Priest",
+    "rarity": "Mythic",
+    "file": "unit-priest.webp",
+    "source": "existing",
+    "model": "pucci",
+    "kind": "inventory"
+  },
+  {
+    "id": "pucci_cmoon",
+    "name": "Priest (New Moon)",
+    "rarity": "Mythic",
+    "file": "unit-priest-new-moon.webp",
+    "source": "existing",
+    "model": "pucci_cmoon",
+    "kind": "inventory"
+  },
+  {
+    "id": "pucci_heaven",
+    "name": "Priest (Heaven)",
+    "rarity": "Mythic",
+    "file": "unit-priest-heaven.webp",
+    "source": "existing",
+    "model": "pucci_heaven",
+    "kind": "inventory"
+  },
+  {
+    "id": "ragna",
+    "name": "Silver Slayer",
+    "rarity": "Mythic",
+    "file": "unit-silver-slayer.webp",
+    "source": "existing",
+    "model": "ragna",
+    "kind": "inventory"
+  },
+  {
+    "id": "ragna_evolved",
+    "name": "Silver Slayer (Hunter)",
+    "rarity": "Mythic",
+    "file": "unit-silver-slayer-hunter.webp",
+    "source": "existing",
+    "model": "ragna",
+    "kind": "inventory"
+  },
+  {
+    "id": "rayleigh",
+    "name": "Silver King",
+    "rarity": "Mythic",
+    "file": "unit-silver-king.webp",
+    "source": "existing",
+    "model": "rayleigh",
+    "kind": "inventory"
+  },
+  {
+    "id": "rengoku",
+    "name": "Donut",
+    "rarity": "Mythic",
+    "file": "unit-donut.webp",
+    "source": "existing",
+    "model": "rengoku",
+    "kind": "inventory"
+  },
+  {
+    "id": "rengoku_evolved",
+    "name": "Donut (ABLAZE)",
+    "rarity": "Mythic",
+    "file": "unit-donut-ablaze.webp",
+    "source": "existing",
+    "model": "rengoku_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "renji",
+    "name": "Renzi",
+    "rarity": "Secret",
+    "file": "unit-renzi.webp",
+    "source": "existing",
+    "model": "renji",
+    "kind": "inventory"
+  },
+  {
+    "id": "rias",
+    "name": "Riony",
+    "rarity": "Mythic",
+    "file": "unit-riony.webp",
+    "source": "existing",
+    "model": "rias",
+    "kind": "inventory"
+  },
+  {
+    "id": "rias_evolved",
+    "name": "Riony (Devil Princess)",
+    "rarity": "Mythic",
+    "file": "unit-riony-devil-princess.webp",
+    "source": "existing",
+    "model": "rias",
+    "kind": "inventory"
+  },
+  {
+    "id": "rikka",
+    "name": "Chuuni",
+    "rarity": "Mythic",
+    "file": "unit-chuuni.webp",
+    "source": "existing",
+    "model": "rikka",
+    "kind": "inventory"
+  },
+  {
+    "id": "rikka_evolved",
+    "name": "Chuuni (Delusion)",
+    "rarity": "Mythic",
+    "file": "unit-chuuni-delusion.webp",
+    "source": "existing",
+    "model": "rikka",
+    "kind": "inventory"
+  },
+  {
+    "id": "rin_oku",
+    "name": "Blue Devil",
+    "rarity": "Exclusive",
+    "file": "unit-blue-devil.webp",
+    "source": "existing",
+    "model": "rin_oku",
+    "kind": "inventory"
+  },
+  {
+    "id": "roger",
+    "name": "Pirate King",
+    "rarity": "Secret",
+    "file": "unit-pirate-king.webp",
+    "source": "existing",
+    "model": "roger",
+    "kind": "inventory"
+  },
+  {
+    "id": "roger_evolved",
+    "name": "Pirate King (Final)",
+    "rarity": "Secret",
+    "file": "unit-pirate-king-final.webp",
+    "source": "existing",
+    "model": "roger",
+    "kind": "inventory"
+  },
+  {
+    "id": "rohan",
+    "name": "Mangaka",
+    "rarity": "Secret",
+    "file": "unit-mangaka.webp",
+    "source": "existing",
+    "model": "rohan",
+    "kind": "inventory"
+  },
+  {
+    "id": "rohan_evolved",
+    "name": "Mangaka (Artist)",
+    "rarity": "Secret",
+    "file": "unit-mangaka-artist.webp",
+    "source": "existing",
+    "model": "rohan",
+    "kind": "inventory"
+  },
+  {
+    "id": "roshi",
+    "name": "Turtle Master",
+    "rarity": "Mythic",
+    "file": "unit-turtle-master.webp",
+    "source": "existing",
+    "model": "roshi",
+    "kind": "inventory"
+  },
+  {
+    "id": "roy",
+    "name": "Troy Flame",
+    "rarity": "Mythic",
+    "file": "unit-troy-flame.webp",
+    "source": "https://www.u7buy.com/blog/anime-adventures-update-21-new-units/",
+    "model": "roy",
+    "imageSource": "https://www.u7buy.com/blog/wp-content/uploads/\u4f01\u4e1a\u5fae\u4fe1\u622a\u56fe_17937891592046.png",
+    "kind": "inventory"
+  },
+  {
+    "id": "roy_evolved",
+    "name": "Troy Flame (Rage)",
+    "rarity": "Mythic",
+    "file": "unit-troy-flame-rage.webp",
+    "source": "https://www.u7buy.com/blog/anime-adventures-update-21-new-units/",
+    "model": "roy",
+    "imageSource": "https://www.u7buy.com/blog/wp-content/uploads/\u4f01\u4e1a\u5fae\u4fe1\u622a\u56fe_17937891592046.png",
+    "kind": "inventory"
+  },
+  {
+    "id": "rudeus",
+    "name": "Rudo",
+    "rarity": "Mythic",
+    "file": "unit-rudo.webp",
+    "source": "existing",
+    "model": "rudeus",
+    "kind": "inventory"
+  },
+  {
+    "id": "rudeus_evolved",
+    "name": "Rudo (Prodigy)",
+    "rarity": "Mythic",
+    "file": "unit-rudo-prodigy.webp",
+    "source": "existing",
+    "model": "rudeus",
+    "kind": "inventory"
+  },
+  {
+    "id": "rukia",
+    "name": "Snow Reaper",
+    "rarity": "Legendary",
+    "file": "unit-snow-reaper.webp",
+    "source": "https://web.archive.org/web/20240531204540id_/https://static.wikia.nocookie.net/animeadventures/images/b/bb/Ruki.png/revision/latest",
+    "model": "rukia",
+    "kind": "inventory"
+  },
+  {
+    "id": "rukia_bankai",
+    "name": "Snow Reaper (War)",
+    "rarity": "Secret",
+    "file": "unit-snow-reaper-war.webp",
+    "source": "existing",
+    "model": "rukia_bankai",
+    "kind": "inventory"
+  },
+  {
+    "id": "rukia_bankai_evolved",
+    "name": "Snow Reaper (Final)",
+    "rarity": "Secret",
+    "file": "unit-snow-reaper-final.webp",
+    "source": "existing",
+    "model": "rukia_bankai",
+    "kind": "inventory"
+  },
+  {
+    "id": "saber",
+    "name": "Sword Queen",
+    "rarity": "Mythic",
+    "file": "unit-sword-queen.webp",
+    "source": "existing",
+    "model": "saber",
+    "kind": "inventory"
+  },
+  {
+    "id": "saber_evolved",
+    "name": "Sword Queen (Knight)",
+    "rarity": "Mythic",
+    "file": "unit-sword-queen-knight.webp",
+    "source": "existing",
+    "model": "saber",
+    "kind": "inventory"
+  },
+  {
+    "id": "sabo",
+    "name": "Rebel",
+    "rarity": "Mythic",
+    "file": "unit-rebel.webp",
+    "source": "existing",
+    "model": "sabo",
+    "kind": "inventory"
+  },
+  {
+    "id": "sabo_evolved",
+    "name": "Rebel (Flame Ruler)",
+    "rarity": "Mythic",
+    "file": "unit-rebel-flame-ruler.webp",
+    "source": "existing",
+    "model": "sabo",
+    "kind": "inventory"
+  },
+  {
+    "id": "saiki",
+    "name": "Saickik",
+    "rarity": "Exclusive",
+    "file": "unit-saickik.webp",
+    "source": "existing",
+    "model": "saiki",
+    "kind": "inventory"
+  },
+  {
+    "id": "sailor",
+    "name": "Lunar Guardian",
+    "rarity": "Exclusive",
+    "file": "unit-lunar-guardian.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/2/22/Lunar_Guardian_Cosmetic.gif/revision/latest?cb=20261107083621",
+    "model": "sailor",
+    "note": "Crop of the actual Lunar Guardian unit at the lower right of the cosmetic showcase.",
+    "kind": "inventory"
+  },
+  {
+    "id": "sakamoto",
+    "name": "Legendary Assassin",
+    "rarity": "Mythic",
+    "file": "unit-legendary-assassin.webp",
+    "source": "existing",
+    "model": "sakamoto",
+    "kind": "inventory"
+  },
+  {
+    "id": "sakamoto_evolved",
+    "name": "Legendary Assassin (Prime)",
+    "rarity": "Mythic",
+    "file": "unit-legendary-assassin-prime.webp",
+    "source": "existing",
+    "model": "sakamoto",
+    "kind": "inventory"
+  },
+  {
+    "id": "sakura",
+    "name": "Blossom",
+    "rarity": "Rare",
+    "file": "unit-blossom.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(sakura)",
+    "model": "sakura",
+    "kind": "inventory"
+  },
+  {
+    "id": "sanji",
+    "name": "Joan",
+    "rarity": "Rare",
+    "file": "unit-joan.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/a/aa/Sanji_Cover.webp/revision/latest?cb=20220828214217",
+    "model": "sanji",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "sasuke",
+    "name": "Shinobi",
+    "rarity": "Rare",
+    "file": "unit-shinobi.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/6/6f/Sasuke_Cover.webp/revision/latest?cb=20220828213913",
+    "model": "sasuke",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "sasuke_2",
+    "name": "Shinobi (Hood)",
+    "rarity": "Mythic",
+    "file": "unit-shinobi-hood.webp",
+    "source": "existing",
+    "model": "sasuke_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "sasuke_2_evolved",
+    "name": "Shinobi (Storm)",
+    "rarity": "Mythic",
+    "file": "unit-shinobi-storm.webp",
+    "source": "existing",
+    "model": "sasuke_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "sasuke_3",
+    "name": "Shinobi (Awakened)",
+    "rarity": "Mythic",
+    "file": "unit-shinobi-awakened.webp",
+    "source": "existing",
+    "model": "sasuke_3",
+    "kind": "inventory"
+  },
+  {
+    "id": "sasuke_3_evolved",
+    "name": "Shinobi (Eternal)",
+    "rarity": "Mythic",
+    "file": "unit-shinobi-eternal.webp",
+    "source": "existing",
+    "model": "sasuke_3",
+    "kind": "inventory"
+  },
+  {
+    "id": "sato",
+    "name": "Desai",
+    "rarity": "Mythic",
+    "file": "unit-desai.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/a/a2/Demihuman.png/revision/latest?cb=20250822214247",
+    "model": "sato",
+    "kind": "inventory"
+  },
+  {
+    "id": "sato_evolved",
+    "name": "Desai (Gamer)",
+    "rarity": "Mythic",
+    "file": "unit-desai-gamer.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/e/e8/Demihuman_%28Gamer%29.png/revision/latest?cb=20250823154031",
+    "model": "sato",
+    "kind": "inventory"
+  },
+  {
+    "id": "sayaka",
+    "name": "Saki",
+    "rarity": "Mythic",
+    "file": "unit-saki.webp",
+    "source": "existing",
+    "model": "sayaka",
+    "kind": "inventory"
+  },
+  {
+    "id": "sayaka_evolved",
+    "name": "Saki (Cyanblade)",
+    "rarity": "Mythic",
+    "file": "unit-saki-cyanblade.webp",
+    "source": "existing",
+    "model": "sayaka",
+    "kind": "inventory"
+  },
+  {
+    "id": "sengoku_unit",
+    "name": "Golden Navy",
+    "rarity": "Mythic",
+    "file": "unit-golden-navy.webp",
+    "source": "existing",
+    "model": "sengoku_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "sengoku_unit_evolved",
+    "name": "Golden Navy (Buddha)",
+    "rarity": "Mythic",
+    "file": "unit-golden-navy-buddha.webp",
+    "source": "existing",
+    "model": "sengoku_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "shalltear",
+    "name": "Bloodcry",
+    "rarity": "Mythic",
+    "file": "unit-bloodcry.webp",
+    "source": "existing",
+    "model": "shalltear",
+    "kind": "inventory"
+  },
+  {
+    "id": "shalltear_evolved",
+    "name": "Bloodcry (Fallen)",
+    "rarity": "Mythic",
+    "file": "unit-bloodcry-fallen.webp",
+    "source": "existing",
+    "model": "shalltear",
+    "kind": "inventory"
+  },
+  {
+    "id": "shanks",
+    "name": "Red Scar",
+    "rarity": "Mythic",
+    "file": "unit-red-scar.webp",
+    "source": "existing",
+    "model": "shanks",
+    "kind": "inventory"
+  },
+  {
+    "id": "shanks_evolved",
+    "name": "Red Scar (Conqueror)",
+    "rarity": "Mythic",
+    "file": "unit-red-scar-conqueror.webp",
+    "source": "existing",
+    "model": "shanks",
+    "kind": "inventory"
+  },
+  {
+    "id": "shidou",
+    "name": "Joker",
+    "rarity": "Exclusive",
+    "file": "unit-joker.webp",
+    "source": "existing",
+    "model": "shidou",
+    "kind": "inventory"
+  },
+  {
+    "id": "shigaraki",
+    "name": "Ashborn",
+    "rarity": "Mythic",
+    "file": "unit-ashborn.webp",
+    "source": "existing",
+    "model": "shigaraki",
+    "kind": "inventory"
+  },
+  {
+    "id": "shigaraki_evolved",
+    "name": "Ashborn (Decay)",
+    "rarity": "Mythic",
+    "file": "unit-ashborn-decay.webp",
+    "source": "existing",
+    "model": "shigaraki",
+    "kind": "inventory"
+  },
+  {
+    "id": "shinji",
+    "name": "Swingo",
+    "rarity": "Legendary",
+    "file": "unit-swingo.webp",
+    "source": "https://web.archive.org/web/20241220234218id_/https://static.wikia.nocookie.net/animeadventures/images/e/ee/Shingo.png/revision/latest",
+    "model": "shinji",
+    "kind": "inventory"
+  },
+  {
+    "id": "shisui",
+    "name": "Shizo",
+    "rarity": "Secret",
+    "file": "unit-shizo.webp",
+    "source": "existing",
+    "model": "shisui",
+    "kind": "inventory"
+  },
+  {
+    "id": "shisui_evolved",
+    "name": "Shizo (Flicker)",
+    "rarity": "Secret",
+    "file": "unit-shizo-flicker.webp",
+    "source": "existing",
+    "model": "shisui",
+    "kind": "inventory"
+  },
+  {
+    "id": "skull_knight",
+    "name": "Skeleton Knight",
+    "rarity": "Secret",
+    "file": "unit-skeleton-knight.webp",
+    "source": "existing",
+    "model": "skull_knight",
+    "kind": "inventory"
+  },
+  {
+    "id": "skull_knight_evolved",
+    "name": "Skeleton Knight (King)",
+    "rarity": "Secret",
+    "file": "unit-skeleton-knight-king.webp",
+    "source": "existing",
+    "model": "skull_knight_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "smoker_unit",
+    "name": "Smoka",
+    "rarity": "Mythic",
+    "file": "unit-smoka.webp",
+    "source": "existing",
+    "model": "smoker_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "smoker_unit_evolved",
+    "name": "Smoka (Hunter)",
+    "rarity": "Mythic",
+    "file": "unit-smoka-hunter.webp",
+    "source": "existing",
+    "model": "smoker_unit",
+    "kind": "inventory"
+  },
+  {
+    "id": "soifon",
+    "name": "Wasp",
+    "rarity": "Mythic",
+    "file": "unit-wasp.webp",
+    "source": "existing",
+    "model": "soifon",
+    "kind": "inventory"
+  },
+  {
+    "id": "soifon_evolved",
+    "name": "Wasp (Hornet)",
+    "rarity": "Mythic",
+    "file": "unit-wasp-hornet.webp",
+    "source": "existing",
+    "model": "soifon_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "sonic",
+    "name": "Supersound",
+    "rarity": "Mythic",
+    "file": "unit-supersound.webp",
+    "source": "existing",
+    "model": "sonic",
+    "kind": "inventory"
+  },
+  {
+    "id": "sonic_evolved",
+    "name": "Supersound (Speed)",
+    "rarity": "Mythic",
+    "file": "unit-supersound-speed.webp",
+    "source": "existing",
+    "model": "sonic",
+    "kind": "inventory"
+  },
+  {
+    "id": "speedwagon",
+    "name": "C.E.O.",
+    "rarity": "Epic",
+    "file": "unit-c-e-o.webp",
+    "source": "existing",
+    "model": "speedwagon",
+    "kind": "inventory"
+  },
+  {
+    "id": "stain",
+    "name": "Menace",
+    "rarity": "Mythic",
+    "file": "unit-menace.webp",
+    "source": "existing",
+    "model": "stain",
+    "kind": "inventory"
+  },
+  {
+    "id": "stain_evolved",
+    "name": "Menace (Terror)",
+    "rarity": "Mythic",
+    "file": "unit-menace-terror.webp",
+    "source": "existing",
+    "model": "stain",
+    "kind": "inventory"
+  },
+  {
+    "id": "starlia",
+    "name": "Psychic Princess",
+    "rarity": "Mythic",
+    "file": "unit-psychic-princess.webp",
+    "source": "existing",
+    "model": "starlia",
+    "idFile": "unit-id-starlia.webp",
+    "idSource": "https://anime-adventures.info/assets/img/u/starlia.webp",
+    "kind": "inventory"
+  },
+  {
+    "id": "starlia_evolved",
+    "name": "Psychic Princess",
+    "rarity": "Mythic",
+    "file": "unit-psychic-princess.webp",
+    "source": "existing",
+    "model": "starlia",
+    "idFile": "unit-id-starlia_evolved.webp",
+    "idSource": "https://anime-adventures.info/assets/img/u/starlia_evolved.webp",
+    "kind": "inventory"
+  },
+  {
+    "id": "starrk",
+    "name": "Jackal",
+    "rarity": "Mythic",
+    "file": "unit-jackal.webp",
+    "source": "existing",
+    "model": "starrk",
+    "kind": "inventory"
+  },
+  {
+    "id": "starrk_evolved",
+    "name": "Jackal (Alpha)",
+    "rarity": "Mythic",
+    "file": "unit-jackal-alpha.webp",
+    "source": "existing",
+    "model": "starrk_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "sukuna",
+    "name": "Cursed Lord",
+    "rarity": "Mythic",
+    "file": "unit-cursed-lord.webp",
+    "source": "https://anime-adventures.info/assets/img/u/sukuna.webp",
+    "model": "sukuna",
+    "kind": "inventory"
+  },
+  {
+    "id": "tanjiro",
+    "name": "Kato",
+    "rarity": "Rare",
+    "file": "unit-kato.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/3/34/Tanjiro_Cover.webp/revision/latest?cb=20220828214144",
+    "model": "tanjiro",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "tatara",
+    "name": "Ash Lord",
+    "rarity": "Mythic",
+    "file": "unit-ash-lord.webp",
+    "source": "https://anime-adventures.info/assets/img/u/tatara.webp",
+    "model": "tatara",
+    "kind": "inventory"
+  },
+  {
+    "id": "tatara_evolved",
+    "name": "Ash Lord (Ignite)",
+    "rarity": "Mythic",
+    "file": "unit-ash-lord-ignite.webp",
+    "source": "https://anime-adventures.info/assets/img/u/tatara_evolved.webp",
+    "model": "tatara",
+    "kind": "inventory"
+  },
+  {
+    "id": "tatsumaki",
+    "name": "Tamiki",
+    "rarity": "Mythic",
+    "file": "unit-tamiki.webp",
+    "source": "existing",
+    "model": "tatsumaki",
+    "kind": "inventory"
+  },
+  {
+    "id": "tatsumaki_evolved",
+    "name": "Tamiki (Tornado)",
+    "rarity": "Mythic",
+    "file": "unit-tamiki-tornado.webp",
+    "source": "existing",
+    "model": "tatsumaki",
+    "kind": "inventory"
+  },
+  {
+    "id": "tatsumi",
+    "name": "Tattermo",
+    "rarity": "Exclusive",
+    "file": "unit-tattermo.webp",
+    "source": "https://anime-adventures.info/assets/img/u/tatsumi.webp",
+    "model": "tatsumi",
+    "kind": "inventory"
+  },
+  {
+    "id": "temari",
+    "name": "Fan Ninja",
+    "rarity": "Exclusive",
+    "file": "unit-fan-ninja.webp",
+    "source": "https://anime-adventures.info/assets/img/u/temari.webp",
+    "model": "temari",
+    "kind": "inventory"
+  },
+  {
+    "id": "tengen",
+    "name": "Tango",
+    "rarity": "Mythic",
+    "file": "unit-tango.webp",
+    "source": "https://anime-adventures.info/assets/img/u/tengen.webp",
+    "model": "tengen",
+    "kind": "inventory"
+  },
+  {
+    "id": "tengen_2",
+    "name": "Tango (Score)",
+    "rarity": "Mythic",
+    "file": "unit-tango-score.webp",
+    "source": "existing",
+    "model": "tengen_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "tengen_2_evolved",
+    "name": "Tango (Flash God)",
+    "rarity": "Mythic",
+    "file": "unit-tango-flash-god.webp",
+    "source": "existing",
+    "model": "tengen_2",
+    "kind": "inventory"
+  },
+  {
+    "id": "thor",
+    "name": "Lightning God",
+    "rarity": "Mythic",
+    "file": "unit-lightning-god.webp",
+    "source": "https://anime-adventures.info/assets/img/u/thor.webp",
+    "model": "thor",
+    "kind": "inventory"
+  },
+  {
+    "id": "thor_evolved",
+    "name": "Lightning God (Awakened)",
+    "rarity": "Mythic",
+    "file": "unit-lightning-god-awakened.webp",
+    "source": "Shared game character_model thor: thor",
+    "model": "thor",
+    "kind": "inventory"
+  },
+  {
+    "id": "thorfinn",
+    "name": "Viking",
+    "rarity": "Exclusive",
+    "file": "unit-viking.webp",
+    "source": "https://anime-adventures.info/assets/img/u/thorfinn.webp",
+    "model": "thorfinn",
+    "kind": "inventory"
+  },
+  {
+    "id": "todoroki",
+    "name": "Blaze Frost",
+    "rarity": "Epic",
+    "file": "unit-blaze-frost.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "idFile": "unit-id-todoroki.webp",
+    "idSource": "https://anime-adventures.info/assets/img/u/todoroki.webp",
+    "kind": "inventory"
+  },
+  {
+    "id": "todoroki_2",
+    "name": "Blaze Frost",
+    "rarity": "Mythic",
+    "file": "unit-blaze-frost.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "idFile": "unit-id-todoroki_2.webp",
+    "idSource": "https://static.wikia.nocookie.net/animeadventures/images/d/dd/Blaze_Frost.png/revision/latest?cb=20250416132215",
+    "kind": "inventory"
+  },
+  {
+    "id": "todoroki_2_evolved",
+    "name": "Blaze Frost (Released)",
+    "rarity": "Mythic",
+    "file": "unit-blaze-frost-released.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(todoroki_2_evolved)",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "toge",
+    "name": "Silent",
+    "rarity": "Legendary",
+    "file": "unit-silent.webp",
+    "source": "https://web.archive.org/web/20240531203613id_/https://static.wikia.nocookie.net/animeadventures/images/0/0c/Togu.png/revision/latest",
+    "model": "toge",
+    "kind": "inventory"
+  },
+  {
+    "id": "toji",
+    "name": "Mage Slayer",
+    "rarity": "Secret",
+    "file": "unit-mage-slayer.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/8/87/Sorcerer_Killer.png/revision/latest?cb=20250310202127",
+    "model": "toji",
+    "kind": "inventory"
+  },
+  {
+    "id": "toji_evolved",
+    "name": "Mage Slayer (Heavenly)",
+    "rarity": "Secret",
+    "file": "unit-mage-slayer-heavenly.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/1/17/Sorcerer_Killer_%28Heavenly_Body%29.png/revision/latest?cb=20250310202200",
+    "model": "toji",
+    "kind": "inventory"
+  },
+  {
+    "id": "toshiro",
+    "name": "Icy Dragon",
+    "rarity": "Mythic",
+    "file": "unit-icy-dragon.webp",
+    "source": "existing",
+    "model": "toshiro",
+    "kind": "inventory"
+  },
+  {
+    "id": "toshiro_evolved",
+    "name": "Icy Dragon (Lotus)",
+    "rarity": "Mythic",
+    "file": "unit-icy-dragon-lotus.webp",
+    "source": "existing",
+    "model": "toshiro",
+    "kind": "inventory"
+  },
+  {
+    "id": "touka",
+    "name": "Crystalwing",
+    "rarity": "Legendary",
+    "file": "unit-crystalwing.webp",
+    "source": "https://web.archive.org/web/20230430184951id_/https://static.wikia.nocookie.net/animeadventures/images/3/38/Touci.png/revision/latest/scale-to-width-down/100?cb=20220930053740",
+    "model": "touka",
+    "kind": "inventory"
+  },
+  {
+    "id": "trunks",
+    "name": "Takuya",
+    "rarity": "Legendary",
+    "file": "unit-takuya.webp",
+    "source": "https://web.archive.org/web/20240531203607id_/https://static.wikia.nocookie.net/animeadventures/images/c/cf/Chunks.png/revision/latest",
+    "model": "trunks",
+    "kind": "inventory"
+  },
+  {
+    "id": "trunks_evolved",
+    "name": "Super Takuya",
+    "rarity": "Mythic",
+    "file": "unit-super-takuya.webp",
+    "source": "https://web.archive.org/web/20240531203802id_/https://static.wikia.nocookie.net/animeadventures/images/5/56/Super_Chunks.png/revision/latest",
+    "model": "trunks_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "tsuna",
+    "name": "Takamu",
+    "rarity": "Mythic",
+    "file": "unit-takamu.webp",
+    "source": "existing",
+    "model": "tsuna",
+    "kind": "inventory"
+  },
+  {
+    "id": "tsuna_evolved",
+    "name": "Takamu (Reborn)",
+    "rarity": "Mythic",
+    "file": "unit-takamu-reborn.webp",
+    "source": "existing",
+    "model": "tsuna",
+    "kind": "inventory"
+  },
+  {
+    "id": "ulquiorra",
+    "name": "Void Spear",
+    "rarity": "Mythic",
+    "file": "unit-void-spear.webp",
+    "source": "existing",
+    "model": "ulquiorra",
+    "kind": "inventory"
+  },
+  {
+    "id": "ulquiorra_evolved",
+    "name": "Void Spear (Revival)",
+    "rarity": "Mythic",
+    "file": "unit-void-spear-revival.webp",
+    "source": "https://web.archive.org/web/20240531203432id_/https://static.wikia.nocookie.net/animeadventures/images/d/dc/Ulquiro_(Resurrecci%C3%B3n).png/revision/latest",
+    "model": "ulquiorra_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "unohana",
+    "name": "Bleed Queen",
+    "rarity": "Mythic",
+    "file": "unit-bleed-queen.webp",
+    "source": "existing",
+    "model": "unohana",
+    "kind": "inventory"
+  },
+  {
+    "id": "uraraka",
+    "name": "Gravity Hero",
+    "rarity": "Rare",
+    "file": "unit-gravity-hero.webp",
+    "source": "existing",
+    "model": "_BLESSINGUNIT",
+    "kind": "inventory"
+  },
+  {
+    "id": "uryu",
+    "name": "Spirit Archer",
+    "rarity": "Mythic",
+    "file": "unit-spirit-archer.webp",
+    "source": "existing",
+    "model": "uryu",
+    "kind": "inventory"
+  },
+  {
+    "id": "uryu_evolved",
+    "name": "Spirit Archer (Reversal)",
+    "rarity": "Mythic",
+    "file": "unit-spirit-archer-reversal.webp",
+    "source": "existing",
+    "model": "uryu_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "usopp",
+    "name": "Captain",
+    "rarity": "Rare",
+    "file": "unit-captain.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/7/7a/Ussop_Cover.webp/revision/latest?cb=20220828214305",
+    "model": "usopp",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "usopp_ts",
+    "name": "Captain (Timeskip)",
+    "rarity": "Mythic",
+    "file": "unit-captain-timeskip.webp",
+    "source": "existing",
+    "model": "usopp_ts",
+    "kind": "inventory"
+  },
+  {
+    "id": "usopp_ts_evolved",
+    "name": "Captain (God)",
+    "rarity": "Mythic",
+    "file": "unit-captain-god.webp",
+    "source": "existing",
+    "model": "usopp_ts",
+    "kind": "inventory"
+  },
+  {
+    "id": "vanilla_ice",
+    "name": "Cream",
+    "rarity": "Mythic",
+    "file": "unit-cream.webp",
+    "source": "existing",
+    "model": "vanilla_ice",
+    "kind": "inventory"
+  },
+  {
+    "id": "vanilla_ice_evolved",
+    "name": "Cream (Void)",
+    "rarity": "Mythic",
+    "file": "unit-cream-void.webp",
+    "source": "existing",
+    "model": "vanilla_ice",
+    "kind": "inventory"
+  },
+  {
+    "id": "vash",
+    "name": "Gunslinger",
+    "rarity": "Mythic",
+    "file": "unit-gunslinger.webp",
+    "source": "existing",
+    "model": "vash",
+    "kind": "inventory"
+  },
+  {
+    "id": "vash_evolved",
+    "name": "Gunslinger (Cross)",
+    "rarity": "Mythic",
+    "file": "unit-gunslinger-cross.webp",
+    "source": "https://web.archive.org/web/20230610032025id_/https://static.wikia.nocookie.net/animeadventures/images/5/55/Vas_%28Cross%29.png/revision/latest?cb=20230402225055",
+    "model": "vash_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "vegeta",
+    "name": "Vego",
+    "rarity": "Rare",
+    "file": "unit-vego.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/6/6f/Vegeta_Cover.webp/revision/latest?cb=20220828213913",
+    "model": "vegeta",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  },
+  {
+    "id": "vegeta_majin",
+    "name": "Vego (Mage)",
+    "rarity": "Mythic",
+    "file": "unit-vego-mage.webp",
+    "source": "existing",
+    "model": "vegeta_majin",
+    "kind": "inventory"
+  },
+  {
+    "id": "vegeta_majin_evolved",
+    "name": "Vego (Mage II)",
+    "rarity": "Mythic",
+    "file": "unit-vego-mage-ii.webp",
+    "source": "existing",
+    "model": "vegeta_majin",
+    "kind": "inventory"
+  },
+  {
+    "id": "vegeta_super",
+    "name": "Vego (Super)",
+    "rarity": "Mythic",
+    "file": "unit-vego-super.webp",
+    "source": "existing",
+    "model": "vegeta_super",
+    "kind": "inventory"
+  },
+  {
+    "id": "vegeta_super_evolved",
+    "name": "Vego (Super II)",
+    "rarity": "Mythic",
+    "file": "unit-vego-super-ii.webp",
+    "source": "Shared game character_model vegeta_super: vegeta_super",
+    "model": "vegeta_super",
+    "kind": "inventory"
+  },
+  {
+    "id": "vegito",
+    "name": "Fused Hero",
+    "rarity": "Mythic",
+    "file": "unit-fused-hero.webp",
+    "source": "https://www.game.guide/images/anime-adventures/units/fused-hero.webp",
+    "model": "vegito",
+    "kind": "inventory"
+  },
+  {
+    "id": "wendy",
+    "name": "Windsong",
+    "rarity": "Legendary",
+    "file": "unit-windsong.webp",
+    "source": "Dex: Anime Adventures PlaceId 8304191830, UnitServiceCore.get_unit_model(wendy)",
+    "model": "wendy",
+    "kind": "inventory"
+  },
+  {
+    "id": "whitebeard",
+    "name": "Whitehair",
+    "rarity": "Mythic",
+    "file": "unit-whitehair.webp",
+    "source": "existing",
+    "model": "whitebeard",
+    "kind": "inventory"
+  },
+  {
+    "id": "whitebeard_evolved",
+    "name": "Emperor Whitehair",
+    "rarity": "Mythic",
+    "file": "unit-emperor-whitehair.webp",
+    "source": "existing",
+    "model": "whitebeard",
+    "kind": "inventory"
+  },
+  {
+    "id": "yamamoto",
+    "name": "Fiery Commander",
+    "rarity": "Secret",
+    "file": "unit-fiery-commander.webp",
+    "source": "existing",
+    "model": "yamamoto",
+    "kind": "inventory"
+  },
+  {
+    "id": "yamamoto_evolved",
+    "name": "Fiery Commander (Hellfire)",
+    "rarity": "Secret",
+    "file": "unit-fiery-commander-hellfire.webp",
+    "source": "existing",
+    "model": "yamamoto_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "yami",
+    "name": "Black Blade",
+    "rarity": "Mythic",
+    "file": "unit-black-blade.webp",
+    "source": "existing",
+    "model": "yami",
+    "kind": "inventory"
+  },
+  {
+    "id": "yami_evolved",
+    "name": "Black Blade (Captain)",
+    "rarity": "Mythic",
+    "file": "unit-black-blade-captain.webp",
+    "source": "Shared game character_model yami: yami",
+    "model": "yami",
+    "kind": "inventory"
+  },
+  {
+    "id": "yoshino",
+    "name": "Puppet Girl",
+    "rarity": "Mythic",
+    "file": "unit-puppet-girl.webp",
+    "source": "existing",
+    "model": "yoshino",
+    "kind": "inventory"
+  },
+  {
+    "id": "yoshino_evolved",
+    "name": "Puppet Girl (Spirit)",
+    "rarity": "Mythic",
+    "file": "unit-puppet-girl-spirit.webp",
+    "source": "existing",
+    "model": "yoshino",
+    "kind": "inventory"
+  },
+  {
+    "id": "yuma",
+    "name": "Shrimp",
+    "rarity": "Mythic",
+    "file": "unit-shrimp.webp",
+    "source": "existing",
+    "model": "yuma",
+    "kind": "inventory"
+  },
+  {
+    "id": "yuma_evolved",
+    "name": "Shrimp (White Terror)",
+    "rarity": "Mythic",
+    "file": "unit-shrimp-white-terror.webp",
+    "source": "Shared game character_model yuma: yuma",
+    "model": "yuma",
+    "kind": "inventory",
+    "note": "Base and evolved IDs use the same character model according to live Dex."
+  },
+  {
+    "id": "yuno",
+    "name": "Elf Spirit",
+    "rarity": "Mythic",
+    "file": "unit-elf-spirit.webp",
+    "source": "existing",
+    "model": "yuno",
+    "kind": "inventory"
+  },
+  {
+    "id": "yuno_evolved",
+    "name": "Elf Spirit (Wind)",
+    "rarity": "Mythic",
+    "file": "unit-elf-spirit-wind.webp",
+    "source": "existing",
+    "model": "yuno_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "yuta",
+    "name": "Sora",
+    "rarity": "Mythic",
+    "file": "unit-sora.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/5/52/Mimic_Sorcerer.png/revision/latest?cb=20250416204456",
+    "model": "yuta",
+    "kind": "inventory"
+  },
+  {
+    "id": "yuta_evolved",
+    "name": "Sora (Phantom Air)",
+    "rarity": "Mythic",
+    "file": "unit-sora-phantom-air.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/c/c3/Mimic_Sorcerer_%28Cursed_Child%29.png/revision/latest?cb=20250416212350",
+    "model": "yuta_evolved",
+    "kind": "inventory"
+  },
+  {
+    "id": "zabuza",
+    "name": "Shade Hunter",
+    "rarity": "Exclusive",
+    "file": "unit-shade-hunter.webp",
+    "source": "existing",
+    "model": "zabuza",
+    "kind": "inventory"
+  },
+  {
+    "id": "zeke",
+    "name": "Monkey",
+    "rarity": "Legendary",
+    "file": "unit-monkey.webp",
+    "source": "https://web.archive.org/web/20240531203505id_/https://static.wikia.nocookie.net/animeadventures/images/3/34/Zeike.png/revision/latest",
+    "model": "beast_titan_smaller",
+    "kind": "inventory"
+  },
+  {
+    "id": "zenitsu",
+    "name": "Zapstu",
+    "rarity": "Epic",
+    "file": "unit-zapstu.webp",
+    "source": "https://web.archive.org/web/20240531203445id_/https://static.wikia.nocookie.net/animeadventures/images/c/c9/Zennu.png/revision/latest",
+    "model": "zenitsu",
+    "kind": "inventory"
+  },
+  {
+    "id": "zoro",
+    "name": "Zen",
+    "rarity": "Rare",
+    "file": "unit-zen.webp",
+    "source": "https://static.wikia.nocookie.net/animeadventures/images/d/de/Zoro_Cover.webp/revision/latest?cb=20220828214217",
+    "model": "zoro",
+    "note": "Unit portrait cropped from the historical wiki cover.",
+    "kind": "inventory"
+  }
+]

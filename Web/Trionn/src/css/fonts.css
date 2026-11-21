@@ -1,0 +1,59 @@
+@font-face {
+  font-family: neueHaas;
+  src: url(/fonts/NeueHaasDisplay_Roman.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "neueHaas Fallback";
+  src: local(Arial);
+  ascent-override: 87.46%;
+  descent-override: 19.46%;
+  line-gap-override: 21.38%;
+  size-adjust: 93.53%;
+}
+@font-face {
+  font-family: ppEditorial;
+  src: url(/fonts/PPEditorialNew_Ultralight.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "ppEditorial Fallback";
+  src: local(Arial);
+  ascent-override: 107.04%;
+  descent-override: 36.47%;
+  line-gap-override: 12.18%;
+  size-adjust: 82.2%;
+}
+@font-face {
+  font-family: martianMono;
+  src: url(/fonts/MartianMono_Light.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "martianMono Fallback";
+  src: local(Arial);
+  ascent-override: 65.19%;
+  descent-override: 13.04%;
+  line-gap-override: 0%;
+  size-adjust: 153.41%;
+}
+@font-face {
+  font-family: familjen;
+  src: url(/fonts/FamiljenGroteskVariable_Regular.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "familjen Fallback";
+  src: local(Arial);
+  ascent-override: 107.64%;
+  descent-override: 23.63%;
+  line-gap-override: 10.5%;
+  size-adjust: 95.22%;
+}
+
+:root {
+  --font-neue: "neueHaas", "neueHaas Fallback";
+  --font-ppeditorial: "ppEditorial", "ppEditorial Fallback";
+  --font-martian: "martianMono", "martianMono Fallback";
+  --font-familjen: "familjen", "familjen Fallback";
+}

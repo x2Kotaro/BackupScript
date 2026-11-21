@@ -1,0 +1,36 @@
+{
+  "place": 14229839966,
+  "date": "2026-11-18",
+  "result": {
+    "baseGapStuds": 0.06005859375,
+    "shiftStuds": 0.10005859285593033,
+    "unit": "speedwagon",
+    "baseRadius": 3,
+    "originalTarget": {
+      "X": -2976.239951171875,
+      "Z": -703.7999877929688
+    },
+    "placed": {
+      "Y": 91.50889587402344,
+      "X": -2976.139892578125,
+      "Z": -703.7999877929688
+    },
+    "searchSeconds": 0.0027926249895244837,
+    "accepted": true
+  },
+  "job": "75b350a1-cc28-4488-b74a-91f454305a67",
+  "source": "Hub/Scripts/AA.luau",
+  "sourceSha256": "2968ba987c4cb900ba693cf33ab2a5b180081b2452e3dfe22355ce1f4b1bc7a8",
+  "tests": {
+    "offlinePassed": 180,
+    "offlineFailed": 0,
+    "preFixRegressionFailures": 4,
+    "compile": "passed"
+  },
+  "method": "Actual client/server spawn of two Speedwagon units. Target intentionally 0.09 stud inside the safe spacing boundary; PlacementSpot searches 0.1-stud rings using unit _hitbox geometry. Test harness disables saved-settings writes and all background automation.",
+  "limits": {
+    "stepStuds": 0.1,
+    "normalPositionMaxOffsetStuds": 4,
+    "safetyGapStuds": 0.05
+  }
+}

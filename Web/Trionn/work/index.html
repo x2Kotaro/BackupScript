@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#040508" />
+    <title>Work | Award-Winning AI-Powered Digital Experiences &amp; Websites | TRIONN</title>
+    <meta name="description" content="TRIONN is an independent AI-powered digital studio showcasing award-winning websites, immersive digital experiences, branding, WebGL interactions, and creative technology projects crafted through strategy, design, and innovation for ambitious brands worldwide." />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/images/favicon-32x32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/FamiljenGroteskVariable_Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/MartianMono_Light.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/NeueHaasDisplay_Roman.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/PPEditorialNew_Ultralight.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="module" src="/src/js/pages/work.js"></script>
+  </head>
+  <body>
+    <!-- @include loader -->
+    <!-- @include header -->
+    <div id="page-content" style="opacity:0;visibility:hidden;pointer-events:none">
+      <main class="relative z-1 overflow-x-clip">
+        <div class="bg-[#040508] text-light-font relative overflow-hidden font-sans">
+          <!-- @include work/hero -->
+          <canvas id="line-canvas" class="fixed top-0 left-0 pointer-events-none z-2 will-change-contents"></canvas>
+          <canvas id="spark-webgl-canvas" class="fixed top-0 left-0 pointer-events-none z-3 will-change-contents"></canvas>
+          <!-- @include work/grid -->
+          <div id="contact-section" class="py-20 lg:py-37.5">
+            <div class="tr__container flex flex-col gap-10 items-center">
+              <div id="contact-btn"><x-btn text="Contact Us" popup aria-label="Contact Us — open the inquiry form" color="#D8D8D8"></x-btn></div>
+              <h3 class="text-center text-light-font max-w-258">Over the years, we have delivered successful projects for clients worldwide, and if you would like to explore work related to your requirements, we would be happy to share relevant examples.</h3>
+            </div>
+          </div>
+          <div class="tr__container" data-work-line hidden><x-line line-class="bg-[#2F323B] left-1/2! -translate-x-1/2" plus-class="col-span-12 mx-auto" color="#D8D8D8"></x-line></div>
+        </div>
+      </main>
+      <!-- @include footer -->
+    </div>
+    <!-- @include contact-popup -->
+  </body>
+</html>

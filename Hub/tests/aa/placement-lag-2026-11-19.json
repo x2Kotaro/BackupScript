@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-19",
+  "source": "Hub/Scripts/AA.luau",
+  "sourceSha256": "0552aaa5ac3f81ccc53ccb1b3977f25ca7fad3d5938b6eadeecf492e31ed4d6c",
+  "changes": {
+    "worker": "task.spawn with pcall and one active geometry worker",
+    "targetSliceSeconds": 0.003,
+    "patientSearchLimitSeconds": 0.25,
+    "zoneSearchesPerRequest": 1,
+    "precisionStepStuds": 0.1
+  },
+  "tests": {
+    "passed": 187,
+    "failed": 0,
+    "beforeRegressionFailures": 3,
+    "compile": "passed"
+  },
+  "live": {
+    "account": "For4za511",
+    "geometryOnly": true,
+    "scriptSessionPreserved": true,
+    "blockedSearch": {
+      "valid": false,
+      "found": false,
+      "safe": true,
+      "heartbeatFramesDuringSearch": 14,
+      "elapsedSeconds": 0.25188091666495893,
+      "lockReleased": true,
+      "sessionUnchanged": true
+    },
+    "validSearch": {
+      "safe": true,
+      "valid": true,
+      "elapsedSeconds": 0.016715083344024606,
+      "lockReleased": true
+    }
+  },
+  "limitations": "Heartbeat continuity verifies that the search yields; it is not a guarantee of zero lag from the game, network, or unrelated scripts."
+}

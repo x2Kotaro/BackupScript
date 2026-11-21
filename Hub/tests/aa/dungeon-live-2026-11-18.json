@@ -1,0 +1,126 @@
+{
+  "events": [
+    {
+      "at": 424.46145550000074,
+      "finished": false,
+      "name": "test-start-retry",
+      "gold": 1,
+      "wave": 3,
+      "normal": 0
+    },
+    {
+      "at": 786.4375221250084,
+      "finished": true,
+      "name": "before:dungeon_continue_shop",
+      "gold": 1,
+      "wave": 15,
+      "screen": "1",
+      "normal": 1
+    },
+    {
+      "at": 786.5521970000118,
+      "finished": true,
+      "name": "after:dungeon_continue_shop",
+      "gold": 1,
+      "wave": 15,
+      "screen": "6",
+      "normal": 1
+    },
+    {
+      "at": 787.0584692499979,
+      "finished": true,
+      "name": "before:dungeon_open_chest",
+      "gold": 1,
+      "wave": 15,
+      "screen": "6",
+      "normal": 1
+    },
+    {
+      "name": "test:pending-rewards-guard",
+      "passed": true,
+      "reason": "Pending rewards"
+    },
+    {
+      "at": 787.1678267500101,
+      "finished": true,
+      "name": "after:dungeon_open_chest",
+      "gold": 0,
+      "wave": 15,
+      "screen": "6",
+      "normal": 1
+    },
+    {
+      "at": 787.2803261666704,
+      "finished": true,
+      "name": "before:dungeon_open_chest",
+      "gold": 0,
+      "wave": 15,
+      "screen": "6",
+      "normal": 1
+    },
+    {
+      "name": "test:pending-rewards-guard",
+      "passed": true,
+      "reason": "Pending rewards"
+    },
+    {
+      "at": 787.4054005000071,
+      "finished": true,
+      "name": "after:dungeon_open_chest",
+      "gold": 0,
+      "wave": 15,
+      "screen": "6",
+      "normal": 0
+    },
+    {
+      "at": 787.5371207083372,
+      "finished": true,
+      "name": "before:dungeon_continue_shop",
+      "gold": 0,
+      "wave": 15,
+      "screen": "6",
+      "normal": 0
+    },
+    {
+      "at": 787.7019612083386,
+      "finished": true,
+      "name": "after:dungeon_continue_shop",
+      "gold": 0,
+      "wave": 15,
+      "normal": 0
+    },
+    {
+      "at": 788.2317899166665,
+      "finished": true,
+      "name": "BackToLobby",
+      "gold": 0,
+      "wave": 15,
+      "normal": 0
+    }
+  ],
+  "job": "08858df5-e9c4-4585-9fe7-164c4607dd67",
+  "configRestored": true,
+  "place": 8304191830,
+  "settings": {
+    "OnFinish": "Replay",
+    "AutoDungeon": false,
+    "OneClickGems": true,
+    "DungeonMaxDepth": 20,
+    "AutoSkipWave": true,
+    "FocusFarming": true
+  },
+  "account": "winzy001z",
+  "date": "2026-11-18",
+  "source": "Hub/Scripts/AA.luau",
+  "sourceSha256": "42caef740624d41c003e1fc7a52e6cd6556a8ab233d97c2a348b42b52b4c2538",
+  "method": "Full AA.luau injected through Dex. UI library loaded from repository because HTTP timed out. Dungeon functions unchanged. Join calls wrapped only to log snapshots and exercise pending reward guard. Stopped at depth 10.",
+  "firstAttempt": "Lost at wave 9; automatically retried depth 10, lives 4 -> 3. Second attempt used FocusFarming=false and AutoSkipWave=false.",
+  "checks": {
+    "goldChestAcknowledged": true,
+    "normalChestAcknowledged": true,
+    "pendingRewardsBlockNextRoom": true,
+    "continueOnlyAfterEmpty": true,
+    "lobbyOnlyAfterRewards": true,
+    "configRestored": true
+  }
+}

@@ -1,0 +1,12113 @@
+pcall(function()
+    game.Players.LocalPlayer.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+end)
+
+getgenv().ConfigurationTable = {}
+
+local FolderConfiguration = "Valkyrie Hub"
+local FolderSettings = "Valkyrie Hub/KingLegacy"
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+    task.wait()
+    LocalPlayer = Players.LocalPlayer
+end
+
+local IconValkyrie = "113618080375475"
+local IconToggle = "104652274234802"
+-- UI = Milenium (UI-Library/Milenium/main.luau) - ตัวเดียวกับ Anime Zero / BSE / Violence District
+local LibraryUrl = "https://www.valkyriehub.net/api/raw/milenium-lib"
+
+local SessionToken = { }
+local SessionConnections = { }
+
+if type(getgenv().ValkyrieCleanup) == "function" then
+    pcall(getgenv().ValkyrieCleanup)
+end
+
+-- ScreenGui ของ UI รอบก่อน ๆ ที่ cleanup ลบไม่สำเร็จ (Milenium ตั้งชื่อ "\0" ทุกอัน หาตามชื่อไม่ได้)
+if type(getgenv().ValkyrieGuis) == "table" then
+    for _, Gui in ipairs(getgenv().ValkyrieGuis) do
+        pcall(function() Gui:Destroy() end)
+    end
+end
+getgenv().ValkyrieGuis = { }
+
+getgenv().ValkyrieSession = SessionToken
+-- Retire legacy screen-mouse aim hook callback from earlier builds; raycast aim below owns skill targeting now.
+getgenv().ValkyrieKLMouseAim = nil
+pcall(function() game:GetService("UserInputService").MouseIconEnabled = true end)
+
+local function TrackConnection(Connection)
+    if Connection then
+        table.insert(SessionConnections, Connection)
+    end
+    return Connection
+end
+
+local function Alive()
+    return getgenv().ValkyrieSession == SessionToken
+end
+
+local filenameConfiguration = FolderConfiguration .. "/" .. "Setting_KL_" .. LocalPlayer.Name .. ".json"
+
+task.spawn(function()
+    if isfolder and makefolder then
+        if not isfolder(FolderConfiguration) then makefolder(FolderConfiguration) end
+        if not isfolder(FolderSettings) then makefolder(FolderSettings) end
+    end
+end)
+
+---- ============ Configuration ============ ----
+
+local DefaultConfiguration = {
+    ["Transparent"] = true,
+    ["AntiAFK"] = true,
+    ["AutoRejoin"] = false,
+    ["AutoExecutor"] = true,
+    ["MinimizeBind"] = "End",
+    ["Theme"] = "Valkyrie",
+    ["Language"] = "English (US)",
+    ["FPSValue"] = 144,
+    ["LockFPS"] = false,
+
+    -- Farm
+    ["AutoFarmLevel"] = false,
+    ["FarmWeapon"] = "Auto",
+    ["AutoSkill"] = false,
+    ["AutoTransform"] = false,
+    ["SilentAim"] = true,
+    ["SkillKeys"] = { "Z", "X", "C", "V" },
+    ["SkillHold"] = 0.1,
+    ["AttackPosition"] = "Above",
+    ["PositionHeight"] = 8,
+    ["OrbitRadius"] = 6,
+    ["OrbitSpeed"] = 5,
+    ["AttackDelay"] = 0.15,
+    ["AutoFarmMob"] = false,
+    ["FarmMobs"] = { },
+    ["AutoBuso"] = false,
+    ["AutoDodge"] = true,
+    ["AutoSea2"] = false,
+    ["AutoSea3"] = false,
+    ["AutoDungeon"] = false,
+    ["DungeonSafeMode"] = true,
+    ["DungeonSea"] = "Second Sea",
+    ["DungeonDifficulty"] = "Easy",
+    ["DungeonLowHp"] = 65,
+    ["DungeonResumeOn"] = true,
+    ["DungeonResume"] = 90,
+    ["DungeonRaceV3"] = true,
+    ["DungeonStopOnDeath"] = true,
+    ["DungeonLeaveForBoss"] = false,
+    ["DungeonHopBusy"] = false,
+    ["StopAtLevel"] = false,
+    ["StopLevel"] = 5450,
+    ["AutoKen"] = false,
+    ["AutoStats"] = false,
+    ["StatsMode"] = "Smart",
+    ["StatsOrder"] = { "Fruit", "Defense" },
+    ["PlayerAim"] = false,
+    ["AimUseFov"] = true,
+    ["AimShowFov"] = true,
+    ["AimFace"] = false,
+    ["AimMode"] = "Mouse",
+    ["AimFov"] = 160,
+    ["AimRange"] = 300,
+    ["AimLead"] = 0.1,
+    ["AutoBounty"] = false,
+    ["BountyHop"] = true,
+    ["BountySkipFriends"] = true,
+    ["KeepPvp"] = false,
+    ["BountyOrder"] = "Highest Bounty",
+    ["BountyIgnore"] = "",
+    ["BountyMin"] = 0,
+    ["BountyMinLevel"] = 0,
+    ["BountyLevelGap"] = 0,
+    ["BountyGiveUp"] = 60,
+    ["BountyHopWait"] = 30,
+    ["AvoidPlayers"] = false,
+    ["AvoidRadius"] = 150,
+    ["StaffHop"] = false,
+    ["EspPlayers"] = false,
+    ["EspBosses"] = false,
+    ["EspFruits"] = false,
+    ["EspChests"] = false,
+    ["EspMobs"] = false,
+    ["EspNpcs"] = false,
+    ["EspIslands"] = false,
+    ["WalkSpeedOn"] = false,
+    ["WalkSpeed"] = 50,
+    ["JumpOn"] = false,
+    ["JumpPower"] = 100,
+    ["AirJumpPower"] = 0,
+    ["InfiniteGeppo"] = false,
+    ["NoStun"] = false,
+    ["KnockbackLimit"] = false,
+    ["KnockbackCap"] = 80,
+    ["DashAnySkill"] = false,
+    ["DashStyle"] = "None",
+    ["ShadePayGems"] = false,
+    ["ResetPayGems"] = false,
+    ["AutoGifts"] = false,
+    ["AutoDaily"] = false,
+    ["AutoBattlePass"] = false,
+    ["AutoAlly"] = false,
+    ["AutoX2Exp"] = false,
+    ["AutoPacks"] = false,
+    ["FullBright"] = false,
+    ["NoFog"] = false,
+    ["NoShadows"] = false,
+    ["FreezeTime"] = false,
+    ["FreezeHour"] = 12,
+    ["CustomFov"] = false,
+    ["Fov"] = 90,
+    ["MaxZoom"] = false,
+    ["RtxGraphics"] = false,
+    ["HideEffects"] = false,
+    ["AfkScreen"] = false,
+    ["BackgroundSaver"] = false,
+    ["BackgroundFps"] = 10,
+    ["HideOthers"] = false,
+    ["Incognito"] = false,
+    ["IncognitoAlias"] = "Hidden",
+    ["HideGameUi"] = false,
+    ["AutoHopTimer"] = false,
+    ["AutoHopMinutes"] = 30,
+    ["AutoFish"] = false,
+    ["FishUseSpot"] = false,
+    ["FishSpot"] = { },
+    ["FishWhirlpool"] = false,
+    ["FishHoverHeight"] = 6,
+    ["AutoSellFish"] = false,
+    ["FishSellTiers"] = { },
+    ["FishSellMinutes"] = 5,
+    ["FishUpgradeRod"] = false,
+    ["FishOldSecondary"] = "",
+    ["DealerList"] = { },
+    ["DealerPayBeli"] = true,
+    ["DealerPayGems"] = false,
+    ["AutoBuyMaterials"] = false,
+    ["KeyBuyList"] = { },
+    ["AutoBuyKeys"] = false,
+    ["KeyOpenList"] = { },
+    ["AutoOpenKeys"] = false,
+    ["FruitBuyList"] = { },
+    ["AutoBuyFruit"] = false,
+    ["AbilityBuyList"] = { },
+    ["AutoBuyAbilities"] = false,
+    ["SwordBuyList"] = { },
+    ["AutoBuySwords"] = false,
+    ["StyleBuyList"] = { },
+    ["AutoBuyStyles"] = false,
+    ["AutoUpgradeSword"] = false,
+    ["AutoUpgradeAccessory"] = false,
+    ["UpgradeStopRank"] = 10,
+    ["AutoDaily"] = false,
+    ["DailySkip"] = { },
+    ["KillAura"] = false,
+    ["KillAuraRange"] = 25,
+    ["AutoMaterialFarm"] = false,
+    ["MaterialFarmList"] = { },
+    ["MaterialFarmGoal"] = 0,
+    ["PityMob"] = "",
+    ["AutoCollectFruit"] = false,
+    ["NotifyFruit"] = true,
+    ["NotifyBoss"] = false,
+    ["FruitFinderHop"] = false,
+    ["FruitHopWait"] = 20,
+    ["PermanentFruit"] = "",
+    ["WebhookUrl"] = "",
+    ["WebhookFruit"] = false,
+    ["WebhookBoss"] = false,
+    ["WebhookChest"] = false,
+    ["WebhookDaily"] = false,
+    ["WebhookLevel"] = false,
+    ["ServerAgeMode"] = "Younger Than",
+    ["ServerAgeLimit"] = 60,
+    ["ServerAgeHop"] = false,
+    ["AutoGodlyTree"] = false,
+    ["AutoRaceReroll"] = false,
+    ["RaceWant"] = { },
+    ["RaceRerollPayGems"] = false,
+    ["AutoPassiveReroll"] = false,
+    ["PassiveBook"] = "",
+    ["PassiveWant"] = { },
+    ["QuestPayBeli"] = false,
+    ["QuestPayGems"] = false,
+    ["QuestHandIn"] = false,
+    ["EspRange"] = 5000,
+    ["EspTextSize"] = 13,
+    ["AutoCodes"] = false,
+    ["AutoBoss"] = false,
+    ["AutoRareBoss"] = false,
+    ["AutoSummonBoss"] = false,
+    ["AutoSeaEvent"] = false,
+    ["AutoSeaBoss"] = false,
+    ["AutoGalleon"] = false,
+    ["AutoHalloweenBoss"] = false,
+    ["SummonSkullKing"] = false,
+    ["RareBossList"] = { },
+    ["SummonBossList"] = { },
+    ["SeaEventList"] = { },
+    ["SeaBossList"] = { },
+    ["GalleonList"] = { },
+    ["HalloweenList"] = { },
+    ["SeaBossHeight"] = 25,
+    ["BossKindOrder"] = { "Halloween", "Rare", "SeaBoss", "SeaEvent", "Galleon", "Summon", "Quest" },
+    ["BossList"] = { },
+    ["BossHop"] = false,
+    ["BossHopWait"] = 60,
+    ["SeaEventHop"] = false,
+    ["SeaEventHopMinutes"] = 5,
+    ["ItemHop"] = false,
+    ["ItemHopMinutes"] = 3,
+    ["BossTieRule"] = "Most HP",
+    ["BossInterrupt"] = true,
+    ["SelectSea"] = "Second Sea",
+}
+
+local function MergeConfiguration(loaded, defaults)
+    for key, defaultValue in pairs(defaults) do
+        if type(defaultValue) == "table" then
+            loaded[key] = MergeConfiguration(type(loaded[key]) == "table" and loaded[key] or {}, defaultValue)
+        else
+            if loaded[key] == nil then
+                loaded[key] = defaultValue
+            end
+        end
+    end
+    return loaded
+end
+
+function LoadConfiguration()
+    if readfile and isfile and isfile(filenameConfiguration) then
+        local data = readfile(filenameConfiguration)
+        local success, decoded = pcall(function()
+            return HttpService:JSONDecode(data)
+        end)
+
+        if success and type(decoded) == "table" then
+            getgenv().ConfigurationTable = MergeConfiguration(decoded, DefaultConfiguration)
+        else
+            getgenv().ConfigurationTable = DefaultConfiguration
+        end
+    else
+        getgenv().ConfigurationTable = DefaultConfiguration
+    end
+end
+
+function SaveConfiguration()
+    if writefile and makefolder then
+        if not isfolder(FolderConfiguration) then makefolder(FolderConfiguration) end
+
+        local json = HttpService:JSONEncode(getgenv().ConfigurationTable)
+        writefile(filenameConfiguration, json)
+    end
+end
+
+LoadConfiguration()
+
+local function Config()
+    return getgenv().ConfigurationTable
+end
+
+---- ============ Library (Milenium + ตัวครอบ) ============ ----
+--
+-- ไลบรารีจริงคือ Milenium (UI-Library/Milenium/main.luau - API: library:window -> window:tab ->
+-- page:column -> column:section -> section:toggle/slider/dropdown/button/label/paragraph/keybind)
+-- ส่วนโค้ดข้างล่างทั้งสคริปต์เขียนด้วย API เดิม (Window:Page / Page:Section / Section:Toggle ... +
+-- Library.Flags/SetFlags) เลยครอบชั้นบาง ๆ แปลงให้ แทนที่จะไล่แก้ call site ทั้งไฟล์
+--
+-- หน้าตา: Page = แท็บ 2 คอลัมน์ (Columns) เลื่อนได้, Section = กล่องสูงตามเนื้อหาไปอยู่คอลัมน์ Side
+-- Category = หัวข้อคั่นแท็บใน sidebar, Status / Guide = การ์ด paragraph (แถบสีซ้าย + ข้อความหลายบรรทัด)
+--
+-- สิ่งที่ไลบรารีนี้ไม่มี ตัวครอบทำเองหมด:
+--   Flags / SetFlags  - ทะเบียนตัวตั้งค่าของ element (ใช้ปิด toggle ตัวอื่นเวลาเปิดโหมดใหม่)
+--   Status            - การ์ด paragraph + สีแถบตามสถานะ + progress bar เป็นตัวอักษร
+
+local LibraryMilenium, Library = nil, nil
+
+do
+    -- getgenv().MileniumSource = ทดสอบด้วยไฟล์ในเครื่อง (dex inject) ไม่ต้องอัปขึ้นเว็บก่อน
+    local Ok, Source = pcall(game.HttpGet, game, LibraryUrl, true)
+    if type(getgenv().MileniumSource) == "string" then
+        Ok, Source = true, getgenv().MileniumSource
+    end
+
+    if not (Ok and type(Source) == "string" and #Source > 500) then
+        error(string.format(
+            "[ValkyrieHub] %s did not return the UI library (%s, %d bytes -- expected 500+)",
+            LibraryUrl,
+            Ok and "ok" or tostring(Source),
+            Ok and #tostring(Source) or 0
+        ), 0)
+    end
+
+    local Chunk, Err = loadstring(Source)
+    if not Chunk then
+        error("[ValkyrieHub] UI library did not compile: " .. tostring(Err), 0)
+    end
+
+    LibraryMilenium = Chunk()
+
+    if type(LibraryMilenium) ~= "table" then
+        error("[ValkyrieHub] UI library ran but returned " .. typeof(LibraryMilenium), 0)
+    end
+
+    Library = {
+        Milenium = LibraryMilenium,
+        Flags = { },        -- [flag] = ค่าปัจจุบัน
+        SetFlags = { },     -- [flag] = function(value) ตั้งค่าจากโค้ด (ยิง callback ให้ด้วย)
+        StartOn = { },      -- toggle ที่สร้างมาแบบเปิด (ค่าจาก config) ตามลำดับที่สร้าง - ท้ายสคริปต์เริ่มระบบให้
+        Window = nil,       -- { selectTab = function(_, index) } ให้โค้ดท้ายไฟล์เรียกเหมือนเดิม
+        MileniumWindow = nil,
+        Pages = { },
+        MinimizeKeybind = nil,
+        Visible = true
+    }
+
+    -- เปิดให้เรียกจากคอนโซล/สคริปต์อื่นได้ (เช็คสถานะ toggle, สั่งเปิด-ปิดจากนอกสคริปต์)
+    getgenv().ValkyrieLibrary = Library
+
+    function Library:SetVisible(Value)
+        Library.Visible = Value and true or false
+
+        if Library.MileniumWindow then
+            pcall(function() Library.MileniumWindow.toggle_menu(Library.Visible) end)
+        end
+
+        -- ให้ปุ่มย่อ (keybind) รู้สถานะล่าสุด ไม่งั้นกดครั้งถัดไปจะสลับกลับทางเดิม = ต้องกดสองที
+        if Library.MinimizeKeybind then
+            Library.MinimizeKeybind.active = Library.Visible
+        end
+    end
+
+    function Library:Unload()
+        pcall(function() LibraryMilenium:unload_menu() end)
+    end
+
+    -- ตัว teardown ตัวเต็มอยู่ท้ายไฟล์ ถ้าโหลดพังกลางทาง (เน็ตหลุด, element ตัวใดตัวหนึ่ง error)
+    -- จะไม่ถูกตั้ง แล้วการยิงสคริปต์ซ้ำรอบถัดไปหา ValkyrieCleanup ไม่เจอ -> UI ซ้อนกันสองชุด
+    -- ตั้งตัวย่อไว้ก่อนตรงนี้ (มีแค่ทิ้ง UI) ตัวเต็มท้ายไฟล์เขียนทับทีหลัง
+    getgenv().ValkyrieCleanup = function()
+        getgenv().ValkyrieSession = nil
+        pcall(function() Library:Unload() end)
+        getgenv().ValkyrieCleanup = nil
+    end
+
+    function Library:Notify(Title, Description, Content, Delay)
+        pcall(function()
+            LibraryMilenium.notifications:create_notification({
+                name = Library.Tr(Title),
+                info = Library.Tr(Description or Content or ""),
+                lifetime = tonumber(Delay) or 5
+            })
+        end)
+    end
+
+    -- ธีมของ Milenium (Milenium, Midnight, Sakura ...) - ค่าเก่าที่เซฟไว้เป็นชื่อธีม Hirimi ("Dark")
+    -- ไม่มีในลิสต์ = ใช้ธีมตั้งต้น
+    function Library:Themes()
+        local List = { }
+        for _, Name in ipairs(LibraryMilenium.theme_order or { "Milenium" }) do table.insert(List, Name) end
+        return List
+    end
+
+    function Library:SetTheme(Name)
+        if type(Name) ~= "string" or not (LibraryMilenium.themes and LibraryMilenium.themes[Name]) then return end
+        pcall(function() LibraryMilenium:set_theme(Name) end)
+    end
+
+    function Library:SetLocale(Name)
+        pcall(function() LibraryMilenium:set_language(Name or "en") end)
+        for Card in pairs(Library.Cards or { }) do pcall(Card.Render) end
+    end
+
+    function Library:AddLanguage(Name, Translations)
+        pcall(function() LibraryMilenium:add_translations(Name, Translations) end)
+    end
+
+    local AutoFlag = 0
+
+    local function FlagOf(Value)
+        if type(Value) == "string" and Value ~= "" then return Value end
+
+        AutoFlag = AutoFlag + 1
+        return "KLAuto" .. AutoFlag
+    end
+
+    local function Register(Flag, Default, Setter)
+        if type(Flag) ~= "string" then return end
+        Library.Flags[Flag] = Default
+        Library.SetFlags[Flag] = Setter
+    end
+
+    -- ชื่อไอคอน lucide ที่โค้ดใช้ (ของเดิมให้ Hirimi แปลงเอง) -> asset id (ค่าเดียวกับในตาราง icons ของ Hirimi)
+    local LucideIcons = {
+        ["anchor"] = "10709761530", ["coins"] = "10709811110", ["puzzle"] = "10734930886",
+        ["settings"] = "10734950309", ["shield"] = "10734951847", ["skull"] = "10734962068",
+        ["swords"] = "10734975692", ["target"] = "10734977012", ["trending-up"] = "10747363465",
+        ["users"] = "10747373426", ["wind"] = "10747382750", ["info"] = "10723415903",
+        ["activity"] = "10709752035", ["map-pin"] = "10734886004", ["compass"] = "10709811445",
+        ["shirt"] = "10734952036", ["flask-conical"] = "10734883986", ["eye"] = "10723346959",
+        ["wand-2"] = "10747376349", ["mountain-snow"] = "10734897665", ["list-ordered"] = "10723427199",
+        ["ghost"] = "10723396107", ["waves"] = "10747376931", ["crown"] = "10709818626", ["calendar"] = "10709789505",
+        ["sailboat"] = "10734941354", ["flame"] = "10723376114", ["gauge"] = "10723395708", ["wifi"] = "10747382504",
+        ["server"] = "10734949856", ["timer"] = "10734984606", ["gem"] = "10723396000", ["clock"] = "10709805144",
+        ["person-standing"] = "10734920149", ["fast-forward"] = "10723354521", ["palette"] = "10734910430",
+        ["refresh-cw"] = "10734933222", ["gift"] = "10723396402", ["package"] = "10734909540", ["eye-off"] = "10723346871",
+        ["apple"] = "10709761889", ["hammer"] = "10723405360", ["shopping-cart"] = "10734952479", ["key"] = "10723416652",
+        ["trophy"] = "10747363809", ["sprout"] = "10734965572", ["tree-pine"] = "10747362748", ["map"] = "10734886202",
+        ["bell"] = "10709775704", ["calendar-days"] = "10709789505",
+    }
+
+    local function IconOf(Icon)
+        if Icon == nil then return nil end
+        Icon = tostring(Icon)
+        if Icon:match("^%d+$") then return "rbxassetid://" .. Icon end
+        if LucideIcons[Icon] then return "rbxassetid://" .. LucideIcons[Icon] end
+        if Icon:find("://", 1, true) then return Icon end
+        return nil
+    end
+
+    ---- Status card (label + info แบบ Example ของ Milenium: หัวข้อ + ข้อความหลายบรรทัดข้างใต้) ----
+
+    local StateNames = { Idle = true, Running = true, Waiting = true, Done = true, Error = true }
+
+    -- แปลข้อความที่โค้ดเขียนเอง (การ์ด Status / แจ้งเตือน): Milenium แปลเฉพาะ label ที่ข้อความยังเป็นต้นฉบับ
+    -- label ที่โค้ดเขียน Text ใหม่หลุดจากระบบแปลถาวร (ผู้ใช้ 2026-10-03: เปลี่ยนภาษาแล้วเปลี่ยนไม่หมด)
+    -- ตรงตัวก่อน แล้วลองรูปแบบที่มีตัวเลข/ชื่อ (Library.Patterns: { รูปแบบ Lua, ข้อความไทยที่ใช้ %1 %2 ... })
+    Library.Patterns = { }
+    Library.Cards = setmetatable({ }, { __mode = "k" })
+
+    function Library.Tr(Text)
+        if type(Text) ~= "string" or Text == "" then return Text end
+        local Ok, Out = pcall(function() return LibraryMilenium:translate(Text) end)
+        if Ok and type(Out) == "string" and Out ~= Text then return Out end
+        if LibraryMilenium.language == "en" then return Text end
+        for _, Rule in ipairs(Library.Patterns) do
+            local Captures = { Text:match(Rule[1]) }
+            if #Captures > 0 then
+                return (Rule[2]:gsub("%%(%d)", function(Index)
+                    local Value = Captures[tonumber(Index)]
+                    return Value and Library.Tr(Value) or ""
+                end))
+            end
+        end
+        return Text
+    end
+
+    local function MakeStatus(Item, Data)
+        local Rows = Data.Rows or { }
+        local Card = {
+            Name = Data.Name or "Status",
+            State = "Idle",
+            Values = { },
+            Progress = nil,
+            HasProgress = Data.Progress and true or false
+        }
+
+        -- Data.Seperator = true -> เส้นใต้การ์ด (label seperator ของ Milenium)
+        local Handle = Item:label({ name = Card.Name, info = "...", seperator = Data.Seperator })
+        local Title = Handle.items[ "name" ]
+        local Info = Handle.items[ "info" ]
+
+        local function Render()
+            local Lines = { }
+
+            -- ผู้ใช้ไม่อยากเห็นคำว่า Idle: แถวที่ค่าเป็น Idle ไม่แสดง / หัวการ์ดไม่ต่อท้าย • IDLE
+            for _, Key in ipairs(Rows) do
+                local Value = Card.Values[Key]
+                if Value ~= nil and Value ~= "" and tostring(Value) ~= "Idle" then
+                    table.insert(Lines, Library.Tr(Key) .. ": " .. Library.Tr(tostring(Value)))
+                end
+            end
+
+            if Card.HasProgress and Card.Progress then
+                local Done, Total = Card.Progress[1], Card.Progress[2]
+                local Filled = (Total > 0) and math.clamp(math.floor((Done / Total) * 10 + 0.5), 0, 10) or 0
+                table.insert(Lines, string.rep("▰", Filled) .. string.rep("▱", 10 - Filled)
+                    .. string.format("  %d/%d", Done, Total))
+            end
+
+            if #Lines == 0 then Lines[1] = "-" end
+
+            pcall(function()
+                Title.Text = Library.Tr(Card.Name)      -- ไม่ต่อท้ายสถานะ (• RUNNING / WAITING / ERROR / DONE) ตามที่ผู้ใช้สั่ง
+                Info.Text = table.concat(Lines, "\n")
+            end)
+        end
+
+        function Card:SetState(State)
+            Card.State = StateNames[State] and State or "Idle"
+            Render()
+        end
+
+        function Card:Set(Key, Value)
+            Card.Values[Key] = Value
+            Render()
+        end
+
+        function Card:SetProgress(Done, Total)
+            Card.Progress = { tonumber(Done) or 0, tonumber(Total) or 0 }
+            Render()
+        end
+
+        function Card:SetVisibility(Bool)
+            pcall(function() Handle.items[ "label" ].Visible = Bool and true or false end)
+        end
+
+        -- โค้ดเราเขียน Text เอง = ไม่ให้ Milenium แตะ แล้ววาดใหม่เองตอนเปลี่ยนภาษา
+        pcall(function() LibraryMilenium:no_translate(Title) end)
+        pcall(function() LibraryMilenium:no_translate(Info) end)
+        Card.Render = Render
+        Library.Cards[Card] = true
+
+        Render()
+        return Card
+    end
+
+    ---- element ต่าง ๆ (แปลงชื่อ/รูปแบบ config ให้ตรงกับไลบรารี) ----
+    --
+    -- Milenium ยิง callback ตั้งแต่ตอนสร้าง element (set(default)) = callback ของเรายิงทันทีตั้งแต่โหลด
+    -- ซึ่งไม่ใช่พฤติกรรมที่โค้ดเดิมคาด (toggle ที่เซฟไว้ว่าเปิดจะสั่งเริ่มโหมดทันทีตั้งแต่ยังสร้าง UI
+    -- ไม่เสร็จ) - กันด้วยการปิดเสียง callback ระหว่างสร้าง แล้วค่อยเปิดตอนสร้างเสร็จ
+    local function Gate(Callback)
+        local Ready = false
+
+        return function(...)
+            if not Ready then return end
+            return Callback(...)
+        end, function() Ready = true end
+    end
+
+    -- ลิสต์ multi เป็น {"a","b"} อยู่แล้ว (ค่าเก่าแบบ {a = true} ก็แปลงให้)
+    local function ToList(Value)
+        if type(Value) ~= "table" then
+            return (Value ~= nil and Value ~= "") and { Value } or { }
+        end
+
+        local List = { }
+        for Key, Item2 in pairs(Value) do
+            if Item2 == true and type(Key) == "string" then
+                table.insert(List, Key)
+            elseif type(Key) == "number" and type(Item2) == "string" then
+                table.insert(List, Item2)
+            end
+        end
+
+        table.sort(List)
+        return List
+    end
+
+    -- เรียงตัวอักษรเหมือนของเดิม (Hirimi sort ตัวเลือกเสมอ) - KeepOrder = true ใช้ลำดับที่ส่งมา
+    local function Options(List, KeepOrder)
+        local Out = { }
+        for _, Value in ipairs(List or { }) do table.insert(Out, Value) end
+        if not KeepOrder then table.sort(Out, function(A, B) return tostring(A) < tostring(B) end) end
+        return Out
+    end
+
+    local function MakeSection(Item)
+        local Section = { Item = Item }
+
+        function Section:Toggle(Toggle)
+            local Flag = FlagOf(Toggle.Flag)
+            local Fire, Open = Gate(function(Value)
+                Library.Flags[Flag] = Value
+                if Toggle.Callback then Toggle.Callback(Value) end
+            end)
+
+            local Handle = Item:toggle({
+                name = Toggle.Name or "Toggle",
+                info = Toggle.Description,
+                flag = Flag,
+                type = "toggle",
+                default = Toggle.Default and true or false,
+                seperator = Toggle.Seperator,
+                callback = Fire
+            })
+
+            Open()
+
+            local Setter = function(Value)
+                Handle.enabled = Value and true or false
+                Handle.set(Handle.enabled)
+            end
+            Register(Toggle.Flag, Toggle.Default and true or false, Setter)
+            -- เปิดค้างจาก config = จดไว้ ท้ายสคริปต์ยิง callback ให้ (Gate ไม่ยิงตอนสร้าง = โชว์เปิดแต่ระบบไม่เริ่ม)
+            if Toggle.Default and type(Toggle.Flag) == "string" then
+                table.insert(Library.StartOn, Toggle.Flag)
+            end
+
+            Handle.setValue = function(_, Value) Setter(Value) end
+            return Handle
+        end
+
+        function Section:Slider(Slider)
+            local Flag = FlagOf(Slider.Flag)
+            local Fire, Open = Gate(function(Value)
+                Library.Flags[Flag] = Value
+                if Slider.Callback then Slider.Callback(Value) end
+            end)
+
+            local Handle = Item:slider({
+                name = Slider.Name or "Slider",
+                info = Slider.Description,
+                flag = Flag,
+                min = Slider.Min or 0,
+                max = Slider.Max or 100,
+                interval = Slider.Decimals or 1,
+                default = Slider.Default or Slider.Min or 0,
+                suffix = Slider.Suffix or "",
+                seperator = Slider.Seperator,
+                callback = Fire
+            })
+
+            Open()
+
+            Register(Slider.Flag, Slider.Default, function(Value)
+                Handle.set(tonumber(Value) or 0)
+            end)
+
+            Handle.setValue = function(_, Value) Handle.set(tonumber(Value) or 0) end
+            return Handle
+        end
+
+        function Section:Dropdown(Dropdown)
+            local Multi = Dropdown.Multi and true or false
+            local Flag = FlagOf(Dropdown.Flag)
+
+            local Fire, Open = Gate(function(Value)
+                local Out = Multi and ToList(Value) or Value
+                Library.Flags[Flag] = Out
+                if Dropdown.Callback and Out ~= nil then Dropdown.Callback(Out) end
+            end)
+
+            local Handle = Item:dropdown({
+                name = Dropdown.Name or "Dropdown",
+                info = Dropdown.Description,
+                flag = Flag,
+                items = Options(Dropdown.Items, Dropdown.KeepOrder),
+                multi = Multi,
+                default = Multi and ToList(Dropdown.Default) or (Dropdown.Default or ""),
+                seperator = Dropdown.Seperator,
+                callback = Fire
+            })
+
+            Open()
+
+            local function SetValue(Value)
+                Handle.set(Multi and ToList(Value) or Value)
+            end
+
+            -- ค่าที่เซฟไว้ตอน Roblox ยังแปลตัวเลือก (ผู้เล่นภาษาไทย: "Next" เซฟเป็น "ถัดไป") - ไลบรารีจับคู่กลับเป็น
+            -- ตัวเลือกจริงแล้ว -> เขียนทับค่าเดิมเป็นภาษาอังกฤษ (เฉพาะค่าที่มีตัวอักษรไทย ไม่แตะรายการที่ยังโหลดไม่ครบ)
+            if Dropdown.Callback and Dropdown.Default ~= nil and Handle.get then
+                local Translated = false
+                for _, Saved in ipairs(ToList(Dropdown.Default)) do
+                    if type(Saved) == "string" and Saved:find("[\128-\255]") then Translated = true end
+                end
+                local Picked = Handle.get()
+                if Translated and Picked ~= nil and Picked ~= "" then
+                    pcall(Dropdown.Callback, Multi and ToList(Picked) or Picked)
+                end
+            end
+
+            Register(Dropdown.Flag, Multi and ToList(Dropdown.Default) or Dropdown.Default, SetValue)
+
+            Handle.setValue = function(_, Value) SetValue(Value) end
+
+            -- โค้ดเดิมเรียก :Refresh(รายการใหม่, ค่าที่เลือก)
+            function Handle:Refresh(List, Selected)
+                Handle.refresh_options(Options(List, Dropdown.KeepOrder))
+                SetValue(Selected)
+            end
+
+            return Handle
+        end
+
+        -- Colorpicker: Callback(Color3, Alpha) - Default = Color3
+        function Section:Colorpicker(Picker)
+            local Flag = FlagOf(Picker.Flag)
+            local Fire, Open = Gate(function(Color, Alpha)
+                Library.Flags[Flag] = Color
+                if Picker.Callback then Picker.Callback(Color, Alpha) end
+            end)
+
+            local Handle = Item:colorpicker({
+                name = Picker.Name or "Color",
+                flag = Flag,
+                color = Picker.Default or Color3.new(1, 1, 1),
+                seperator = Picker.Seperator,
+                callback = Fire
+            })
+
+            Open()
+            return Handle
+        end
+
+        function Section:Button(Button)
+            return Item:button({
+                name = Button.Name or "Button",
+                callback = Button.Callback or function() end
+            })
+        end
+
+        -- เส้นใต้ element (Seperator): Toggle/Label ค่าเริ่มไม่มี, Slider/Dropdown ค่าเริ่มมี - ส่ง true/false ทับได้
+        -- เช่น Section:Toggle({ ..., Seperator = true }) / Section:Dropdown({ ..., Seperator = false })
+        function Section:Label(Text, Seperator)
+            local Handle = Item:label({ name = tostring(Text), seperator = Seperator })
+
+            return {
+                SetText = function(_, Value)
+                    pcall(function() Handle.items[ "name" ].Text = tostring(Value) end)
+                end,
+                -- ข้อความใส่สีได้ (<font color="#..">) - ฟอนต์กว้างไม่เท่ากัน ใช้สีแทนป้าย [Done]/[ -- ] ให้ชื่อตรงกัน
+                SetRichText = function(_, Value)
+                    pcall(function()
+                        Handle.items[ "name" ].RichText = true
+                        Handle.items[ "name" ].Text = tostring(Value)
+                    end)
+                end
+            }
+        end
+
+        -- เส้นคั่นในกล่อง: Divider() = เส้นเปล่า / Divider("หัวข้อ") = หัวข้อ + เส้นใต้
+        -- (หัวข้อใช้ label({ seperator = true }) ของ Milenium - เส้นเปล่าสร้าง Frame สูง 1 สีเดียวกัน)
+        function Section:Divider(Text)
+            if Text ~= nil then
+                local Handle = Item:label({ name = tostring(Text), seperator = true })
+                return {
+                    SetText = function(_, Value)
+                        pcall(function() Handle.items[ "name" ].Text = tostring(Value) end)
+                    end
+                }
+            end
+
+            local Line = LibraryMilenium:create("Frame", {
+                Parent = Item.items[ "elements" ],
+                Name = "\0",
+                Size = UDim2.new(1, 1, 0, 1),
+                BorderSizePixel = 0,
+                BackgroundColor3 = Color3.fromRGB(36, 36, 37)
+            })
+            return { SetVisible = function(_, Value) Line.Visible = Value end }
+        end
+
+        -- ช่องพิมพ์ข้อความ
+        -- Milenium ตั้ง LayoutOrder -1 = ขึ้นบนสุดของกล่องเสมอ -> คืนเป็น 0 ให้อยู่ตามลำดับที่สร้างเหมือน element อื่น
+        function Section:Textbox(Box)
+            local Handle = Item:textbox({
+                name = Box.Name or "TextBox",
+                placeholder = Box.Placeholder,
+                default = Box.Default or "",
+                flag = FlagOf(Box.Flag),
+                callback = function(Text)
+                    if Box.Callback then Box.Callback(Text) end
+                end
+            })
+            pcall(function() Handle.items[ "textbox" ].LayoutOrder = 0 end)
+            return Handle
+        end
+
+        function Section:Status(Data)
+            return MakeStatus(Item, Data or { })
+        end
+
+        -- การ์ดวิธีใช้ (ข้อความนิ่ง ไม่มีสถานะ/ค่าล่าสุด)
+        -- แปลทีละบรรทัด (ข้อความรวมหลายบรรทัดไม่ตรงคีย์ในพจนานุกรม) + เปลี่ยนตามภาษาที่เลือกทีหลัง
+        function Section:Guide(Title, Steps)
+            Title = Title or "How to use"
+            local function Tr(Text)
+                local Ok, Out = pcall(function() return LibraryMilenium:translate(Text) end)
+                return Ok and type(Out) == "string" and Out or Text
+            end
+            local function Info()
+                local Lines = { }
+                for Index, Step in ipairs(Steps or { }) do
+                    table.insert(Lines, string.format("%d. %s", Index, Tr(Step)))
+                end
+                return table.concat(Lines, "\n")
+            end
+            local Handle = Item:label({ name = Tr(Title), info = Info() })
+            local Items = type(Handle) == "table" and Handle.items
+            local function Apply()
+                pcall(function()
+                    if Items.name then Items.name.Text = Tr(Title) end
+                    if Items.info then Items.info.Text = Info() end
+                end)
+            end
+            if Items and type(LibraryMilenium.language_callbacks) == "table" then
+                table.insert(LibraryMilenium.language_callbacks, Apply)
+                pcall(function() LibraryMilenium:no_translate(Items.name) end)
+                pcall(function() LibraryMilenium:no_translate(Items.info) end)
+            end
+            return Handle
+        end
+
+        -- keybind ของ Milenium: กดที่ช่องแล้วกดคีย์ใหม่ = เปลี่ยนคีย์, กดคีย์ = ซ่อน/โชว์หน้าต่าง
+        -- (โหมด Toggle - active = หน้าต่างเปิดอยู่) คีย์ใหม่ส่งให้ Callback เหมือนของเดิม
+        function Section:Keybind(Keybind)
+            local Key = Keybind.Default
+            if typeof(Key) ~= "EnumItem" then Key = Enum.KeyCode.End end
+            local Flag = FlagOf(Keybind.Flag)
+
+            local Handle
+            Handle = Item:keybind({
+                name = Keybind.Name or "Keybind",
+                flag = Flag,
+                key = Key,
+                mode = "Toggle",
+                default = true,
+                callback = function(Active)
+                    if Handle then Library:SetVisible(Active) end
+
+                    -- flags อัปเดตหลัง callback - อ่านคีย์ใหม่เฟรมถัดไป
+                    task.defer(function()
+                        local Now = Handle and Handle.key
+                        if typeof(Now) == "EnumItem" and Now ~= Key then
+                            Key = Now
+                            Library.Flags[Flag] = { Key = tostring(Key) }
+                            if Keybind.Callback then Keybind.Callback(Key) end
+                        end
+                    end)
+                end
+            })
+
+            Library.MinimizeKeybind = Handle
+            Register(Keybind.Flag, { Key = tostring(Key) }, function() end)
+
+            return Handle
+        end
+
+        return Section
+    end
+
+    function Library:Window(Data)
+        local Bind = Enum.KeyCode[getgenv().ConfigurationTable.MinimizeBind or "End"] or Enum.KeyCode.End
+
+        -- rbxthumb:// เรนเดอร์ instant ไม่ต้องรอ GetUserThumbnailAsync - รูปหัวผู้เล่นมุมซ้ายล่างแบบ Hirimi
+        -- ชื่อซ่อนไว้ (สคริปต์โกงไม่อยากให้ชื่อจริงติดสกรีนช็อต) เหลือแค่รูปหัว
+        local Avatar = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", LocalPlayer.UserId)
+
+        local WindowMilenium = LibraryMilenium:window({
+            name = "Valkyrie",
+            suffix = " Hub",
+            gameInfo = "King Legacy",
+            logo = IconValkyrie,
+            info_text = "@velkyriehub",
+            profile = { avatar = Avatar, name = "Hidden", desc = "@velkyriehub" },
+            search_placeholder = "Search...",
+        })
+
+        Library.MileniumWindow = WindowMilenium
+
+        for _, Key in ipairs({ "items", "other", "mobile" }) do
+            local Gui = LibraryMilenium[Key]
+            if typeof(Gui) == "Instance" then table.insert(getgenv().ValkyrieGuis, Gui) end
+        end
+
+        -- เกมใส่ UIGradient สีรุ้งให้ทุกข้อความที่มีชื่อ "AethyaI" (รวม GUI ของ hub) -> ลบทิ้ง ตัวหนังสือ hub ไม่เรืองแสง
+        local function NoGlow(Object)
+            if Object:IsA("UIGradient") and Object.Parent and Object.Parent:IsA("TextLabel") then
+                task.defer(function() pcall(Object.Destroy, Object) end)
+            end
+        end
+        for _, Gui in ipairs(getgenv().ValkyrieGuis) do
+            if typeof(Gui) == "Instance" then
+                for _, Object in ipairs(Gui:GetDescendants()) do NoGlow(Object) end
+                TrackConnection(Gui.DescendantAdded:Connect(NoGlow))
+            end
+        end
+
+        -- ธีมตั้งต้น = Midnight - ค่าที่เซฟไว้ไม่ใช่ธีมของ Milenium (เช่น "Dark" สมัย Hirimi) ก็ใช้ Midnight
+        local Config = getgenv().ConfigurationTable
+        if not (type(Config.Theme) == "string" and LibraryMilenium.themes and LibraryMilenium.themes[Config.Theme]) then
+            Config.Theme = "Valkyrie"
+        end
+        Library:SetTheme(Config.Theme)
+
+        -- ตัวท้ายไฟล์เรียก Library.Window:selectTab(1) (index นับรวมทุกหมวด ตัวแรกที่สร้าง = 1)
+        Library.Window = {
+            keybind = Bind,
+            selectTab = function(_, Index)
+                local Page = Library.Pages[Index]
+                if Page and Page.open_tab then Page.open_tab() end
+            end
+        }
+
+        local Window = { Milenium = WindowMilenium }
+
+        -- หมวดคั่นแท็บใน sidebar (General / Settings)
+        function Window:Category(Name)
+            WindowMilenium:seperator({ name = Name or "General" })
+        end
+
+        function Window:SetTransparency() end
+
+        function Window:Page(Page)
+            local Tab = WindowMilenium:tab({
+                name = Page.Name or "Tab",
+                icon = IconOf(Page.Icon) or "rbxassetid://10734950309",
+                lucide = Page.Icon,
+            })
+            table.insert(Library.Pages, Tab)
+
+            -- แบบ Example อันที่ 4 ของ Milenium: section ซ้อนกันในคอลัมน์ - คอลัมน์ละ Side (Columns ช่อง ของเดิม 2)
+            -- คอลัมน์เป็น ScrollingFrame: พื้นที่พอ = ทุกกล่องได้เท่าที่ใช้ แล้วแบ่งที่เหลือเท่า ๆ กัน (กล่องเต็ม
+            -- คอลัมน์ ไม่เว้นว่างโหรง) / ไม่พอ = ทุกกล่องสูงเต็มเนื้อหา (ไม่บีบ) แล้วเลื่อนทั้งคอลัมน์แทน
+            -- คิดใหม่ทุกครั้งที่เนื้อหาหรือขนาดคอลัมน์เปลี่ยน (padding ล่าง 10, ช่องไฟระหว่างกล่อง 10)
+            local Columns, Stacks = { }, { }
+
+            local function Restack(Index)
+                local Stack = Stacks[Index]
+                local Column = Columns[Index].items[ "column" ]
+                local Count = #Stack
+                if Count == 0 then return end
+
+                -- AbsoluteSize โดน UIScale ของหน้าต่างคูณแล้ว - Size ต้องใส่หน่วยก่อน scale: เทียบจาก
+                -- หัวกล่อง (สูง 28 ตายตัว)
+                local Ratio = Stack[1].items[ "button" ].AbsoluteSize.Y / 28
+                if Ratio <= 0 then return end
+
+                local Full = Column.AbsoluteSize.Y / Ratio - 10
+                local Avail = Full - 10 * (Count - 1)
+
+                local Needs, Total = { }, 0
+                for I, Box in ipairs(Stack) do
+                    -- กรอบ 2 + หัวกล่อง 28 + ช่องล่าง 5 (scrolling สูง -33) + ระยะขอบบน 10 + รายการ (รวม padding
+                    -- ล่างของมันแล้ว) = รายการ + 45
+                    local Need = math.max(math.ceil(Box.items[ "elements" ].AbsoluteSize.Y / Ratio) + 45, 70)
+                    Needs[I] = Need
+                    Total = Total + Need
+                end
+
+                local Spare = math.max(Avail - Total, 0) / Count
+                for I, Box in ipairs(Stack) do
+                    Box.items[ "outline" ].Size = UDim2.new(0, 0, 0, math.floor(Needs[I] + Spare))
+                end
+            end
+
+            local Queued = { }
+            local function QueueRestack(Index)
+                if Queued[Index] then return end
+                Queued[Index] = true
+                task.defer(function()
+                    Queued[Index] = false
+                    pcall(Restack, Index)
+                end)
+            end
+
+            -- คอลัมน์ว่างซ่อนไว้ (โผล่ตอนมี section แรก) - หน้าที่มี section เดียว = คอลัมน์เดียวเต็มหน้า
+            -- แบบ Hirimi (list layout ของหน้าเป็น Fill คอลัมน์ที่เหลือขยายเต็มเอง)
+            for Index = 1, math.max(tonumber(Page.Columns) or 1, 1) do
+                Columns[Index] = Tab:column({ scroll = true })
+                -- แถบเลื่อนล่องหน (ยังเลื่อนด้วยล้อเมาส์/ลากนิ้วได้ปกติ)
+                Columns[Index].items[ "column" ].ScrollBarThickness = 0
+                Columns[Index].items[ "column" ].ScrollBarImageTransparency = 1
+                Columns[Index].items[ "column" ].Visible = false
+                Stacks[Index] = { }
+
+                local ColumnIndex = Index
+                Columns[Index].items[ "column" ]:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                    QueueRestack(ColumnIndex)
+                end)
+            end
+
+            local Object = { Tab = Tab, Columns = Columns }
+
+            function Object:Section(Data2)
+                local Side = math.clamp(tonumber(Data2.Side) or 1, 1, #Columns)
+                local Box = Columns[Side]:section({
+                    name = Data2.Name or "Section",
+                    icon = IconOf(Data2.Icon) or "rbxassetid://10723415903",
+                    default = true,
+                    size = 1
+                })
+
+                Box.items[ "scrolling" ].ScrollBarThickness = 0
+                Box.items[ "scrolling" ].ScrollBarImageTransparency = 1
+                table.insert(Stacks[Side], Box)
+                Columns[Side].items[ "column" ].Visible = true
+                Box.items[ "elements" ]:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                    QueueRestack(Side)
+                end)
+                QueueRestack(Side)
+
+                return MakeSection(Box)
+            end
+
+            return Object
+        end
+
+        return Window
+    end
+end
+
+local LocaleByLanguage = {
+    ["English (US)"] = "en",
+    ["Thai"] = "th"
+}
+
+Library.Patterns = {
+    { "^Error: (.+)$", "ผิดพลาด: %1" },
+}
+
+local function ApplyLanguage(Name)
+    Library:SetLocale(LocaleByLanguage[Name] or "en")
+end
+
+-- คำแปลไทยของ UI - Milenium จำข้อความอังกฤษเดิมแล้วสลับตามภาษาที่เลือก
+Library:AddLanguage("th", {
+    ["General"] = "ทั่วไป",
+    ["Farm Level"] = "ฟาร์มเลเวล",
+    ["Auto Boss"] = "ตีบอสอัตโนมัติ",
+    ["Hop When No Boss"] = "ย้ายเซิร์ฟเมื่อไม่มีบอส",
+    ["Bosses"] = "บอส",
+    ["Auto Quest Boss"] = "ตีบอสเควสอัตโนมัติ",
+    ["Fight the picked quest bosses when they spawn, other farms wait meanwhile"] = "ตีบอสเควสที่เลือกเมื่อเกิด ฟาร์มอื่นรอระหว่างนั้น",
+    ["Auto Rare Boss"] = "ตีบอสหายากอัตโนมัติ",
+    ["Fight rare world bosses (King Samurai, Expert Swordman, Ms. Mother, Dragon) when they show up"] = "ตีบอสโลกหายาก (King Samurai, Expert Swordman, Ms. Mother, Dragon) เมื่อโผล่",
+    ["Auto Summon Boss"] = "เรียกบอสอัตโนมัติ",
+    ["Summon the picked bosses with their item at the quest NPC, then fight them (Second Sea)"] = "เรียกบอสที่เลือกด้วยไอเทมที่ NPC เควส แล้วตีให้ (ทะเลที่สอง)",
+    ["Pick bosses per category, category order and rules"] = "เลือกบอสแต่ละหมวด ลำดับหมวด และกติกา",
+    ["Server Hop"] = "ย้ายเซิร์ฟ",
+    ["Change server when no boss of the enabled categories is alive in this one"] = "ย้ายเซิร์ฟเมื่อหมวดที่เปิดไม่มีบอสสักตัวในเซิร์ฟนี้",
+    ["Seconds to wait for a boss before changing server"] = "รอบอสกี่วินาทีก่อนย้ายเซิร์ฟ",
+    ["Auto Sea Event"] = "ตีอีเวนต์ทะเลอัตโนมัติ",
+    ["Fight Sea King / Hydra / Ghost Ship when the sea event spawns"] = "ตี Sea King / Hydra / Ghost Ship เมื่ออีเวนต์ทะเลเกิด",
+    ["Auto Sea Boss"] = "ตีบอสทะเลอัตโนมัติ",
+    ["Fight Serpent, Abyssal Tyrant, Chaos Kraken, Drakenfyr, Deepsea Crusher and Depth King"] = "ตี Serpent, Abyssal Tyrant, Chaos Kraken, Drakenfyr, Deepsea Crusher และ Depth King",
+    ["Auto Galleon"] = "ตี Galleon อัตโนมัติ",
+    ["Fight Galleon bosses (Third Sea)"] = "ตีบอส Galleon (ทะเลที่สาม)",
+    ["Halloween"] = "ฮาโลวีน",
+    ["Auto Halloween Boss"] = "ตีบอสฮาโลวีนอัตโนมัติ",
+    ["Fight Skull King and Jack o lantern when they are up"] = "ตี Skull King และ Jack o lantern เมื่อเกิดอยู่",
+    ["Summon Skull King"] = "เรียก Skull King",
+    ["Summon Skull King with 200 Candy whenever it is not up (Second Sea)"] = "เรียก Skull King ด้วย 200 Candy ทุกครั้งที่ไม่มีอยู่ (ทะเลที่สอง)",
+    ["Quest Boss"] = "บอสเควส",
+    ["Rare Boss"] = "บอสหายาก",
+    ["Summon Boss"] = "บอสเรียก",
+    ["Sea Event"] = "อีเวนต์ทะเล",
+    ["Sea Boss"] = "บอสทะเล",
+    ["Galleon"] = "Galleon",
+    ["Quest bosses respawn in 30-40s. Picked order = priority (1 first), nothing picked = every quest boss"] = "บอสเควสเกิดใหม่ 30-40 วิ ลำดับที่กดเลือก = ลำดับตี (1 ก่อน) ไม่เลือก = บอสเควสทุกตัว",
+    ["World bosses that show up rarely. Picked order = priority, nothing picked = all of them"] = "บอสโลกที่นาน ๆ โผล่ ลำดับที่กดเลือก = ลำดับตี ไม่เลือก = ทุกตัว",
+    ["Auto Summon Boss uses the item at the quest NPC (Second Sea), then fights it. Nothing picked = all"] = "เรียกบอสอัตโนมัติจะใช้ไอเทมที่ NPC เควส (ทะเลที่สอง) แล้วตีให้ ไม่เลือก = ทุกตัว",
+    ["Timed sea events (Second / Third Sea). Picked order = priority, nothing picked = all"] = "อีเวนต์ทะเลตามเวลา (ทะเลที่สอง / สาม) ลำดับที่กดเลือก = ลำดับตี ไม่เลือก = ทั้งหมด",
+    ["Serpent shows up in every sea, the others in the Third Sea. Nothing picked = all"] = "Serpent เกิดได้ทุกทะเล ตัวอื่นอยู่ทะเลที่สาม ไม่เลือก = ทั้งหมด",
+    ["Galleons only sail in the Third Sea. Nothing picked = all"] = "Galleon แล่นแค่ในทะเลที่สาม ไม่เลือก = ทั้งหมด",
+    ["Skull King is summoned with 200 Candy in the Second Sea (Summon Skull King). Nothing picked = all"] = "Skull King เรียกด้วย 200 Candy ที่ทะเลที่สอง (เรียก Skull King) ไม่เลือก = ทั้งหมด",
+    ["Next spawn"] = "เกิดครั้งถัดไป",
+    ["No sea event timer in this sea"] = "ทะเลนี้ไม่มีตัวจับเวลาอีเวนต์ทะเล",
+    ["Sea King"] = "Sea King",
+    ["Ghost Ship"] = "Ghost Ship",
+    ["Sea Monster"] = "สัตว์ทะเล",
+    ["Several bosses of the same pick are up - which one goes first"] = "บอสที่เลือกขึ้นพร้อมกันหลายตัว จะตีตัวไหนก่อน",
+    ["Bosses interrupt Auto Farm Level / Mob - off = Auto Boss waits until those are off"] = "บอสแทรกฟาร์มเลเวล / ฟาร์มมอน ปิดแล้ว Auto Boss จะรอจนฟาร์มอื่นปิด",
+    ["Sea Boss Height"] = "ความสูงตอนตีบอสทะเล",
+    ["Studs above Sea Event / Sea Boss / Galleon targets while attacking"] = "ลอยเหนืออีเวนต์ทะเล / บอสทะเล / Galleon กี่สตั๊ดตอนตี",
+    ["Category Order"] = "ลำดับหมวด",
+    ["When bosses from several categories are up, the top one goes first"] = "เมื่อหลายหมวดมีบอสพร้อมกัน หมวดบนสุดตีก่อน",
+    ["Boss Config"] = "ตั้งค่าบอส",
+    ["Pick, order and rules"] = "เลือก จัดลำดับ และกติกา",
+    ["Sea bosses to fight"] = "บอสทะเลที่จะตี",
+    ["Halloween bosses"] = "บอสฮาโลวีน",
+    ["Quest bosses respawn in 30-40s"] = "บอสเควสเกิดใหม่ทุก 30-40 วิ",
+    ["World bosses that show up rarely"] = "บอสโลกที่นาน ๆ โผล่",
+    ["Summoned with their item at the quest NPC (Second Sea), then fought"] = "เรียกด้วยไอเทมที่ NPC เควส (ทะเลที่สอง) แล้วตีให้",
+    ["Timed sea events (Second / Third Sea)"] = "อีเวนต์ทะเลตามเวลา (ทะเลที่สอง / สาม)",
+    ["Serpent shows up in every sea, the others in the Third Sea"] = "Serpent เกิดได้ทุกทะเล ตัวอื่นอยู่ทะเลที่สาม",
+    ["Galleons only sail in the Third Sea"] = "Galleon แล่นแค่ในทะเลที่สาม",
+    ["Skull King can be summoned with 200 Candy (Second Sea)"] = "Skull King เรียกได้ด้วย 200 Candy (ทะเลที่สอง)",
+    ["Enabled"] = "เปิดใช้งาน",
+    ["Summon Skull King (200 Candy)"] = "เรียก Skull King (200 Candy)",
+    ["Candy"] = "Candy",
+    ["Priority"] = "ลำดับตี",
+    ["Nothing picked = fight every boss in this category (tap a card to pick)"] = "ไม่เลือก = ตีทุกตัวในหมวดนี้ (กดการ์ดเพื่อเลือก)",
+    ["Search"] = "ค้นหา",
+    ["Select All"] = "เลือกทั้งหมด",
+    ["No boss matches"] = "ไม่มีบอสที่ตรง",
+    ["All"] = "ทั้งหมด",
+    ["Picked"] = "ที่เลือก",
+    ["Overview"] = "ภาพรวม",
+    ["Turn categories on and set which goes first when several have a boss up"] = "เปิดหมวดที่ต้องการ และจัดว่าหมวดไหนตีก่อนเมื่อมีบอสหลายหมวดพร้อมกัน",
+    ["picked"] = "ตัวที่เลือก",
+    ["All bosses"] = "ทุกตัว",
+    ["alive"] = "ตัวเกิดอยู่",
+    ["Pick bosses, their order and the category order"] = "เลือกบอส ลำดับบอส และลำดับหมวด",
+    ["Change server when no boss of the enabled categories (Boss, Sea Event, Halloween) is alive in this one"] = "ย้ายเซิร์ฟเมื่อหมวดที่เปิด (บอส, อีเวนต์ทะเล, ฮาโลวีน) ไม่มีบอสสักตัวในเซิร์ฟนี้",
+    ["Sea Config"] = "ตั้งค่าบอสทะเล",
+    ["Pick sea bosses and their order"] = "เลือกบอสทะเลและลำดับตี",
+    ["Next Spawn"] = "เวลาเกิดถัดไป",
+    ["Halloween Config"] = "ตั้งค่าบอสฮาโลวีน",
+    ["Pick Halloween bosses and their order"] = "เลือกบอสฮาโลวีนและลำดับตี",
+    ["Status"] = "สถานะ",
+    ["Fighting now"] = "กำลังตีอยู่",
+    ["Good morning"] = "อรุณสวัสดิ์",
+    ["Good afternoon"] = "สวัสดีตอนบ่าย",
+    ["Good evening"] = "สวัสดีตอนเย็น",
+    ["Good night"] = "ราตรีสวัสดิ์",
+    ["Summoning boss"] = "กำลังเรียกบอส",
+    ["Fighting"] = "กำลังตี",
+    ["Farming level"] = "กำลังฟาร์มเลเวล",
+    ["Farming mobs"] = "กำลังฟาร์มมอน",
+    ["Waiting for boss"] = "รอบอสเกิด",
+    ["Idle"] = "ว่างอยู่",
+    ["No quest"] = "ยังไม่มีเควส",
+    ["Exp"] = "Exp",
+    ["Lv."] = "Lv.",
+    ["Ping"] = "ปิง",
+    ["Players"] = "ผู้เล่น",
+    ["Server Up"] = "เซิร์ฟเปิดมา",
+    ["Session"] = "รันมาแล้ว",
+    ["Beli"] = "เงิน",
+    ["Gems"] = "เพชร",
+    ["Exp / Hour"] = "Exp / ชั่วโมง",
+    ["m"] = "ม.",
+    ["Up"] = "เปิดมา",
+    ["Spawns in"] = "เกิดในอีก",
+    ["Not this round"] = "รอบนี้ไม่ได้สุ่มออก",
+    ["Server"] = "เซิร์ฟเวอร์",
+    ["players"] = "คน",
+    ["No boss alive"] = "ไม่มีบอสเกิดอยู่",
+    ["Waiting for a boss to spawn"] = "รอบอสเกิด",
+    ["Enough to summon Skull King"] = "พอเรียก Skull King แล้ว",
+    ["Skull King costs 200 Candy"] = "เรียก Skull King ใช้ 200 Candy",
+    ["Boss"] = "บอส",
+    ["Priority and rules"] = "ลำดับและกติกา",
+    ["Rules"] = "กติกา",
+    ["Clear"] = "ล้าง",
+    ["Alive"] = "เกิดอยู่",
+    ["Not spawned"] = "ยังไม่เกิด",
+    ["How Auto Boss picks and when it may stop your other farms"] = "Auto Boss เลือกบอสยังไง และหยุดฟาร์มอื่นได้เมื่อไหร่",
+    ["Hop Wait"] = "เวลารอก่อนย้ายเซิร์ฟ",
+    ["Hop For Sea Event"] = "ย้ายเซิร์ฟหาอีเวนต์ทะเล",
+    ["Hop Server"] = "ย้ายเซิร์ฟ",
+    ["Change server until one has the picked sea event up or spawning soon (also Sea King for Auto Sea 3)"] = "ย้ายเซิร์ฟจนเจอเซิร์ฟที่อีเวนต์ทะเลที่เลือกเกิดอยู่หรือใกล้เกิด (รวม Sea King ที่ Auto Sea 3 รอ)",
+    ["Spawn Within"] = "เกิดภายใน",
+    ["Kioru's 6 missions (Kappa, Anubis, Flame User, Sunken Vessel, Biscuit Man, Dough Master) then buy it for $25M. Lv. 3300"] = "ทำ 6 เควสของ Kioru (Kappa, Anubis, Flame User, Sunken Vessel, Biscuit Man, Dough Master) แล้วซื้อ $25M Lv. 3300",
+    ["Night Blade (gamepass) + the force of verdant -> Night Blade Master combines them"] = "Night Blade (เกมพาส) + พลังแห่งพงไพร -> ให้ Night Blade Master รวมให้",
+    ["Blaze: Gunpowder 150, Essence of Fire, Leather 350 -> beat Sea Kings then Hydras with the blade -> AethyaI's Tear, Gunpowder 2500, Sea's Wraith 3, Lost Ruby 7. Lv. 3900"] = "Blaze: Gunpowder 150, Essence of Fire, Leather 350 -> ถือดาบตี Sea King แล้วตี Hydra -> AethyaI's Tear, Gunpowder 2500, Sea's Wraith 3, Lost Ruby 7 Lv. 3900",
+    ["ATK Progression 1-5: boss kills with the sword, firepits (do by hand), Walter, then $30M + Hydra's Tail + 3 Sea King's Fin"] = "ATK Progression 1-5: ถือดาบตีบอส, จุดไฟ (ทำเอง), Walter แล้วจ่าย $30M + Hydra's Tail + Sea King's Fin 3",
+    ["Master Of Dark Leg teaches V2 for $30M. Needs Dark Leg equipped and LeePung beaten (Observation V2 chain)"] = "Master Of Dark Leg สอน V2 ราคา $30M ต้องใส่ Dark Leg และชนะ LeePung แล้ว (สาย Observation V2)",
+    ["Larua (Iron Ingot 1500, Rusted Scrap 1500) -> Ferrum: beat Dragon -> Oculus (Iron Ingot 3000, Hydra's Tail 2, Lost Ruby 10, Sea King's Fin 3)"] = "Larua (Iron Ingot 1500, Rusted Scrap 1500) -> Ferrum: ตี Dragon -> Oculus (Iron Ingot 3000, Hydra's Tail 2, Lost Ruby 10, Sea King's Fin 3)",
+    ["Salmorn (Fresh Fish 1500, Hydra's Tail 2) -> Sukioka: beat Ravthus -> Karamba $30M. Fish race with Fish V2"] = "Salmorn (Fresh Fish 1500, Hydra's Tail 2) -> Sukioka: ตี Ravthus -> Karamba $30M เผ่า Fish ที่มี Fish V2",
+    ["Carrot 300 -> beat Dragons -> Erast $25M. Needs Mink V2 and Electro equipped"] = "Carrot 300 -> ตี Dragon -> Erast $25M ต้องมี Mink V2 และใส่ Electro",
+    ["$2M, Fresh Fish 100, Sea King's Blood 3, Sea King's Fin 1 -> hunt Sea Kings -> claim at Fish Progression 2. Fish race, Lv. 3000"] = "$2M, Fresh Fish 100, Sea King's Blood 3, Sea King's Fin 1 -> ล่า Sea King -> รับที่ Fish Progression 2 เผ่า Fish, Lv. 3000",
+    ["$2M, Angellic's Feather 350, Lost Ruby 3 -> beat the One Who Above -> claim at Sky Progression 2. Sky race, Lv. 3000"] = "$2M, Angellic's Feather 350, Lost Ruby 3 -> ชนะ 'ผู้อยู่เบื้องบน' -> รับที่ Sky Progression 2 เผ่า Sky, Lv. 3000",
+    ["$500K + Carrots to Mink Progression 1-10 (8 -> 4096, 8184 total), then Mink Progression 11. Mink race, Lv. 3000"] = "$500K + Carrot ให้ Mink Progression 1-10 (8 -> 4096 รวม 8184) แล้วคุย Mink Progression 11 เผ่า Mink, Lv. 3000",
+    ["Pays each V3 step and does the boss / hit steps with Dark Leg (Third Sea masters). Training, lava and trial steps by hand"] = "จ่ายปลดแต่ละขั้น V3 และทำขั้นตีบอส / ตีสะสมด้วย Dark Leg (ครูอยู่ทะเล 3) ขั้นฝึก ลาวา และทดสอบทำเอง",
+    ["Pays each V3 step and does the boss / hit steps with Electro (Third Sea masters). Training, lava and trial steps by hand"] = "จ่ายปลดแต่ละขั้น V3 และทำขั้นตีบอส / ตีสะสมด้วย Electro (ครูอยู่ทะเล 3) ขั้นฝึก ลาวา และทดสอบทำเอง",
+    ["Pays each V3 step and does the boss / hit steps with Cyborg (Third Sea masters). Training, lava and trial steps by hand"] = "จ่ายปลดแต่ละขั้น V3 และทำขั้นตีบอส / ตีสะสมด้วย Cyborg (ครูอยู่ทะเล 3) ขั้นฝึก ลาวา และทดสอบทำเอง",
+    ["Pays each V3 step and does the boss / hit steps with Dragon Claw (Third Sea masters). Training, lava and trial steps by hand"] = "จ่ายปลดแต่ละขั้น V3 และทำขั้นตีบอส / ตีสะสมด้วย Dragon Claw (ครูอยู่ทะเล 3) ขั้นฝึก ลาวา และทดสอบทำเอง",
+    ["No sea event soon - hopping server"] = "อีเวนต์ทะเลยังไม่ใกล้เกิด - ย้ายเซิร์ฟ",
+    ["Items"] = "หาของ",
+    ["Pick what to get"] = "เลือกของที่จะหา",
+    ["Sword quests plus every sword that drops or can be crafted"] = "เควสดาบ และดาบทุกเล่มที่ได้จากดรอปหรือคราฟ",
+    ["Buy fighting styles, then their V2 / V3 quests"] = "ซื้อหมัด แล้วทำเควส V2 / V3",
+    ["Accessories from drops, sea chests and crafting"] = "เครื่องประดับจากดรอป หีบทะเล และคราฟ",
+    ["Haki upgrade quests (Second Sea)"] = "เควสอัปฮาคิ (ทะเล 2)",
+    ["Race V2 quests for your race (Second Sea)"] = "เควสเผ่า V2 ตามเผ่าที่เป็นอยู่ (ทะเล 2)",
+    ["Nothing picked yet (tap a card to pick)"] = "ยังไม่ได้เลือก (กดการ์ดเพื่อเลือก)",
+    ["Nothing matches"] = "ไม่พบของที่ค้นหา",
+    ["Missing"] = "ยังไม่มี",
+    ["Owned"] = "มีแล้ว",
+    ["Ready"] = "พร้อมทำ",
+    ["Quest"] = "เควส",
+    ["Shop"] = "ร้านค้า",
+    ["Accessory"] = "เครื่องประดับ",
+    ["You already have"] = "มีอยู่แล้ว:",
+    ["Auto Get Items"] = "หาของที่เลือกอัตโนมัติ",
+    ["Gets the picked items in order - pays Gems, Beli and materials itself"] = "หาของที่เลือกตามลำดับ - จ่าย Gem, Beli และวัตถุดิบเอง",
+    ["Item Config"] = "ตั้งค่าของที่จะหา",
+    ["Pick swords, melee, accessories, haki and race"] = "เลือกดาบ หมัด เครื่องประดับ ฮาคิ และเผ่า",
+    ["Change server when the picked items only wait for a boss (Hydra, Sea King, Ghost Ship, rare bosses)"] = "ย้ายเซิร์ฟเมื่อของที่เลือกเหลือแต่รอบอส (Hydra, Sea King, เรือผี, บอสหายาก)",
+    ["Minutes to wait for a rare boss before hopping (sea events use Spawn Within)"] = "รอบอสหายากกี่นาทีก่อนย้ายเซิร์ฟ (อีเวนต์ทะเลใช้ค่า Spawn Within)",
+    ["Item boss not here - hopping server"] = "บอสของที่หาไม่อยู่เซิร์ฟนี้ - ย้ายเซิร์ฟ",
+    ["Fruit skills like Gear 4"] = "สกิลผลไม้ เช่น Gear 4",
+    ["Other"] = "อื่น ๆ",
+    ["Eat the Gum fruit first"] = "ต้องกินผล Gum ก่อน",
+    ["Need Lv. 1000"] = "ต้อง Lv. 1000",
+    ["Beauty Girl -> Red Bird -> White Man ($1M). Needs Gum fruit eaten and Lv. 1000, First Sea"] = "Beauty Girl -> Red Bird -> White Man ($1M) ต้องกินผล Gum และ Lv. 1000 (ทะเล 1)",
+    ["Buy Mini Mace at the sword shop for $3M (First Sea)"] = "ซื้อ Mini Mace ที่ร้านดาบ $3M (ทะเล 1)",
+    ["Pick items in Item Config first"] = "เลือกของใน ตั้งค่าของที่จะหา ก่อน",
+    ["Missing requirements"] = "ยังไม่มีของที่ต้องใช้",
+    ["needs these first:"] = "ต้องมีพวกนี้ก่อน:",
+    ["do it by hand"] = "ต้องทำเอง",
+    ["Hub does them in this order, then this item. Go now?"] = "hub จะทำตามลำดับนี้ให้ แล้วค่อยทำชิ้นนี้ ไปทำเลยไหม?",
+    ["Hub does the rest in this order, then this item. Go now?"] = "ที่เหลือ hub ทำตามลำดับนี้ให้ แล้วค่อยทำชิ้นนี้ ไปทำเลยไหม?",
+    ["Go do it now"] = "ไปทำให้เลย",
+    ["Only this item"] = "เอาแค่ชิ้นนี้",
+    ["Doing the missing items first"] = "กำลังทำของที่ขาดก่อน",
+    ["Sword Finder"] = "หาดาบ",
+    ["Accessory Finder"] = "หาเครื่องประดับ",
+    ["Swords"] = "ดาบ",
+    ["Accessories"] = "เครื่องประดับ",
+    ["Auto Get Swords"] = "หาดาบที่เลือกอัตโนมัติ",
+    ["Auto Get Accessories"] = "หาเครื่องประดับที่เลือกอัตโนมัติ",
+    ["Drops, sea chests and crafts the hub can get (owned ones hidden)"] = "ของที่ได้จากดรอป หีบทะเล หรือคราฟ (ที่มีแล้วไม่โชว์)",
+    ["Farms each picked item until you own it (this sea first, then travels)"] = "ฟาร์มของที่เลือกทีละชิ้นจนได้ (ทำในทะเลนี้ก่อน แล้วค่อยย้ายทะเล)",
+    ["Buy Dark Leg at its shop (Second Sea)"] = "ซื้อ Dark Leg ที่ร้าน (ทะเล 2)",
+    ["Buy Cyborg at its shop (Second Sea)"] = "ซื้อ Cyborg ที่ร้าน (ทะเล 2)",
+    ["Buy Dragon Claw at its shop (Second Sea)"] = "ซื้อ Dragon Claw ที่ร้าน (ทะเล 2)",
+    ["Buy Electro at its shop (Second Sea)"] = "ซื้อ Electro ที่ร้าน (ทะเล 2)",
+    ["Buy Water Style at its shop (Second Sea)"] = "ซื้อ Water Style ที่ร้าน (ทะเล 2)",
+    ["Race"] = "เผ่า",
+    ["Hunt King Samurai (rare boss, Second Sea) until it drops Muramasa (15%)"] = "ล่า King Samurai (บอสหายาก ทะเล 2) จนดรอป Muramasa (15%)",
+    ["Kill Sea Beasts 10 times per awake, then Surgit awakens Z and X (50 Gems each)"] = "ฆ่า Sea Beast 10 ตัวต่อการปลุก 1 ครั้ง แล้วให้ Surgit ปลุกสกิล Z และ X (ครั้งละ 50 Gem)",
+    ["Lee -> Pung -> beat Dark Beard -> diamonds back to Lee ($35M). Lv. 3600, Second Sea"] = "Lee -> Pung -> ตี Dark Beard -> เอาเพชรไปให้ Lee ($35M) Lv. 3600 ทะเล 2",
+    ["Stranger Uncle -> beat LeePung -> pay $45M. Needs Armament V2, Lv. 3600"] = "Stranger Uncle -> ตี LeePung -> จ่าย $45M ต้องมี Armament V2, Lv. 3600",
+    ["1000 Log + $2M -> Phoenix's Tear (Ms. Mother) -> Ghost Ship treasure chests. Human, Lv. 3000"] = "Log 1000 + $2M -> Phoenix's Tear (Ms. Mother) -> เปิดหีบเรือผี เผ่า Human, Lv. 3000",
+    ["30 Dragon Scale -> beat Pondere 25 times -> $25M. Needs Human V2 and Dragon Claw equipped"] = "Dragon Scale 30 -> ตี Pondere 25 ครั้ง -> $25M ต้องมี Human V2 และใส่ Dragon Claw",
+    ["Stay when the sea event spawns within this many minutes"] = "อยู่ต่อถ้าอีเวนต์จะเกิดภายในกี่นาที",
+    ["When Equal"] = "เมื่อลำดับเท่ากัน",
+    ["Most HP"] = "เลือดมากสุด",
+    ["Least HP"] = "เลือดน้อยสุด",
+    ["Nearest"] = "ใกล้สุด",
+    ["Stop Farm For Boss"] = "หยุดฟาร์มเพื่อบอส",
+    ["Sea"] = "ทะเล",
+    ["Auto Sea 2"] = "ไปทะเลที่ 2 อัตโนมัติ",
+    ["Auto Sea 3"] = "ไปทะเลที่ 3 อัตโนมัติ",
+    ["Dungeon"] = "ดันเจี้ยน",
+    ["Personal Dungeon"] = "ดันเจี้ยนส่วนตัว",
+    ["Personal Dungeon Mode"] = "โหมดดันเจี้ยนส่วนตัว",
+    ["Dungeon Safe Mode"] = "โหมดปลอดภัยดันเจี้ยน",
+    ["Retreat below 65% health, resume at 90% (fight on if enemies keep hitting at range), stop Auto Dungeon if health does not recover in 180 seconds"] = "ถอยเมื่อเลือดต่ำกว่า 65% กลับสู้เมื่อถึง 90% (ถอยแล้วยังโดนยิงไกล = กลับไปสู้ต่อ) และหยุด Auto Dungeon หากเลือดไม่ฟื้นใน 180 วินาที",
+    ["First Sea - Dungeon Island"] = "ทะเลแรก - Dungeon Island",
+    ["Second Sea - Dugeon Island"] = "ทะเลสอง - Dugeon Island",
+    ["Third Sea - Land of Detention"] = "ทะเลสาม - Land of Detention",
+    ["Auto Dungeon"] = "ลงดันอัตโนมัติ",
+    ["Dungeon Sea"] = "เลือกทะเลของดันเจี้ยน",
+    ["Travel to the selected sea and repeat its dungeon"] = "เดินทางไปทะเลที่เลือกแล้วลงดันเจี้ยนซ้ำ",
+    ["Auto Dodge"] = "หลบอัตโนมัติ",
+    ["Retreat when a boss finishes its combo or releases a skill; in the dungeon (hits land from any distance) open Observation Haki when a boss attacks or health is low"] = "ถอยหลบเมื่อบอสจบคอมโบหรือปล่อยสกิล / ในดัน (ตีโดนทุกระยะ) เปิดฮาคิสังเกตตอนบอสออกท่าหรือเลือดต่ำ",
+    ["Stand on the dungeon pad, clear all 5 floors and dodge boss combos and skills"] = "ยืนบนแท่นดัน เคลียร์ครบ 5 ชั้น และหลบคอมโบกับสกิลบอส",
+    ["Stand on the dungeon pad, clear all 5 floors and the warden, then enter again"] = "ยืนบนแท่นดัน เคลียร์ครบ 5 ชั้นและผู้คุม แล้วลงซ้ำ",
+    ["First Sea - Forgotten Prison"] = "ทะเลแรก - Forgotten Prison",
+    ["Second Sea - Lavahold Prison"] = "ทะเลสอง - Lavahold Prison",
+    ["Third Sea - The Warden's Domain"] = "ทะเลสาม - The Warden's Domain",
+    ["Dungeon Difficulty"] = "ความยากดันเจี้ยน",
+    ["Third Sea only: the mode Auto Dungeon votes for while the door counts down"] = "เฉพาะทะเล 3: โหมดที่ลงดันอัตโนมัติจะโหวตตอนประตูนับถอยหลัง",
+    ["Easy - The Warden's Domain"] = "ง่าย - The Warden's Domain",
+    ["Normal - Thunder Ruins"] = "ปกติ - Thunder Ruins",
+    ["Hard - Crustacean Cataclysm"] = "ยาก - Crustacean Cataclysm",
+    ["Leave Dungeon For Bosses"] = "ออกจากดันไปตีบอส",
+    ["When a picked Jack o lantern, sea event, sea boss, galleon or rare boss spawns: fight it, then come back"] = "เมื่อ Jack o lantern / อีเวนต์ทะเล / บอสทะเล / Galleon / บอสหายากที่เลือกเกิด: ไปตีแล้วกลับมา",
+    ["Hop When Dungeon Busy"] = "ย้ายเซิร์ฟเมื่อดันมีคนลงอยู่",
+    ["Another run is in progress with more than 2 minutes left: hop to a quieter server"] = "มีคนอื่นลงดันอยู่และเหลือเวลาเกิน 2 นาที: ย้ายไปเซิร์ฟที่คนน้อย",
+    ["Stop On Death"] = "หยุดเมื่อตาย",
+    ["Turn Auto Dungeon off after dying in the dungeon (off = count the death and enter again)"] = "ปิดลงดันอัตโนมัติเมื่อตายในดัน (ปิดตัวนี้ = นับตายแล้วลงใหม่)",
+    ["Travel To Door"] = "เดินทางไปประตู",
+    ["Dungeon Health"] = "เลือดในดันเจี้ยน",
+    ["Below Low Health: awaken Race V3 if ready, otherwise retreat until Resume Health (off = never retreat, fight on)"] = "ต่ำกว่าเลือดต่ำ: ใช้เผ่า V3 ถ้าพร้อม ไม่งั้นถอยจนถึงเลือดกลับไปสู้ (ปิด = ไม่ถอย สู้ต่อ)",
+    ["Low Health"] = "เลือดต่ำในดัน",
+    ["Health % that triggers Race V3 or the retreat"] = "เลือด % ที่ใช้เผ่า V3 หรือถอย",
+    ["Use Resume Health"] = "ใช้ เลือดกลับไปสู้",
+    ["Off = go back to fighting as soon as health is 5% above Low Health"] = "ปิด = กลับไปสู้ทันทีที่เลือดเกินเลือดต่ำ 5%",
+    ["Resume Health"] = "เลือดกลับไปสู้",
+    ["After retreating, go back to fighting at this health %"] = "หลังถอย กลับไปสู้เมื่อเลือดถึง % นี้",
+    ["Race V3 At Low Health"] = "ใช้เผ่า V3 ตอนเลือดต่ำ",
+    ["Awaken Race V3 (60s cooldown) at Low Health instead of retreating, if your race has V3"] = "ปลุกเผ่า V3 (คูลดาวน์ 60 วิ) ตอนเลือดต่ำแทนการถอย ถ้าเผ่ามี V3",
+    ["Inside the dungeon"] = "อยู่ในดัน",
+    ["No dungeon in this sea"] = "ทะเลนี้ไม่มีแท่นดัน",
+    ["Run in progress"] = "มีรอบกำลังเล่น",
+    ["Door open"] = "ประตูเปิด",
+    ["Floor"] = "ชั้น",
+    ["Time"] = "เวลา",
+    ["Clears"] = "เคลียร์",
+    ["Runs"] = "รอบ",
+    ["Deaths"] = "ตาย",
+    ["Retreats"] = "ถอย",
+    ["Total clears"] = "เคลียร์รวม",
+    ["Dungeon in use - hopping server"] = "ดันมีคนลงอยู่ - ย้ายเซิร์ฟ",
+    ["Lv. 2250+ in First Sea: kill Seasoned Fishman for the Map, hand it in and travel to Second Sea"] = "Lv. 2250+ ในทะเลแรก: ตี Seasoned Fishman เอา Map ไปส่ง แล้วย้ายไปทะเลที่ 2",
+    ["Lv. 4000+: farm the materials, craft Heart of Sea, beat the Kraken Tentacles and travel to Third Sea"] = "Lv. 4000+: ฟาร์มวัตถุดิบ คราฟ Heart of Sea ตี Kraken Tentacle แล้วย้ายไปทะเลที่ 3",
+    ["Select Sea"] = "เลือกทะเล",
+    ["First Sea"] = "ทะเลแรก",
+    ["Second Sea"] = "ทะเลที่สอง",
+    ["Third Sea"] = "ทะเลที่สาม",
+    ["Travel To Sea"] = "ไปทะเลที่เลือก",
+    ["Auto Farm"] = "ฟาร์มอัตโนมัติ",
+    ["Auto Farm Level"] = "ฟาร์มเลเวลอัตโนมัติ",
+    ["Take the best quest for your level, kill the mobs and repeat it"] = "รับเควสที่ดีที่สุดตามเลเวล ฆ่ามอนแล้วรับเควสซ้ำ",
+    ["Weapon"] = "อาวุธ",
+    ["Weapon used to attack (Auto = the type with your highest stat)"] = "อาวุธที่ใช้ตี (Auto = ประเภทที่อัปสเตตัสไว้สูงสุด)",
+    ["Auto"] = "อัตโนมัติ",
+    ["Fruit"] = "ผลปีศาจ",
+    ["Melee"] = "หมัด",
+    ["Sword"] = "ดาบ",
+    ["Farm Settings"] = "ตั้งค่าการฟาร์ม",
+    ["Skill"] = "สกิล",
+    ["Auto Skill"] = "ใช้สกิลอัตโนมัติ",
+    ["Use the selected skills of your farm weapon on the target whenever they are off cooldown"] = "ใช้สกิลที่เลือกของอาวุธฟาร์มใส่เป้าทุกครั้งที่คูลดาวน์หมด",
+    ["Auto Transform"] = "แปลงร่างอัตโนมัติ",
+    ["Transform with your fruit (Dragon, Buddha, Leopard...) while fighting and stay transformed - Auto Skill never uses the transform key"] = "แปลงร่างด้วยผลไม้ (Dragon, Buddha, Leopard...) ตอนสู้ และอยู่ในร่างต่อ - Auto Skill จะไม่กดปุ่มแปลงร่าง",
+    ["Silent Aim"] = "ล็อกเป้าสกิล (Silent Aim)",
+    ["Skills aim at the farm target (raycast hit point on the mob) instead of your mouse"] = "สกิลเล็งไปที่เป้าที่ฟาร์มอยู่ (จุดที่ Raycast ชนตัวมอน) แทนตำแหน่งเมาส์",
+    ["Skills"] = "สกิล",
+    ["Which skill keys Auto Skill presses (locked skills are skipped)"] = "ปุ่มสกิลที่ใช้สกิลอัตโนมัติจะกด (สกิลที่ยังไม่ปลดล็อกจะข้าม)",
+    ["Hold Time"] = "เวลากดค้าง",
+    ["Seconds each skill key is held before release (charge skills)"] = "กดค้างแต่ละสกิลกี่วินาทีก่อนปล่อย (สกิลชาร์จ)",
+    ["Attack"] = "การโจมตี",
+    ["Attack Position"] = "ตำแหน่งโจมตี",
+    ["Above / Below = hover over or under the target, Orbit = circle above its head"] = "ด้านบน / ด้านล่าง = ลอยเหนือหรือใต้เป้า, วนรอบ = หมุนเป็นวงเหนือหัวเป้า",
+    ["Above"] = "ด้านบน",
+    ["Below"] = "ด้านล่าง",
+    ["Orbit"] = "วนรอบ",
+    ["Height Offset"] = "ระยะสูง/ต่ำ",
+    ["Studs above / below the target (Above, Below, Orbit)"] = "ห่างเหนือ / ใต้เป้ากี่ studs (ด้านบน, ด้านล่าง, วนรอบ)",
+    ["Orbit Radius"] = "รัศมีวนรอบ",
+    ["How far from the target you circle (Orbit)"] = "วนห่างจากเป้าแค่ไหน (วนรอบ)",
+    ["Orbit Speed"] = "ความเร็ววนรอบ",
+    ["How fast you circle the target (Orbit)"] = "วนรอบเป้าเร็วแค่ไหน (วนรอบ)",
+    ["Attack Delay"] = "ดีเลย์การตี",
+    ["Seconds between attacks"] = "วินาทีระหว่างการตีแต่ละครั้ง",
+    ["Farm Mob"] = "ฟาร์มมอน",
+    ["Mobs"] = "มอน",
+    ["Mobs and bosses to farm (nearest first, no quest)"] = "มอนและบอสที่จะฟาร์ม (ตีตัวที่ใกล้สุดก่อน ไม่รับเควส)",
+    ["Auto Farm Mob"] = "ฟาร์มมอนอัตโนมัติ",
+    ["Kill the selected mobs without taking quests (Auto Farm Level goes first)"] = "ตีมอนที่เลือกโดยไม่รับเควส (ถ้าเปิดฟาร์มเลเวลอยู่ ฟาร์มเลเวลทำก่อน)",
+    ["Haki"] = "ฮาคิ",
+    ["Auto Armament Haki"] = "เปิดฮาคิเกราะอัตโนมัติ",
+    ["Keep Armament (Buso) Haki on"] = "เปิดฮาคิเกราะ (Buso) ค้างไว้ตลอด",
+    ["Anti-AFK"] = "กัน AFK",
+    ["Auto Executor"] = "รันอัตโนมัติ (Auto Execute)",
+    ["Auto Rejoin"] = "เข้าเซิร์ฟใหม่อัตโนมัติ",
+    ["Change Language"] = "เปลี่ยนภาษา",
+    ["Configuration"] = "การตั้งค่า",
+    ["FPS Lock"] = "ล็อก FPS",
+    ["FPS Value"] = "ค่า FPS",
+    ["Framerate and screen"] = "เฟรมเรตและหน้าจอ",
+    ["Interface"] = "หน้าตา",
+    ["Language"] = "ภาษา",
+    ["Loaded - have fun"] = "โหลดเสร็จแล้ว - ขอให้สนุก",
+    ["Minimize Bind"] = "ปุ่มย่อหน้าต่าง",
+    ["Select Language"] = "เลือกภาษา",
+    ["Settings"] = "ตั้งค่า",
+    ["Theme"] = "ธีม",
+    ["Window and executor options"] = "ตัวเลือกหน้าต่างและ executor",
+    ["Stop At Level"] = "หยุดที่เลเวล",
+    ["Turn Auto Farm Level off when you reach the level below"] = "ปิดฟาร์มเลเวลอัตโนมัติเมื่อถึงเลเวลด้านล่าง",
+    ["Stop Level"] = "เลเวลที่หยุด",
+    ["Level where Stop At Level turns the farm off"] = "เลเวลที่ หยุดที่เลเวล จะปิดฟาร์ม",
+    ["Auto Observation Haki"] = "เปิดฮาคิสังเกตอัตโนมัติ",
+    ["Keep Observation (Ken) Haki on (in the dungeon Auto Dodge controls it)"] = "เปิดฮาคิสังเกต (Ken) ค้างไว้ (ในดัน หลบอัตโนมัติ คุมเอง)",
+    ["Stats"] = "สเตตัส",
+    ["Auto Stats"] = "อัปสเตตัสอัตโนมัติ",
+    ["Spend free stat points as soon as you get them, filling each stat to the max before the next"] = "ลงแต้มสเตตัสทันทีที่ได้ อัดแต่ละช่องจนเต็มก่อนไปช่องถัดไป",
+    ["Stats Mode"] = "โหมดสเตตัส",
+    ["Smart = your farm weapon stat, then Defense, then the rest / Custom = the order below"] = "อัจฉริยะ = สเตตัสอาวุธที่ฟาร์ม แล้ว Defense แล้วที่เหลือ / กำหนดเอง = ตามลำดับด้านล่าง",
+    ["Smart"] = "อัจฉริยะ",
+    ["Custom"] = "กำหนดเอง",
+    ["Custom Order"] = "ลำดับที่กำหนดเอง",
+    ["Stats filled in this order (Custom mode)"] = "ลงแต้มตามลำดับนี้ (โหมดกำหนดเอง)",
+    ["Player"] = "ผู้เล่น",
+    ["PvP"] = "PvP",
+    ["Skill Aimbot"] = "ล็อกเป้าสกิลใส่ผู้เล่น",
+    ["Skills you use yourself fly at the nearest player instead of your mouse (farm targets still use Silent Aim)"] = "สกิลที่กดเองพุ่งไปหาผู้เล่นที่ใกล้สุดแทนเมาส์ (เป้าฟาร์มยังใช้ Silent Aim)",
+    ["Use FOV"] = "ใช้วง FOV",
+    ["Only pick players inside the FOV circle around your mouse"] = "เลือกเฉพาะผู้เล่นในวง FOV รอบเมาส์",
+    ["Show FOV"] = "แสดงวง FOV",
+    ["Draw the FOV circle on your screen (only you see it)"] = "วาดวง FOV บนจอ (เห็นคนเดียว)",
+    ["Face Target"] = "หันหน้าเข้าเป้า",
+    ["Turn your character toward the target so skills go the same way"] = "หันตัวเข้าหาเป้า สกิลไปทางเดียวกัน",
+    ["Aim Mode"] = "โหมดเล็ง",
+    ["Mouse = closest to your mouse, Character = closest to you"] = "เมาส์ = ใกล้เมาส์สุด, ตัวละคร = ใกล้ตัวสุด",
+    ["Mouse"] = "เมาส์",
+    ["Character"] = "ตัวละคร",
+    ["FOV Size"] = "ขนาดวง FOV",
+    ["Radius of the FOV circle"] = "รัศมีวง FOV",
+    ["Aim Range"] = "ระยะเล็ง",
+    ["Players farther than this are never picked"] = "ผู้เล่นที่ไกลกว่านี้จะไม่ถูกเลือก",
+    ["Prediction"] = "เล็งดักหน้า",
+    ["Lead moving targets by this many seconds"] = "เล็งดักหน้าเป้าที่วิ่งตามวินาทีนี้",
+    ["Bounty Hunt"] = "ล่าค่าหัว",
+    ["Auto Bounty Hunt"] = "ล่าค่าหัวอัตโนมัติ",
+    ["Turn PvP on and hunt players with PvP on for their bounty (other players can report you)"] = "เปิด PvP แล้วล่าผู้เล่นที่เปิด PvP เอาค่าหัว (อาจโดนรีพอร์ต)",
+    ["Hop When No Target"] = "ย้ายเซิร์ฟเมื่อไม่มีเป้า",
+    ["Change server after Hop Wait seconds with no target"] = "ย้ายเซิร์ฟเมื่อไม่มีเป้าครบเวลารอ",
+    ["Skip Friends"] = "ข้ามเพื่อน",
+    ["Never target your Roblox friends (crew members are always skipped)"] = "ไม่ล่าเพื่อน Roblox (ลูกเรือข้ามเสมอ)",
+    ["Keep PvP On"] = "เปิด PvP ค้างไว้",
+    ["Turn PvP back on whenever the game turns it off"] = "เปิด PvP กลับทุกครั้งที่เกมปิดให้",
+    ["Target Order"] = "ลำดับเป้า",
+    ["Which player to hunt first"] = "ล่าผู้เล่นคนไหนก่อน",
+    ["Highest Bounty"] = "ค่าหัวสูงสุด",
+    ["Lowest Health"] = "เลือดน้อยสุด",
+    ["Ignore Players"] = "ผู้เล่นที่ไม่ล่า",
+    ["Min Bounty"] = "ค่าหัวขั้นต่ำ",
+    ["Skip players with less bounty"] = "ข้ามผู้เล่นที่ค่าหัวน้อยกว่านี้",
+    ["Min Level"] = "เลเวลขั้นต่ำ",
+    ["Skip players below this level"] = "ข้ามผู้เล่นที่เลเวลต่ำกว่านี้",
+    ["Level Gap"] = "ช่วงห่างเลเวล",
+    ["Skip players this many levels above you (0 = no limit)"] = "ข้ามผู้เล่นที่เลเวลสูงกว่าเราเกินค่านี้ (0 = ไม่จำกัด)",
+    ["Give Up After"] = "เลิกหลังจาก",
+    ["Seconds of fighting one player before skipping them for 15 minutes"] = "ตีคนเดียวนานเท่านี้ยังไม่ตาย = ข้าม 15 นาที",
+    ["Seconds without a target before hopping"] = "รอเป้ากี่วินาทีก่อนย้ายเซิร์ฟ",
+    ["Safety"] = "ความปลอดภัย",
+    ["Avoid Players"] = "หลบผู้เล่น",
+    ["While farming, wait in the sky when another player comes close (friends and crew ignored)"] = "ตอนฟาร์ม มีผู้เล่นอื่นเข้าใกล้ = ลอยรอบนฟ้า (ไม่นับเพื่อนและลูกเรือ)",
+    ["Hop On Staff"] = "ย้ายเซิร์ฟเมื่อทีมงานเข้า",
+    ["When King Legacy staff join the server: turn the farms off and hop"] = "ทีมงาน King Legacy เข้าเซิร์ฟ: ปิดฟาร์มแล้วย้ายเซิร์ฟ",
+    ["Avoid Distance"] = "ระยะหลบผู้เล่น",
+    ["How close another player can get before you go up"] = "ผู้เล่นอื่นเข้าใกล้แค่ไหนถึงจะลอยหนี",
+    ["ESP"] = "ESP",
+    ["Player ESP"] = "ESP ผู้เล่น",
+    ["Name, level, health, bounty and distance over every player (friends / crew in green)"] = "ชื่อ เลเวล เลือด ค่าหัว ระยะ เหนือผู้เล่นทุกคน (เพื่อน / ลูกเรือ สีเขียว)",
+    ["Boss ESP"] = "ESP บอส",
+    ["Every boss, sea boss and sea event that is alive"] = "บอส บอสทะเล และอีเวนต์ทะเลที่เกิดอยู่",
+    ["Fruit ESP"] = "ESP ผลไม้",
+    ["Devil fruits spawned or dropped on the map"] = "ผลปีศาจที่เกิดหรือถูกทิ้งบนแมพ",
+    ["Chest ESP"] = "ESP หีบ",
+    ["Boss, sea event and Legacy Island chests"] = "หีบบอส อีเวนต์ทะเล และ Legacy Island",
+    ["ESP Range"] = "ระยะ ESP",
+    ["Nothing farther than this gets a card"] = "ไกลกว่านี้ไม่แสดง",
+    ["Text Size"] = "ขนาดตัวอักษร",
+    ["Size of the ESP text"] = "ขนาดตัวอักษร ESP",
+    ["No bounty target here - hopping server"] = "ไม่มีเป้าค่าหัว - ย้ายเซิร์ฟ",
+    ["Staff in server - hopping"] = "มีทีมงานในเซิร์ฟ - ย้ายเซิร์ฟ",
+    ["Travel"] = "เดินทาง",
+    ["Island"] = "เกาะ",
+    ["Islands of this sea"] = "เกาะในทะเลนี้",
+    ["Travel To Island"] = "เดินทางไปเกาะ",
+    ["NPC"] = "NPC",
+    ["Quest givers, shops and trainers of this sea"] = "NPC รับเควส ร้านค้า และครูฝึกในทะเลนี้",
+    ["Travel To NPC"] = "เดินทางไปหา NPC",
+    ["Refresh Lists"] = "รีเฟรชรายการ",
+    ["Codes"] = "โค้ด",
+    ["Auto Redeem Codes"] = "ใส่โค้ดอัตโนมัติ",
+    ["Redeem every known code you have not used yet each time the hub loads"] = "ใส่ทุกโค้ดที่ยังไม่เคยใช้ ทุกครั้งที่ฮับโหลด",
+    ["Redeem All Codes"] = "ใส่โค้ดทั้งหมด",
+    ["A farm is running and may pull you back"] = "มีฟาร์มทำงานอยู่ อาจดึงตัวกลับ",
+})
+
+ApplyLanguage(getgenv().ConfigurationTable.Language)
+
+local Window = Library:Window({
+    Name = "Valkyrie Hub",
+    Logo = IconValkyrie
+})
+
+Library:Notify("Valkyrie Hub", "Loaded - have fun", 5)
+
+--// ปุ่มลอยเปิด/ปิดเมนู แบบ AA (ผู้ใช้ 2026-11-14): โลโก้กลมกลางบนจอ ขนาดตามแถบบนของ Roblox ลากย้ายได้ แตะ = เปิด/ปิด
+-- ตั้งค่า "Mobile Button" ของไลบรารีคุมปุ่มนี้แทนปุ่มเดิมของ Milenium
+do
+    local Holder = LibraryMilenium and LibraryMilenium["mobile"]
+    local Menu = Library.MileniumWindow
+    if Holder and Menu and Menu.toggle_menu then
+        local TweenService = game:GetService("TweenService")
+        local UserInput = game:GetService("UserInputService")
+        local Config = getgenv().ConfigurationTable
+        pcall(function() Menu.items["mobile_button"].Visible = false end)
+
+        local Button = Instance.new("TextButton")
+        Button.Name = "\0"
+        Button.Text = ""
+        Button.AutoButtonColor = false
+        Button.AnchorPoint = Vector2.new(0.5, 0)
+        Button.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        Button.BackgroundTransparency = 1
+        Button.ZIndex = 50
+        Button.Parent = Holder
+        Library.LogoButton = Button
+
+        local Corner = Instance.new("UICorner")
+        Corner.CornerRadius = UDim.new(0.5, 0)
+        Corner.Parent = Button
+        Config.ToggleButtonPos = nil
+
+        local GuiService = game:GetService("GuiService")
+        local function Screen() return Holder.AbsoluteSize end
+        local function Side()
+            local Inset = GuiService:GetGuiInset().Y
+            local View = Screen()
+            local Small = math.min(View.X, View.Y)
+            return math.floor(math.clamp(math.max(Inset - 10, Small * 0.07), 36, 54))
+        end
+        local function Place(X, Y)
+            local View, Size = Screen(), Side()
+            if View.X <= 0 or View.Y <= 0 then return end
+            X = math.clamp(X, Size / 2 + 4, View.X - Size / 2 - 4)
+            Y = math.clamp(Y, 4, View.Y - Size - 4)
+            Button.Size = UDim2.fromOffset(Size, Size)
+            Button.Position = UDim2.new(X / View.X, 0, Y / View.Y, 0)
+        end
+        local function Home()
+            local Size = Side()
+            Place(Screen().X / 2, math.max((GuiService:GetGuiInset().Y - Size) / 2, 4))
+        end
+        Home()
+        TrackConnection(Holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            local P, View = Button.Position, Screen()
+            Place(P.X.Scale * View.X, P.Y.Scale * View.Y)
+        end))
+        local Scale = Instance.new("UIScale")
+        Scale.Parent = Button
+
+        local Logo = Instance.new("ImageLabel")
+        Logo.Name = "\0"
+        Logo.BackgroundTransparency = 1
+        Logo.AnchorPoint = Vector2.new(0.5, 0.5)
+        Logo.Position = UDim2.fromScale(0.5, 0.5)
+        Logo.Size = UDim2.fromScale(1, 1)
+        Logo.Image = "rbxassetid://" .. IconToggle
+        Logo.ScaleType = Enum.ScaleType.Fit
+        Logo.ZIndex = 51
+        Logo.Parent = Button
+        local LogoCorner = Instance.new("UICorner")
+        LogoCorner.CornerRadius = UDim.new(0.5, 0)
+        LogoCorner.Parent = Logo
+
+        local function Tween(Object, Time, Goal)
+            TweenService:Create(Object, TweenInfo.new(Time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), Goal):Play()
+        end
+        local function Hover(On)
+            Tween(Logo, 0.15, { ImageColor3 = On and Color3.fromRGB(200, 200, 200) or Color3.fromRGB(255, 255, 255) })
+        end
+        Button.MouseEnter:Connect(function() Hover(true) end)
+        Button.MouseLeave:Connect(function() Hover(false) end)
+
+        local function IsPress(Input)
+            return Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch
+        end
+        local Start, StartPos, Moved = nil, nil, false
+        Button.InputBegan:Connect(function(Input)
+            if not IsPress(Input) then return end
+            local View = Screen()
+            Start, StartPos, Moved = Input.Position, Vector2.new(Button.Position.X.Scale * View.X, Button.Position.Y.Scale * View.Y), false
+            Tween(Scale, 0.08, { Scale = 0.9 })
+        end)
+        TrackConnection(UserInput.InputChanged:Connect(function(Input)
+            if not Start then return end
+            if Input.UserInputType ~= Enum.UserInputType.MouseMovement and Input.UserInputType ~= Enum.UserInputType.Touch then return end
+            local Delta = Input.Position - Start
+            if Delta.Magnitude > 6 then Moved = true end
+            if Moved then Place(StartPos.X + Delta.X, StartPos.Y + Delta.Y) end
+        end))
+        TrackConnection(UserInput.InputEnded:Connect(function(Input)
+            if not (Start and IsPress(Input)) then return end
+            Start = nil
+            Tween(Scale, 0.12, { Scale = 1 })
+            if not Moved then
+                pcall(Menu.toggle_menu, not LibraryMilenium["items"].Enabled)
+            end
+        end))
+
+        Menu.set_mobile_button = function(Bool) Button.Visible = Bool == true end
+    end
+end
+
+---- ============ Game Data (King Legacy - First Sea place 4520749081, Dex 2026-11-14) ============ ----
+--
+-- เควส: ReplicatedStorage.Chest.Modules.QuestManager[ชื่อเควส] = { Level, Mob, Ammount, Rewards, DailyQuest }
+--   NPC ที่ให้เควส = ChatDialogue[ชื่อ NPC] (QuestName ซ้อนอยู่ในบทพูด) / NPC ของทะเลนี้อยู่ใน workspace.AllNPC
+--   รับ: Functions.Quest:InvokeServer("take", ชื่อเควส) - ไม่เช็คระยะ (ทดสอบห่าง NPC 9432 studs ได้)
+--   ยกเลิก: Functions.EtcFunction:InvokeServer("CancelQuest", {})
+--   จบเควส server เรียก Functions.QuestRepeat (OnClientInvoke) - ตอบ "Repeat" = รับเควสเดิมต่อทันที
+--   สถานะ: LocalPlayer.CurrentQuest (ชื่อ) / LocalPlayer.QuestProgress (จำนวนที่ฆ่า)
+-- มอน: workspace.Monster.Mon / workspace.Monster.Boss (StreamingEnabled ปิด = มีครบทุกตัวที่ยังไม่ตาย)
+-- ตี: ClientSkillHandler.<Fruit|Sword|FightingStyle>Skills[ชื่ออาวุธ .. "_Client"].M1() (ถืออาวุธก่อน)
+--   = SkillAction:InvokeServer("DF_DragonDragon_M1", { MouseHit = _G.MouseHit }) ฯลฯ - ลอยเหนือมอน 8-14 studs ยังโดน
+--   ดาเมจตามสเตตัสของประเภทอาวุธ (PlayerStats.DF / Melee / sword)
+-- วาร์ป: ตั้ง HumanoidRootPart.CFrame ตรง ๆ ได้ (ทดสอบ 9429 studs ไม่โดนดึงกลับ) = ไม่ต้อง Tween
+-- ฮาคิเกราะ: Events.Armament:FireServer() สลับเปิด/ปิด / Character.Services.Haki 1 = เปิด, 0 = ปิด
+
+local Systems = { }
+local Aim, Skill, Boss, QueueLoader, Sea
+local Pvp, Esp, Stats, Travel, Codes, Extra
+local Dodge
+
+local Game = { }
+local Chest = ReplicatedStorage:WaitForChild("Chest")
+
+function Game.Remote(Kind, Name)
+    local Remotes = Chest:FindFirstChild("Remotes")
+    local Folder = Remotes and Remotes:FindFirstChild(Kind)
+    return Folder and Folder:FindFirstChild(Name)
+end
+
+function Game.Stat(Name)
+    local Stats = LocalPlayer:FindFirstChild("PlayerStats")
+    local Value = Stats and Stats:FindFirstChild(Name)
+    return Value and Value.Value
+end
+
+function Game.Level()
+    return tonumber(Game.Stat("lvl")) or 0
+end
+
+function Game.Character()
+    local Character = LocalPlayer.Character
+    local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+    if Root and Humanoid and Humanoid.Health > 0 then
+        return Character, Root, Humanoid
+    end
+    return nil
+end
+
+-- กด Play หน้าจอเริ่มเกมเอง (ReplicatedFirst.LoadingScript: ปุ่ม Play = EtcFunction "EnterTheGame", เข้าเกมแล้ว
+-- LocalPlayer มี attr Playing) - คลิกปุ่มจริงก่อน (หน้าโหลดปิดตัวเอง) / ไม่เจอปุ่มใน 8 วิ = ยิงคำสั่งตรง
+function Game.AutoPlay()
+    local Started = os.clock()
+    while Alive() and not LocalPlayer:GetAttribute("Playing") and os.clock() - Started < 90 do
+        local Button
+        for _, Gui in ipairs(LocalPlayer.PlayerGui:GetDescendants()) do
+            if Gui:IsA("GuiButton") and Gui.Name == "Play" and Gui.Visible then Button = Gui break end
+        end
+        local Clicked = false
+        if Button and getconnections then
+            for _, Connection in ipairs(getconnections(Button.MouseButton1Click)) do
+                if pcall(function() Connection:Fire() end) then Clicked = true end
+            end
+        end
+        if not Clicked and os.clock() - Started > 8 then
+            local Remote = Game.Remote("Functions", "EtcFunction")
+            if Remote then pcall(function() Remote:InvokeServer("EnterTheGame", { }) end) end
+        end
+        task.wait(2)
+    end
+end
+
+Game.Cache = { }
+function Game.Require(Module)
+    if not Module then return nil end
+    if Game.Cache[Module] ~= nil then return Game.Cache[Module] end
+    local Ok, Result = pcall(require, Module)
+    if Ok and type(Result) == "table" then
+        Game.Cache[Module] = Result
+        return Result
+    end
+    return nil
+end
+
+function Game.Module(Name)
+    local Modules = Chest:FindFirstChild("Modules")
+    return Game.Require(Modules and Modules:FindFirstChild(Name))
+end
+
+function Game.Format(Number)
+    Number = tonumber(Number) or 0
+    local Units = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+    for _, Unit in ipairs(Units) do
+        if math.abs(Number) >= Unit[1] then return string.format("%.2f%s", Number / Unit[1], Unit[2]) end
+    end
+    return tostring(math.floor(Number))
+end
+
+-- เควสฆ่ามอนของทะเลนี้ (NPC ผู้ให้อยู่ใน workspace.AllNPC) เรียงเลเวลมากไปน้อย - สร้างครั้งเดียว
+function Game.QuestList()
+    if Game.List then return Game.List end
+    local Manager, Dialogue = Game.Module("QuestManager"), Game.Module("ChatDialogue")
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    if not (Manager and Dialogue and AllNPC) then return { } end
+
+    local List, Seen, Visited = { }, { }, { }
+    local function Walk(Node, Npc, Depth)
+        if Depth > 12 or Visited[Node] then return end
+        Visited[Node] = true
+        for Key, Value in pairs(Node) do
+            if Key == "QuestName" and type(Value) == "string" then
+                local Data = Manager[Value]
+                if not Seen[Value] and type(Data) == "table" and type(Data.Mob) == "string" and tonumber(Data.Level)
+                    and not Data.DailyQuest and Value:sub(1, 5) == "Kill " then
+                    Seen[Value] = true
+                    local Amount = tonumber(Data.Ammount) or 1
+                    table.insert(List, {
+                        Name = Value, Npc = Npc, Mob = Data.Mob, Level = tonumber(Data.Level),
+                        Amount = Amount, Boss = Amount == 1,
+                    })
+                end
+            elseif type(Value) == "table" then
+                Walk(Value, Npc, Depth + 1)
+            end
+        end
+    end
+
+    for Npc, Node in pairs(Dialogue) do
+        if type(Node) == "table" and AllNPC:FindFirstChild(tostring(Npc)) then
+            Walk(Node, tostring(Npc), 0)
+        end
+    end
+
+    table.sort(List, function(A, B)
+        if A.Level ~= B.Level then return A.Level > B.Level end
+        return A.Amount < B.Amount
+    end)
+    if #List > 0 then Game.List = List end
+    return List
+end
+
+function Game.QuestData(Name)
+    local Manager = Game.Module("QuestManager")
+    local Data = Manager and Manager[Name]
+    return type(Data) == "table" and Data or nil
+end
+
+function Game.NpcPosition(Name)
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    local Npc = AllNPC and Name and AllNPC:FindFirstChild(Name)
+    if not Npc then return nil end
+    if Npc:IsA("BasePart") then return Npc.Position end
+    if Npc:IsA("Model") then return Npc:GetPivot().Position end
+    return nil
+end
+
+function Game.MobFolders()
+    local Monster = workspace:FindFirstChild("Monster")
+    if not Monster then return { } end
+    local List = { }
+    for _, Name in ipairs({ "Mon", "Boss" }) do
+        local Folder = Monster:FindFirstChild(Name)
+        if Folder then table.insert(List, Folder) end
+    end
+    return List
+end
+
+-- Humanoid ไม่บังคับ (เรือ / บอสทะเลบางตัว) - มี Humanoid ต้องเลือดยังไม่หมด
+function Game.MobRoot(Model)
+    if not (Model and Model.Parent) then return nil end
+    local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+    if Humanoid and Humanoid.Health <= 0 then return nil end
+    local Root = Model:FindFirstChild("HumanoidRootPart") or (Model:IsA("Model") and Model.PrimaryPart)
+    if not (Root and (Humanoid or Model:IsA("Model"))) then return nil end
+    -- Hydra: HumanoidRootPart ขนาด 0 ห่างตัวจริง ~160 studs (วัดสด 2026-11-15) -> ตีที่ Body แทน
+    local Body = Model:FindFirstChild("Body")
+    if Body and Body:IsA("BasePart") and Root.Size.Magnitude < 2 then Root = Body end
+    return Root, Humanoid
+end
+
+-- จุดเกิดของมอนแต่ละชื่อ (ตำแหน่งแรกที่เห็นตอนยังมีชีวิต) - ไว้ลอยรอตอนมอนตายหมด
+-- server เกิดมอนเฉพาะตอนมีผู้เล่นอยู่ใกล้ (วัดสด 2026-11-14: Dead Troupe Captain ไม่มีในแมพเลยจนเข้าไปใกล้ ห่าง NPC
+-- เควส ~800) -> ต้องรู้จุดเกิดก่อน: ชุดที่วัดไว้ (Second Sea) + ที่เห็นเองจำลงไฟล์ (Valkyrie Hub/KL_Spawns.json)
+Game.Spawns = { }
+Game.SpawnFile = "Valkyrie Hub/KL_Spawns.json"
+Game.SeedSpawns = {
+    ["Anubis [Lv. 3150]"] = Vector3.new(2108, 14, 958),
+    ["Azlan [Lv. 3300]"] = Vector3.new(-666, 57, -2735),
+    ["Bandit Beast Pirate [Lv. 2400]"] = Vector3.new(-4397, 136, -1077),
+    ["Bandit Boss Tier 4"] = Vector3.new(-5804, 87, 886),
+    ["Bandit Boss Tier 5"] = Vector3.new(-4484, 59, 1901),
+    ["Bandit Boss Tier 7"] = Vector3.new(9657, 72, -4652),
+    ["Bandit Minion Tier 4"] = Vector3.new(-5790, 87, 926),
+    ["Bandit Minion Tier 5"] = Vector3.new(-4503, 57, 1936),
+    ["Bandit Minion Tier 7"] = Vector3.new(9675, 72, -4618),
+    ["Bean [Lv. 2800]"] = Vector3.new(-4098, 29, 1069),
+    ["Bear Man [Lv. 2750]"] = Vector3.new(-4411, 29, 919),
+    ["Beast Pirate [Lv. 2250]"] = Vector3.new(-4083, 57, 62),
+    ["Beast Swordman [Lv. 2300]"] = Vector3.new(-4071, 99, -363),
+    ["Biscuit Man [Lv. 3250]"] = Vector3.new(-1533, 189, 8865),
+    ["Dark Beard Servant [Lv. 3400]"] = Vector3.new(-9254, 59, -4596),
+    ["Dark Beard [Lv. 3475]"] = Vector3.new(-10274, 99, -4990),
+    ["Dead Troupe Captain [Lv. 3850]"] = Vector3.new(10279, 72, -4082),
+    ["Dead Troupe [Lv. 3800]"] = Vector3.new(9575, 72, -4334),
+    ["Desert Thief [Lv. 3125]"] = Vector3.new(1375, 15, 1398),
+    ["Devastate [Lv. 3725]"] = Vector3.new(7425, 82, -2543),
+    ["Dough Master [Lv. 3275]"] = Vector3.new(30326, 25, 93404),
+    ["Duke [Lv. 2550]"] = Vector3.new(-5517, 100, -270),
+    ["Elite Beast Pirate [Lv. 2700]"] = Vector3.new(-4539, 29, 1125),
+    ["Elite Skeleton [Lv. 3100]"] = Vector3.new(-5893, 98, 7245),
+    ["Fiore Fighter [Lv. 3625]"] = Vector3.new(5285, 72, -2491),
+    ["Fiore Gladiator [Lv. 3600]"] = Vector3.new(5296, 72, -2929),
+    ["Fiore Pirate [Lv. 3650]"] = Vector3.new(6123, 72, -3175),
+    ["Fishman Boss Tier 1"] = Vector3.new(-5271, 100, 132),
+    ["Fishman Boss Tier 2"] = Vector3.new(-4418, 99, -405),
+    ["Fishman Boss Tier 3"] = Vector3.new(118, 57, -2424),
+    ["Fishman Minion Tier 1"] = Vector3.new(-5273, 100, 138),
+    ["Fishman Minion Tier 2"] = Vector3.new(-4370, 99, -415),
+    ["Fishman Minion Tier 3"] = Vector3.new(155, 57, -2454),
+    ["Flame User [Lv. 3200]"] = Vector3.new(2032, 14, 1345),
+    ["Floffy [Lv. 3775]"] = Vector3.new(7898, 453, -2400),
+    ["Gazelle Man [Lv. 2350]"] = Vector3.new(-4360, 57, 348),
+    ["Hefty [Lv. 3550]"] = Vector3.new(-10794, 83, 968),
+    ["Joey [Lv. 3000]"] = Vector3.new(-5189, 57, 2047),
+    ["Kappa [Lv. 2950]"] = Vector3.new(-4846, 57, 2001),
+    ["King Samurai [Lv. 3500]"] = Vector3.new(-5808, 362, 76),
+    ["Kitsune Samurai [Lv. 2650]"] = Vector3.new(-5502, 100, 39),
+    ["Lomeo [Lv. 3675]"] = Vector3.new(6623, 73, -2154),
+    ["Magician [Lv. 2600]"] = Vector3.new(-4922, 57, -135),
+    ["Meji [Lv. 2850]"] = Vector3.new(-5365, 57, 1087),
+    ["Petra [Lv. 2900]"] = Vector3.new(-5739, 57, 1242),
+    ["Pharaoh [Lv. 3175]"] = Vector3.new(1891, 49, 1709),
+    ["Physicus [Lv. 3750]"] = Vector3.new(8017, 178, -4311),
+    ["Pondere [Lv. 3525]"] = Vector3.new(-10077, 38, 1410),
+    ["Powerful Beast Pirate [Lv. 2450]"] = Vector3.new(-4719, 136, -743),
+    ["Prince Aria [Lv. 3700]"] = Vector3.new(6860, 150, -3715),
+    ["Ryu [Lv. 3975]"] = Vector3.new(9953, 72, -4683),
+    ["Sally [Lv. 3450]"] = Vector3.new(-9589, 59, -5270),
+    ["Sunken Vessel [Lv. 3225]"] = Vector3.new(-1080, 51, 8227),
+    ["Supreme Swordman [Lv. 3425]"] = Vector3.new(-9677, 59, -4555),
+    ["The Volcano [Lv. 3325]"] = Vector3.new(-55, 130, -3684),
+    ["Vice Admiral [Lv. 3500]"] = Vector3.new(-10070, 38, 217),
+    ["Violet Samurai [Lv. 2500]"] = Vector3.new(-5120, 86, -954),
+}
+
+function Game.LoadSpawns()
+    for Name, Position in pairs(Game.SeedSpawns) do Game.Spawns[Name] = Position end
+    pcall(function()
+        if not (isfile and isfile(Game.SpawnFile)) then return end
+        local Data = HttpService:JSONDecode(readfile(Game.SpawnFile))
+        for Name, Each in pairs(Data) do
+            if type(Each) == "table" and tonumber(Each[1]) and tonumber(Each[2]) and tonumber(Each[3]) then
+                Game.Spawns[Name] = Vector3.new(Each[1], Each[2], Each[3])
+            end
+        end
+    end)
+end
+
+function Game.MarkSpawn(Name, Position)
+    if Game.Spawns[Name] then return end
+    Game.Spawns[Name] = Position
+    Game.SpawnsDirty = true
+end
+
+-- เขียนไฟล์อย่างมาก 10 วิครั้ง ตอนมีจุดใหม่
+function Game.SaveSpawns()
+    if not (Game.SpawnsDirty and writefile) or os.clock() - (Game.SpawnsSaved or -1e9) < 10 then return end
+    Game.SpawnsDirty, Game.SpawnsSaved = false, os.clock()
+    local Data = { }
+    for Name, Position in pairs(Game.Spawns) do
+        Data[Name] = { math.floor(Position.X + 0.5), math.floor(Position.Y + 0.5), math.floor(Position.Z + 0.5) }
+    end
+    pcall(function() writefile(Game.SpawnFile, HttpService:JSONEncode(Data)) end)
+end
+Game.LoadSpawns()
+
+-- ถามตำแหน่งมอนจากเกมเอง (ตัวเดียวกับลูกศรนำทางเควสของเกม: EtcFunction "GetEntityLocation") - ตัวละชื่อ 1 ครั้ง / 10 วิ
+Game.LocateAt = { }
+function Game.EntityLocation(Name)
+    if os.clock() - (Game.LocateAt[Name] or -1e9) < 10 then return nil end
+    Game.LocateAt[Name] = os.clock()
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    if not Remote then return nil end
+    local Ok, Result = pcall(function() return Remote:InvokeServer("GetEntityLocation", { EntityName = Name }) end)
+    if not Ok then return nil end
+    if typeof(Result) == "Vector3" then return Result end
+    if typeof(Result) == "CFrame" then return Result.Position end
+    return nil
+end
+
+-- Names = { [ชื่อมอน] = true } -> ตัวที่ใกล้ที่สุดที่ยังไม่ตาย
+function Game.FindMob(Names, From)
+    local Best, BestDistance = nil, nil
+    for _, Folder in ipairs(Game.MobFolders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Root = Game.MobRoot(Model)
+            if Root then
+                Game.MarkSpawn(Model.Name, Root.Position)
+                if Names[Model.Name] then
+                    local Distance = From and (Root.Position - From).Magnitude or 0
+                    if not BestDistance or Distance < BestDistance then
+                        Best, BestDistance = Model, Distance
+                    end
+                end
+            end
+        end
+    end
+    return Best
+end
+
+function Game.MobLevel(Name)
+    return tonumber(tostring(Name):match("%[Lv%.%s*(%d+)%]")) or 0
+end
+
+-- ชื่อมอน/บอสทั้งหมดที่เคยเห็น (ในแมพ + มอนของเควสในทะเลนี้ + ที่เลือกไว้) เรียงตามเลเวล
+-- สะสมไว้ ไม่ลบ = บอสที่ตายไปแล้วยังอยู่ในรายการ (ค่าที่เลือกไว้ไม่หลุด)
+Game.KnownMobs = { }
+function Game.MobNames()
+    local Set, List = Game.KnownMobs, { }
+    for _, Folder in ipairs(Game.MobFolders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Model:FindFirstChildOfClass("Humanoid") then Set[Model.Name] = true end
+        end
+    end
+    for _, Quest in ipairs(Game.QuestList()) do Set[Quest.Mob] = true end
+    for _, Name in ipairs(Config().FarmMobs or { }) do Set[Name] = true end
+    for Name in pairs(Set) do table.insert(List, Name) end
+    table.sort(List, function(A, B)
+        local LA, LB = Game.MobLevel(A), Game.MobLevel(B)
+        if LA ~= LB then return LA < LB end
+        return A < B
+    end)
+    return List
+end
+
+---- อาวุธ ----
+
+-- ประเภทอาวุธ -> (ค่าใน PlayerStats ที่เก็บชื่ออาวุธ, ค่าสเตตัสของประเภทนั้น)
+Game.Weapons = {
+    Fruit = { "DFName", "DF" },
+    Melee = { "FightingStyle", "Melee" },
+    Sword = { "SwordName", "sword" },
+}
+
+function Game.HasTool(Name)
+    if type(Name) ~= "string" or Name == "" or Name == "None" then return false end
+    local Character = LocalPlayer.Character
+    local Backpack = LocalPlayer:FindFirstChild("Backpack")
+    local Tool = (Character and Character:FindFirstChild(Name)) or (Backpack and Backpack:FindFirstChild(Name))
+    return Tool ~= nil and Tool:IsA("Tool")
+end
+
+-- ชื่ออาวุธที่จะใช้ตี: Auto = ประเภทที่สเตตัสสูงสุด (ที่มีอาวุธอยู่จริง)
+function Game.WeaponName()
+    local Kind = (Game.WeaponKindUntil and os.clock() < Game.WeaponKindUntil and Game.WeaponKind) or Config().FarmWeapon or "Auto"
+    local Pair = Game.Weapons[Kind]
+    if Pair then
+        local Name = Game.Stat(Pair[1])
+        return Game.HasTool(Name) and Name or nil
+    end
+    local Best, BestStat = nil, -1
+    for _, Each in pairs(Game.Weapons) do
+        local Name = Game.Stat(Each[1])
+        local Stat = tonumber(Game.Stat(Each[2])) or 0
+        if Game.HasTool(Name) and Stat > BestStat then
+            Best, BestStat = Name, Stat
+        end
+    end
+    return Best
+end
+
+function Game.Equip(Name)
+    local Character, _, Humanoid = Game.Character()
+    if not (Character and Name) then return nil end
+    local Held = Character:FindFirstChild(Name)
+    if Held and Held:IsA("Tool") then return Held end
+    local Backpack = LocalPlayer:FindFirstChild("Backpack")
+    local Tool = Backpack and Backpack:FindFirstChild(Name)
+    if Tool and Tool:IsA("Tool") then
+        pcall(function() Humanoid:EquipTool(Tool) end)
+        return Tool
+    end
+    return nil
+end
+
+-- โฟลเดอร์ client ของอาวุธ, prefix คูลดาวน์ (_G.Cooldowns.SWZ ฯลฯ), โฟลเดอร์ SkillData, สเตตัสที่ใช้
+Game.SkillFolders = {
+    { "FruitSkills", "DF", "Fruits", "DF" },
+    { "SwordSkills", "SW", "Swords", "sword" },
+    { "FightingStyleSkills", "FS", "Styles", "Melee" },
+}
+
+function Game.SkillModule(Name)
+    local Scripts = LocalPlayer:FindFirstChild("PlayerScripts")
+    local Services = Scripts and Scripts:FindFirstChild("Services")
+    local Handler = Services and Services:FindFirstChild("ClientSkillHandler")
+    if not Handler then return nil end
+    for _, Each in ipairs(Game.SkillFolders) do
+        local Holder = Handler:FindFirstChild(Each[1])
+        local Module = Holder and Holder:FindFirstChild(Name .. "_Client")
+        if Module then return Game.Require(Module), Each end
+    end
+    return nil
+end
+
+-- ข้อมูลสกิล (ZRequire = สเตตัสขั้นต่ำ) Chest.Modules.SkillData.<Fruits|Swords|Styles>[ชื่อ .. "_Data"]
+function Game.SkillData(Name, Each)
+    local Modules = Chest:FindFirstChild("Modules")
+    local Data = Modules and Modules:FindFirstChild("SkillData")
+    local Folder = Data and Data:FindFirstChild(Each[3])
+    return Game.Require(Folder and Folder:FindFirstChild(Name .. "_Data"))
+end
+
+-- ลูปพื้นฐาน: Key = ชื่อ config ที่เปิด/ปิด, Step = ทำหนึ่งรอบ, Delay = วิระหว่างรอบ
+task.spawn(Game.AutoPlay)
+
+local function Loop(Name, Key, Delay, Step)
+    local System = { Running = false }
+    function System.Start()
+        if System.Running then return end
+        System.Running = true
+        task.spawn(function()
+            while Alive() and Config()[Key] do
+                local Ok, Err = pcall(Step)
+                if not Ok then warn("[ValkyrieHub] " .. Name .. ": " .. tostring(Err)) end
+                local Until = os.clock() + Delay
+                while Alive() and Config()[Key] and os.clock() < Until do task.wait(0.25) end
+            end
+            System.Running = false
+        end)
+    end
+    Systems[Name] = System
+    return System
+end
+
+Window:Category("General")
+
+local MainPage = Window:Page({ Name = "Auto Farm", Icon = "activity", Columns = 2 })
+local DungeonPage = Window:Page({ Name = "Personal Dungeon", Icon = "castle", Columns = 2 })
+
+---- Farm ----
+--
+-- เธรดเดียวเลือกเป้า (Farm.Step ทุก 0.2 วิ) / Heartbeat ตรึงตัวเหนือเป้า (วาร์ปตรง) / อีกเธรดตี M1 ตาม Attack Delay
+-- Auto Farm Level: เควสเลเวลสูงสุดที่รับได้ในทะเลนี้ - เควสบอสเฉพาะตอนบอสเกิดอยู่ ไม่งั้นเควสมอนก่อนหน้านั้น
+--   เควสที่ถืออยู่ดีกว่าหรือเท่ากัน / ฆ่าไปบ้างแล้ว / เควสรายวัน = ทำต่อ
+--   เควสบอสที่บอสไม่อยู่ / เควสเลเวลต่ำกว่าที่ยังไม่เริ่ม = ยกเลิกแล้วรับใหม่
+local Farm = {
+    Running = false,
+    Target = nil,
+    Hover = nil,
+    LastTake = 0,
+    Plan = nil,
+}
+Systems.Farm = Farm
+
+-- Silent Aim (สกิล): เกมเล็งจาก _G.MouseHit ของ game env (ยิง ray จากกล้องผ่านเมาส์ทุกเฟรม) + server ถามเมาส์ผ่าน
+-- Functions.GetMouse / GetMouseMobile ({ Hit = CFrame, Hit2 = Vector3 }) และ GetMTarget (CFrame, Part)
+-- ตอนฟาร์มมีเป้า: ยิง Raycast จากตัวเราไปหาเป้า (ชนเฉพาะโมเดลเป้า) -> จุดที่ชน = ตำแหน่งเมาส์ที่ทุกช่องทางตอบกลับ
+-- _G ของเกม: เอา MouseHit ออกจากตารางจริงแล้วตั้ง metatable (เกมเขียนทุกเฟรม -> __newindex เก็บค่าจริงไว้)
+Aim = {
+    Point = nil,
+    Part = nil,
+    Hooked = false,
+    Old = { },
+}
+Systems.Aim = { Stop = function() Aim.Unhook() end }
+
+function Aim.Update(Root, TargetRoot)
+    if not TargetRoot then
+        Aim.Point, Aim.Part = nil, nil
+        return
+    end
+    local Position = TargetRoot.Position
+    local Direction = Position - Root.Position
+    if Direction.Magnitude > 0.1 then
+        local Params = RaycastParams.new()
+        Params.FilterType = Enum.RaycastFilterType.Include
+        Params.FilterDescendantsInstances = { TargetRoot.Parent }
+        local Result = workspace:Raycast(Root.Position, Direction.Unit * (Direction.Magnitude + 10), Params)
+        if Result then Position = Result.Position end
+    end
+    Aim.Point, Aim.Part = CFrame.new(Position), TargetRoot
+end
+
+function Aim.Get()
+    if Aim.Hooked and Aim.Point and Config().SilentAim and Farm.Running then
+        return Aim.Point, Aim.Part
+    end
+    -- Skill Aimbot (PvP): สกิลที่กดเองตอนไม่มีเป้าฟาร์ม -> ผู้เล่นที่เล็งอยู่
+    if Aim.Hooked and Pvp and Pvp.AimPoint and Config().PlayerAim then
+        return Pvp.AimPoint, Pvp.AimPart
+    end
+    return nil
+end
+
+function Aim.Hook()
+    if Aim.Hooked or not (getrenv and getcallbackvalue) then return end
+    local Env = getrenv()
+    local G = Env and Env._G
+    if type(G) ~= "table" then return end
+    local Previous = getmetatable(G)
+    if Previous ~= nil and type(Previous) ~= "table" then return end
+
+    Aim.G = G
+    Aim.Previous = Previous
+    Aim.Real = rawget(G, "MouseHit")
+    rawset(G, "MouseHit", nil)
+    setmetatable(G, {
+        __index = function(_, Key)
+            if Key == "MouseHit" then
+                local Point = Aim.Get()
+                if Point then return Point end
+                if Aim.Real ~= nil then return Aim.Real end
+            end
+            if Previous and Previous.__index then
+                return type(Previous.__index) == "function" and Previous.__index(_, Key) or Previous.__index[Key]
+            end
+            return nil
+        end,
+        __newindex = function(Table, Key, Value)
+            if Key == "MouseHit" then
+                Aim.Real = Value
+            else
+                if Previous and Previous.__newindex then
+                    if type(Previous.__newindex) == "function" then Previous.__newindex(Table, Key, Value)
+                    else Previous.__newindex[Key] = Value end
+                else rawset(Table, Key, Value) end
+            end
+        end,
+    })
+
+    for _, Name in ipairs({ "GetMouse", "GetMouseMobile", "GetMTarget" }) do
+        local Remote = Game.Remote("Functions", Name)
+        local Ok, Old = pcall(getcallbackvalue, Remote, "OnClientInvoke")
+        if Remote and Ok and type(Old) == "function" then
+            Aim.Old[Name] = { Remote, Old }
+            Remote.OnClientInvoke = function(...)
+                local Point, Part = Aim.Get()
+                if Point then
+                    if Name == "GetMTarget" then return Point, Part end
+                    return { Hit = Point, Hit2 = Point.Position }
+                end
+                return Old(...)
+            end
+        end
+    end
+    Aim.Hooked = true
+end
+
+function Aim.Unhook()
+    if not Aim.Hooked then return end
+    Aim.Hooked = false
+    if Aim.G then
+        pcall(setmetatable, Aim.G, Aim.Previous)
+        rawset(Aim.G, "MouseHit", Aim.Real)
+    end
+    for Name, Pair in pairs(Aim.Old) do
+        pcall(function() Pair[1].OnClientInvoke = Pair[2] end)
+        Aim.Old[Name] = nil
+    end
+end
+
+-- Auto Skill: กดสกิลที่เลือกของอาวุธฟาร์มตอนคูลดาวน์หมด - module[Key]() = กด, module.Deactive(Key) = ปล่อย
+-- (สกิลกดค้าง เช่น Katana Z ยิงตอนปล่อย) / ข้ามสกิลที่สเตตัสไม่ถึงหรือติดคูลดาวน์ (_G.Cooldowns[prefix .. Key])
+Skill = { Casting = false }
+
+function Skill.Cooldown(Key)
+    local Env = getrenv and getrenv()
+    local G = Env and Env._G
+    local Cooldowns = type(G) == "table" and rawget(G, "Cooldowns")
+    return type(Cooldowns) == "table" and Cooldowns[Key] ~= nil
+end
+
+-- M1 ตั้งสถานะ Doing ค้างไว้ช่วงหนึ่ง (สกิลเช็ค _G.CheckDoingClient แล้วไม่ทำงาน) -> หยุด M1 แล้วรอหลุดก่อนกด
+function Skill.WaitIdle()
+    local Env = getrenv and getrenv()
+    local G = Env and Env._G
+    local Check = type(G) == "table" and rawget(G, "CheckDoingClient")
+    if type(Check) ~= "function" then return end
+    local Until = os.clock() + 1.5
+    while os.clock() < Until do
+        local Ok, Doing = pcall(Check, LocalPlayer)
+        if not (Ok and Doing) then return end
+        task.wait(0.05)
+    end
+end
+
+-- ปุ่มแปลงร่างของผลไม้ (วัดจากโค้ดสกิลของเกม 2026-11-15): กดตอนอยู่ในร่าง = กลับร่างเดิม
+-- Form = ลูกใน Character ตอนอยู่ในร่าง / Auto Skill ข้ามปุ่มนี้เสมอ - แปลงร่างแยกเป็น Auto Transform (ผู้ใช้ 2026-11-15)
+Skill.Transforms = {
+    DragonDragon = { Key = "V", Form = "Dragon" },
+    DragonOldDragonOld = { Key = "V", Form = "Dragon" },
+    ErebusErebus = { Key = "V", Form = "Erebus_KL" },
+    BuddhaBuddha = { Key = "V", Form = "Buddha" },
+    LeopardLeopard = { Key = "V", Form = "Leopard" },
+    WolfWolf = { Key = "V", Form = "Wolf" },
+    GiraffeGiraffe = { Key = "V", Form = "Giraffe" },
+    SpinoSpino = { Key = "V", Form = "Spinosaurus" },
+    AlloAllo = { Key = "V", Form = "Allosaurus" },
+    BrachioBrachio = { Key = "V", Form = "Brachiosaurus" },
+    MammothMammoth = { Key = "V", Form = "MammothModel" },
+    ToyToy = { Key = "V", Form = "ToyTrex" },
+    VenomVenom = { Key = "B", Form = "DemonForm" },
+}
+
+-- ปลดร่างก่อนเปิดหีบเสมอ (ผู้ใช้ 2026-11-15): อยู่ในร่าง = กดปุ่มแปลงซ้ำ (ทุก 1.5 วิ) / คืน true = ยังอยู่ในร่าง รอก่อน
+function Skill.Untransform()
+    local Character = Game.Character()
+    if not Character then return false end
+    -- ร่างชื่อซ้ำกันได้ (Dragon / DragonOld = "Dragon") -> ต้องเป็นผลที่เราถืออยู่จริง
+    for Fruit, Info in pairs(Skill.Transforms) do
+        local Owned = Character:FindFirstChild(Fruit) or LocalPlayer.Backpack:FindFirstChild(Fruit)
+        if Owned and Character:FindFirstChild(Info.Form) then
+            if not Skill.Casting and os.clock() - (Skill.UntransformAt or -1e9) > 1.5 then
+                Skill.UntransformAt = os.clock()
+                local Module = Game.SkillModule(Fruit)
+                if Module and type(Module[Info.Key]) == "function" and Game.Equip(Fruit) then
+                    task.spawn(Skill.Cast, Module, Info.Key, 0.1)
+                end
+            end
+            return true
+        end
+    end
+    return false
+end
+
+-- กดสกิลหนึ่งปุ่ม (กด -> ค้าง Hold วิ -> ปล่อย)
+function Skill.Cast(Module, Key, Hold)
+    Skill.Casting = true
+    Skill.WaitIdle()
+    task.spawn(pcall, Module[Key])
+    task.wait(Hold)
+    if type(Module.Deactive) == "function" then pcall(Module.Deactive, Key) end
+    task.wait(0.35)
+    Skill.Casting = false
+end
+
+-- Auto Transform: ถือผลไม้ที่แปลงร่างได้ + ยังไม่อยู่ในร่าง + มีเป้าใกล้ ๆ = กดปุ่มแปลง (ไม่กดซ้ำตอนอยู่ในร่าง)
+function Skill.TransformStep()
+    if not Config().AutoTransform then return end
+    local Character, Root = Game.Character()
+    local TargetRoot = Farm.Target and Game.MobRoot(Farm.Target)
+    if not (Character and Root and TargetRoot) then return end
+    if (TargetRoot.Position - Root.Position).Magnitude > (Farm.Reach or 40) + 20 then return end
+    for Fruit, Info in pairs(Skill.Transforms) do
+        if Character:FindFirstChild(Fruit) or LocalPlayer.Backpack:FindFirstChild(Fruit) then
+            if Character:FindFirstChild(Info.Form) then return end
+            local Module, Each = Game.SkillModule(Fruit)
+            if not (Module and type(Module[Info.Key]) == "function") or Skill.Cooldown(Each[2] .. Info.Key) then return end
+            local Data = Game.SkillData(Fruit, Each)
+            local Need = Data and tonumber(Data[Info.Key .. "Require"])
+            if (tonumber(Game.Stat(Each[4])) or 0) < (Need or 0) or not Game.Equip(Fruit) then return end
+            Skill.Cast(Module, Info.Key, 0.1)
+            return
+        end
+    end
+end
+
+function Skill.Step()
+    pcall(Skill.TransformStep)
+    if not Config().AutoSkill then return end
+    local Name = Game.WeaponName()
+    if not Name then return end
+    local Module, Each = Game.SkillModule(Name)
+    if not Module then return end
+    local Data = Game.SkillData(Name, Each)
+    local Stat = tonumber(Game.Stat(Each[4])) or 0
+    local Hold = math.clamp(tonumber(Config().SkillHold) or 0.1, 0, 3)
+    local Transform = Skill.Transforms[Name]
+
+    for _, Key in ipairs(Config().SkillKeys or { }) do
+        if Transform and Key == Transform.Key then continue end
+        local TargetRoot = Farm.Target and Game.MobRoot(Farm.Target)
+        local _, Root = Game.Character()
+        if not (Farm.On() and Config().AutoSkill and TargetRoot and Root) then break end
+        if (TargetRoot.Position - Root.Position).Magnitude > (Farm.Reach or 40) + 20 then break end
+        local Need = Data and tonumber(Data[Key .. "Require"])
+        if type(Module[Key]) == "function" and Stat >= (Need or 0) and not Skill.Cooldown(Each[2] .. Key)
+            and Game.Equip(Name) then
+            -- Dragon E charges while Module.Deactive("E") stays held; default 0.1s releases before wind-up.
+            local CastHold = Name == "DragonDragon" and Key == "E" and math.max(Hold, 1.25) or Hold
+            Skill.Cast(Module, Key, CastHold)
+        end
+    end
+end
+
+-- Auto Boss (แบบ Spectrum) แยก 7 หมวด - ชื่อโมเดลจาก Chest.Modules.RaidBossList (วัดสด Second Sea 2026-11-14)
+--   Quest     = บอสเควสใน workspace.Monster.Boss (ตายแล้วโมเดลหาย เกิดใหม่ 30-40 วิ)
+--   Rare      = บอสโลกนาน ๆ โผล่ (เกมประกาศผ่าน Events.RaidSummon: King Samurai / Expert Swordman / Ms Mother / Dragon)
+--   Summon    = เรียกด้วยไอเทมที่ NPC เควส: EtcFunction:InvokeServer("QuestSpawnBoss", QuestData) (ChatDialogue)
+--   SeaEvent  = Sea King (SeaKing) / Hydra (HydraSeaKing) / Ghost Ship (+ลูกเรือใน workspace.GhostMonster)
+--               เกิดตามเวลา: ReplicatedStorage attr SeaMonsterSpawnText / GhostShipSpawnText / Hydra
+--   SeaBoss   = Serpent, Abyssal Tyrant (SeaDragon), Chaos Kraken (FuryTentacle / Tentacle), Drakenfyr, Deepsea Crusher, Depth King
+--   Galleon   = "<ชื่อ> Galleon Boss" (Third Sea)
+--   Halloween = Skull King (เรียก 200 Candy ที่ NPC SummonSkullKing: EtcFunction:InvokeServer("SpawnSkullKing")) / Jack o lantern
+-- โมเดลอยู่ใน Monster.Boss / Monster.Mon / workspace.SeaMonster / GhostMonster / MOB - หลายหมวดเปิดพร้อมกัน = ตามลำดับหมวด (Rules)
+Boss = { Known = { }, NoneSince = nil, SummonAt = { } }
+
+Boss.Kinds = {
+    { Key = "Quest", Name = "Quest Boss", Toggle = "AutoBoss", List = "BossList" },
+    { Key = "Rare", Name = "Rare Boss", Toggle = "AutoRareBoss", List = "RareBossList",
+        Names = { "King Samurai [Lv. 3500]", "Expert Swordman [Lv. 3000]", "Ms. Mother [Lv. 7500]", "Dragon [Lv. 5000]" } },
+    { Key = "Summon", Name = "Summon Boss", Toggle = "AutoSummonBoss", List = "SummonBossList",
+        Names = { "The Ice King [Lv. 3350]", "The Crimson Demon [Lv. 3375]", "Dark Beard [Lv. 3475]", "Lucidus [Lv. 3575]" } },
+    { Key = "SeaEvent", Name = "Sea Event", Toggle = "AutoSeaEvent", List = "SeaEventList", Sea = true,
+        Names = { "SeaKing", "HydraSeaKing", "Ghost Ship" } },
+    { Key = "SeaBoss", Name = "Sea Boss", Toggle = "AutoSeaBoss", List = "SeaBossList", Sea = true,
+        Names = { "Serpent", "SeaDragon", "FuryTentacle", "Tentacle", "ThirdSeaDragon", "ThirdSeaEldritch Crab", "Depth King" } },
+    { Key = "Galleon", Name = "Galleon", Toggle = "AutoGalleon", List = "GalleonList", Sea = true,
+        Names = { "Galleon Boss", "Ghost Galleon Boss", "Kraken Galleon Boss", "Royal Galleon Boss", "Shark Galleon Boss", "Whale Galleon Boss" } },
+    { Key = "Halloween", Name = "Halloween", Toggle = "AutoHalloweenBoss", List = "HalloweenList",
+        Names = { "Skull King", "Jack o lantern [Lv. 10000]" } },
+}
+Boss.ByKey, Boss.KindOf = { }, { }
+for _, Kind in ipairs(Boss.Kinds) do
+    Boss.ByKey[Kind.Key] = Kind
+    for _, Name in ipairs(Kind.Names or { }) do Boss.KindOf[Name] = Kind.Key end
+end
+
+-- เรียกบอส (ChatDialogue: ปุ่ม Confirm = Action QuestSpawnBoss + QuestData) - NPC อยู่ Second Sea
+Boss.Summons = {
+    ["The Ice King [Lv. 3350]"] = { Npc = "Shred Endangering Quest", Material = "Ice Crystal", Quest = "Kill 1 The Ice King", Ai = "The Ice King" },
+    ["The Crimson Demon [Lv. 3375]"] = { Npc = "Shred Endangering Quest", Material = "Magma Crystal", Quest = "Kill 1 The Crimson Demon", Ai = "The Crimson Demon" },
+    ["Dark Beard [Lv. 3475]"] = { Npc = "Skull Pirate Island Quest", Material = "Dark Beard's Totem", Quest = "Kill 1 Dark Beard", Ai = "Dark Beard" },
+    ["Lucidus [Lv. 3575]"] = { Npc = "Soldier Head Quater 2 Quest", Material = "Lucidus's Totem", Quest = "Kill 1 Lucidus", Ai = "Lucidus" },
+}
+Boss.SkullCandy = 200
+
+-- ชื่อที่โชว์: ตัดเลเวลออก / ชื่อโมเดลไม่มีเลเวล = ชื่อใน RaidBossList (Hydra I -> Hydra)
+function Boss.Display(Name)
+    if Name:find("%[Lv%.") then return (Name:gsub("%s*%[Lv%.%s*%d+%]", "")) end
+    local List = Game.Module("RaidBossList")
+    local Entry = List and List[Name]
+    if type(Entry) == "table" and type(Entry.Name) == "string" then return (Entry.Name:gsub("%s+I$", "")) end
+    return Name
+end
+
+function Boss.Folders()
+    local List = { }
+    local Monster = workspace:FindFirstChild("Monster")
+    if Monster then
+        for _, Name in ipairs({ "Boss", "Mon" }) do
+            local Folder = Monster:FindFirstChild(Name)
+            if Folder then table.insert(List, Folder) end
+        end
+    end
+    for _, Name in ipairs({ "SeaMonster", "GhostMonster", "MOB" }) do
+        local Folder = workspace:FindFirstChild(Name)
+        if Folder then table.insert(List, Folder) end
+    end
+    return List
+end
+
+-- ชื่อที่ใช้เลือก/จัดลำดับ: ลูกเรือ Ghost Ship (GhostMonster) นับเป็น "Ghost Ship"
+function Boss.KeyOf(Model)
+    if Model.Parent and Model.Parent.Name == "GhostMonster" then return "Ghost Ship" end
+    return Model.Name
+end
+
+function Boss.Match(Kind, Model)
+    local Key = Boss.KeyOf(Model)
+    if Kind.Key == "Quest" then
+        local Parent = Model.Parent
+        return not Boss.KindOf[Key] and Parent and Parent.Name == "Boss" and Parent.Parent and Parent.Parent.Name == "Monster"
+    end
+    return Boss.KindOf[Key] == Kind.Key
+end
+
+-- ชื่อบอสเควสที่รู้จัก (ในแมพ + บอสของเควสในทะเลนี้ + ที่เลือกไว้) ไม่รวมหมวดอื่น
+function Boss.Names()
+    local Set, List = Boss.Known, { }
+    local Monster = workspace:FindFirstChild("Monster")
+    local Folder = Monster and Monster:FindFirstChild("Boss")
+    if Folder then
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Model:FindFirstChildOfClass("Humanoid") then Set[Model.Name] = true end
+        end
+    end
+    for _, Quest in ipairs(Game.QuestList()) do
+        if Quest.Boss then Set[Quest.Mob] = true end
+    end
+    for _, Name in ipairs(Config().BossList or { }) do Set[Name] = true end
+    for Name in pairs(Set) do
+        if not Boss.KindOf[Name] then table.insert(List, Name) end
+    end
+    table.sort(List, function(A, B)
+        local LA, LB = Game.MobLevel(A), Game.MobLevel(B)
+        if LA ~= LB then return LA < LB end
+        return A < B
+    end)
+    return List
+end
+
+function Boss.KindNames(Kind)
+    if Kind.Key == "Quest" then return Boss.Names() end
+    return Kind.Names
+end
+
+-- บอสของหมวดที่ยังมีชีวิต (กรองตามที่เลือก / ไม่เลือก = ทั้งหมวด)
+function Boss.Alive(Kind, IgnorePick)
+    local Wanted = { }
+    if not IgnorePick then
+        for _, Name in ipairs(Config()[Kind.List] or { }) do Wanted[Name] = true end
+    end
+    local All = next(Wanted) == nil
+    local List = { }
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Boss.Match(Kind, Model) then
+                local Key = Boss.KeyOf(Model)
+                if All or Wanted[Key] then
+                    local Root, Humanoid = Game.MobRoot(Model)
+                    if Root then
+                        Game.MarkSpawn(Key, Root.Position)
+                        table.insert(List, { Model = Model, Root = Root, Humanoid = Humanoid, Key = Key })
+                    end
+                end
+            end
+        end
+    end
+    return List
+end
+
+-- กติกาเมื่อลำดับเท่ากัน: Most HP / Least HP / Nearest
+function Boss.Better(A, B, From)
+    local Rule = Config().BossTieRule
+    if Rule == "Nearest" or not (A.Humanoid and B.Humanoid) then
+        return (A.Root.Position - From).Magnitude < (B.Root.Position - From).Magnitude
+    elseif Rule == "Least HP" then
+        return A.Humanoid.Health < B.Humanoid.Health
+    end
+    return A.Humanoid.Health > B.Humanoid.Health
+end
+
+function Boss.Best(List, From)
+    local Best
+    for _, Each in ipairs(List) do
+        if not Best or Boss.Better(Each, Best, From) then Best = Each end
+    end
+    return Best and Best.Model
+end
+
+-- ในหมวด: ตามลำดับที่กดเลือก (1 ตีก่อน) / ไม่เลือก = ทั้งหมวดตามกติกา When Equal
+function Boss.PickKind(Kind, From)
+    local Alive = Boss.Alive(Kind)
+    if #Alive == 0 then return nil end
+    for _, Want in ipairs(Config()[Kind.List] or { }) do
+        local Match = { }
+        for _, Each in ipairs(Alive) do
+            if Each.Key == Want then table.insert(Match, Each) end
+        end
+        if #Match > 0 then return Boss.Best(Match, From) end
+    end
+    return Boss.Best(Alive, From)
+end
+
+-- ลำดับหมวด (หน้า Rules) - หมวดที่ไม่อยู่ในรายการต่อท้าย
+function Boss.Order()
+    local Order, Seen = { }, { }
+    for _, Key in ipairs(Config().BossKindOrder or { }) do
+        local Kind = Boss.ByKey[Key]
+        if Kind and not Seen[Key] then
+            Seen[Key] = true
+            table.insert(Order, Kind)
+        end
+    end
+    for _, Kind in ipairs(Boss.Kinds) do
+        if not Seen[Kind.Key] then table.insert(Order, Kind) end
+    end
+    return Order
+end
+
+function Boss.AnyOn()
+    for _, Kind in ipairs(Boss.Kinds) do
+        if Config()[Kind.Toggle] then return true end
+    end
+    return Config().SummonSkullKing and true or false
+end
+
+function Boss.Pick(From)
+    for _, Kind in ipairs(Boss.Order()) do
+        if Config()[Kind.Toggle] then
+            local Model = Boss.PickKind(Kind, From)
+            if Model then
+                Boss.Current = Kind
+                return Model
+            end
+        end
+    end
+    Boss.Current = nil
+    return nil
+end
+
+-- ไม่มีบอสเกิด: ลอยรอที่จุดเกิดของบอสที่เลือก (ตามลำดับหมวด) ที่เคยเห็น
+function Boss.WaitPoint()
+    for _, Kind in ipairs(Boss.Order()) do
+        if Config()[Kind.Toggle] and not Kind.Sea then
+            for _, Name in ipairs(Config()[Kind.List] or { }) do
+                if Game.Spawns[Name] then return Game.Spawns[Name] end
+            end
+        end
+    end
+    return nil
+end
+
+function Boss.Exists(Name)
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Boss.KeyOf(Model) == Name and Game.MobRoot(Model) then return true end
+        end
+    end
+    return false
+end
+
+function Boss.MaterialCount(Name)
+    local Raw = Game.Stat("Material")
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Raw) end)
+    return Ok and type(Data) == "table" and tonumber(Data[Name]) or 0
+end
+
+-- ไปยืนข้าง NPC (Farm.Pin ตรึงตัวไว้ระหว่างนี้) แล้วยิงคำสั่งเรียก
+function Boss.SummonNear(Npc, Fire)
+    Boss.Summoning = Npc
+    task.wait(0.8)
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    if Remote then pcall(Fire, Remote) end
+    task.wait(0.5)
+    Boss.Summoning = nil
+end
+
+-- Auto Summon Boss: ทีละตัว ตัวที่เลือก (ไม่เลือก = ทุกตัว) ที่มีไอเทม + เลเวลถึง + NPC อยู่ในทะเลนี้
+function Boss.SummonStep()
+    local Kind = Boss.ByKey.Summon
+    if #Boss.Alive(Kind, true) > 0 then return end
+    local List = Config().SummonBossList or { }
+    if #List == 0 then List = Kind.Names end
+    local Level = Game.Level()
+    for _, Name in ipairs(List) do
+        local Info = Boss.Summons[Name]
+        local Data = Info and Game.QuestData(Info.Quest)
+        local Npc = Info and Game.NpcPosition(Info.Npc)
+        if Data and Npc and Level >= (tonumber(Data.Level) or 0) and Boss.MaterialCount(Info.Material) > 0
+            and os.clock() - (Boss.SummonAt[Name] or -1e9) > 60 then
+            Boss.SummonAt[Name] = os.clock()
+            Boss.SummonNear(Npc, function(Remote)
+                Remote:InvokeServer("QuestSpawnBoss", {
+                    LevelNeed = tonumber(Data.Level) or 0, QuestName = Info.Quest, BossName = Name,
+                    AI_Name = Info.Ai, MaterialNeed = Info.Material,
+                })
+            end)
+            return
+        end
+    end
+end
+
+-- Summon Skull King: Candy ถึง 200 + NPC SummonSkullKing อยู่ในทะเลนี้ (Second Sea) + ยังไม่มี Skull King
+function Boss.SkullStep()
+    local Npc = Game.NpcPosition("SummonSkullKing")
+    if not Npc or Boss.Exists("Skull King") then return end
+    if (tonumber(Game.Stat("Candy")) or 0) < Boss.SkullCandy then return end
+    if os.clock() - (Boss.SummonAt["Skull King"] or -1e9) < 120 then return end
+    Boss.SummonAt["Skull King"] = os.clock()
+    Boss.SummonNear(Npc, function(Remote) Remote:InvokeServer("SpawnSkullKing") end)
+end
+
+-- ตัวนับขึ้น "UNLEASHED" = Sea King ออกแล้ว แต่ server สร้างโมเดลเฉพาะตอนมีผู้เล่นอยู่ใกล้ (ผู้ใช้ 2026-11-14) และมัน
+-- ว่ายไปมา จุดไม่ตายตัว -> บินวนจุดที่เคยเจอ (จุดละ 8 วิ) สูงสุด 4 นาที / เคยเห็นแล้วหายไป = ตายแล้ว เลิกหา
+Boss.SeaSpots = { Vector3.new(8121, 33, 323), Vector3.new(3410, 33, 7350), Vector3.new(-6946, 33, -7750) }
+-- เข็มทิศของเกมชี้ Sea King / Hydra ไปที่ Part workspace.Areas.LegacyIslandArea / HydraIslandArea (โซน 2000x2000,
+-- attr Text = ตัวนับเดียวกับ SeaMonsterSpawnText) - อยู่ใน workspace ทุกคนอ่านได้ ไม่ต้องมีเข็มทิศ (วัดสด 2026-11-15)
+Boss.SeaAreaName = { SeaKing = "LegacyIslandArea", HydraSeaKing = "HydraIslandArea" }
+function Boss.SeaArea(Key)
+    local Areas = workspace:FindFirstChild("Areas")
+    local Part = Areas and Areas:FindFirstChild(Boss.SeaAreaName[Key] or "")
+    return Part and Part:IsA("BasePart") and Part.Position or nil
+end
+-- Sea King ตายแล้วแต่ตัวนับยังขึ้น UNLEASHED (วัดสด 2026-11-15) -> ดูเกาะของมัน: workspace.Island["Legacy IslandN"]
+-- ป้าย ClockTime ค้าง 00:05:00 ตอนบอสยังอยู่ / เริ่มนับถอยหลังเมื่อบอสตาย
+function Boss.SeaKingDead()
+    local Island = workspace:FindFirstChild("Island")
+    if not Island then return false end
+    for _, Each in ipairs(Island:GetChildren()) do
+        if Each.Name:find("^Legacy Island") or Each.Name:find("^Hydra Island") then
+            local Clock = Each:FindFirstChild("ClockTime")
+            local Label = Clock and Clock:FindFirstChild("Countdown", true)
+            if Label and Label:IsA("TextLabel") and Label.Text:match("%d+:%d+:%d+") and Label.Text ~= "00:05:00" then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function Boss.SeaSearchPoint()
+    local Text = ReplicatedStorage:GetAttribute("SeaMonsterSpawnText")
+    if type(Text) ~= "string" or Boss.TimerSeconds(Text) or Boss.SeaKingDead() then
+        Boss.UnleashedSince, Boss.SeaSeen = nil, nil
+        return nil
+    end
+    Boss.UnleashedSince = Boss.UnleashedSince or os.clock()
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Model.Name == "SeaKing" or Model.Name == "HydraSeaKing" then
+                local Root = Game.MobRoot(Model)
+                if Root then
+                    Boss.SeaSeen = true
+                    local Known = false
+                    for _, Spot in ipairs(Boss.SeaSpots) do
+                        if (Spot - Root.Position).Magnitude < 1500 then Known = true break end
+                    end
+                    if not Known then table.insert(Boss.SeaSpots, Vector3.new(Root.Position.X, 33, Root.Position.Z)) end
+                    return nil
+                end
+            end
+        end
+    end
+    if Boss.SeaSeen or os.clock() - Boss.UnleashedSince > 240 then return nil end
+    -- โซนของเกมก่อน (โซนย้ายทุกรอบ จุดที่เคยเจอเลยใช้ไม่ได้) - มีโซน = รอที่โซน 2 นาที ไม่เกิด = เลิก (ให้ย้ายเซิร์ฟ)
+    -- (วัดสด: Sea King เกิด ~85 วิหลังไปถึงโซน) / ไม่มีโซน = วนจุดที่เคยเจอเหมือนเดิม
+    local Area = Boss.SeaArea(ReplicatedStorage:GetAttribute("Hydra") == true and "HydraSeaKing" or "SeaKing")
+    if Area then
+        if os.clock() - Boss.UnleashedSince < 120 then return Vector3.new(Area.X, 73, Area.Z) end
+        return nil
+    end
+    local Index = math.floor((os.clock() - Boss.UnleashedSince) / 8) % #Boss.SeaSpots + 1
+    return Boss.SeaSpots[Index] + Vector3.new(0, 40, 0)
+end
+
+-- เวลาเกิดอีเวนต์ทะเล (ตัวนับของเกม)
+function Boss.SeaTimers()
+    local Attr = function(Name) return ReplicatedStorage:GetAttribute(Name) end
+    local Monster = Attr("Hydra") and "Hydra" or "Sea King"
+    return Monster, Attr("SeaMonsterSpawnText"), Attr("GhostShipSpawnText"), Attr("ThirdSeaMonsterSpawnText")
+end
+
+-- ย้ายเซิร์ฟ: สุ่มจากเซิร์ฟสาธารณะคนน้อยสุด 100 อัน (แย่งบอสน้อย, ไม่เอาเซิร์ฟเดิม) ผ่าน games.roblox.com
+-- วาร์ปไม่ผ่าน (เซิร์ฟเต็ม / ปิด) = ลองเซิร์ฟอื่นทันที ไม่ต้องรอ 30 วิ / ขอรายชื่อเซิร์ฟไม่ได้ = ลองใหม่รอบหน้า
+Boss.HoppedAt, Boss.HopFailed, Boss.HopMessage = 0, { }, nil
+TrackConnection(game:GetService("TeleportService").TeleportInitFailed:Connect(function(Player)
+    if Player ~= LocalPlayer or os.clock() - Boss.HoppedAt > 60 then return end
+    if Boss.HopTarget then Boss.HopFailed[Boss.HopTarget] = true end
+    Boss.HoppedAt = 0
+    task.delay(2, function() if Alive() then Boss.Hop(Boss.HopMessage) end end)
+end))
+function Boss.Hop(Message)
+    if os.clock() - Boss.HoppedAt < 15 then return end
+    Boss.HoppedAt, Boss.HopMessage = os.clock(), Message
+    local Request = request or http_request or (syn and syn.request) or (http and http.request)
+    if not Request then return end
+    local Ok, Response = pcall(Request, {
+        Url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId),
+        Method = "GET",
+    })
+    if not (Ok and type(Response) == "table" and Response.Body) then Boss.HoppedAt = 0 return end
+    local Fine, Data = pcall(function() return HttpService:JSONDecode(Response.Body) end)
+    if not (Fine and type(Data) == "table" and type(Data.data) == "table") then Boss.HoppedAt = 0 return end
+    local List = { }
+    for _, Server in ipairs(Data.data) do
+        local Playing, Cap = tonumber(Server.playing), tonumber(Server.maxPlayers)
+        if type(Server.id) == "string" and Server.id ~= game.JobId and not Boss.HopFailed[Server.id]
+            and Playing and Cap and Playing < Cap - 1 then
+            table.insert(List, Server.id)
+        end
+    end
+    if #List == 0 then Boss.HoppedAt = 0 return end
+    Boss.HopTarget = List[math.random(#List)]
+    pcall(QueueLoader)
+    Library:Notify("Valkyrie Hub", Message or "No boss here - hopping server", 4)
+    pcall(function()
+        game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, Boss.HopTarget, LocalPlayer)
+    end)
+end
+
+function Farm.On()
+    return Alive() and (Config().AutoFarmLevel or Config().AutoFarmMob or Boss.AnyOn() or Farm.Plan ~= nil or Farm.Chest ~= nil
+        or (Boss.ChestHoldPoint and Boss.ChestHoldPoint() ~= nil)
+        or (Sea and Sea.Solo ~= nil and Sea.Solo.Parent ~= nil)) and true or false
+end
+
+-- เควสที่มอนไม่เกิดในเซิร์ฟนี้ (ยืนรอที่จุดเกิด 15 วิไม่เจอสักตัว) = ข้าม 5 นาที ไปเควสถัดลงมา
+-- วัดสด 2026-11-14: Kill 4 Dead Troupe Captain (3850) ไม่มีมอนเกิดเลยแม้ยืนที่ NPC -> ฟาร์มค้างไม่ตี
+Farm.Missing = { }
+Farm.MissingFor = 300
+
+function Farm.IsMissing(Name)
+    local At = Farm.Missing[Name]
+    return At ~= nil and os.clock() - At < Farm.MissingFor
+end
+
+function Farm.Pick(From)
+    local Level = Game.Level()
+    for _, Quest in ipairs(Game.QuestList()) do
+        if Quest.Level <= Level and not Farm.IsMissing(Quest.Name) then
+            if not Quest.Boss then return Quest end
+            if Game.FindMob({ [Quest.Mob] = true }, From) then return Quest end
+        end
+    end
+    return nil
+end
+
+function Farm.Cancel()
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    if Remote then pcall(function() Remote:InvokeServer("CancelQuest", { }) end) end
+end
+
+function Farm.Take(Name)
+    if os.clock() - Farm.LastTake < 1 then return end
+    Farm.LastTake = os.clock()
+    local Remote = Game.Remote("Functions", "Quest")
+    if Remote then pcall(function() Remote:InvokeServer("take", Name) end) end
+end
+
+-- NPC ที่ให้เควสนี้ (ไว้ลอยรอใกล้ ๆ ตอนมอนยังไม่เกิด)
+function Farm.GiverOf(Name)
+    for _, Quest in ipairs(Game.QuestList()) do
+        if Quest.Name == Name then return Quest.Npc end
+    end
+    return nil
+end
+
+-- คืนชื่อมอนของเควสที่ทำอยู่ + ตำแหน่งสำรอง (NPC) ไว้ลอยรอ
+-- ถือเควสเดิมอยู่ก็ต้องคืน NPC ด้วย: มอนเกิดเฉพาะใกล้ผู้เล่น (วัดสด: Dead Troupe Captain ไม่มีในแมพเลย
+-- ตอนยืนห่าง 14k studs) - ไม่มีจุดรอ = ยืนนิ่งไม่ตี
+function Farm.QuestStep(From)
+    local Want = Farm.Pick(From)
+    local Current = LocalPlayer.CurrentQuest.Value
+    if Current ~= "" then
+        local Data = Game.QuestData(Current)
+        local Mob = Data and type(Data.Mob) == "string" and Data.Mob
+        if Mob and Current:sub(1, 5) == "Kill " then
+            local Level = tonumber(Data.Level) or 0
+            local BossGone = (tonumber(Data.Ammount) or 1) == 1 and not Data.DailyQuest
+                and not Game.FindMob({ [Mob] = true }, From)
+            local Started = LocalPlayer.QuestProgress.Value > 0
+            if not Farm.IsMissing(Current) and (Data.DailyQuest or (not BossGone and (not Want or Started or Level >= Want.Level))) then
+                Farm.Quest = Current
+                return Mob, Current, Farm.GiverOf(Current)
+            end
+        end
+        if not Want then return nil end
+        Farm.Cancel()
+        task.wait(0.3)
+    end
+    if not Want then return nil end
+    Farm.Take(Want.Name)
+    Farm.Quest = Want.Name
+    return Want.Mob, Want.Name, Want.Npc
+end
+
+-- จุดค้นหา: NPC ก่อน แล้ววงรัศมี 400 / 800 / 1200 วงละ 8 จุด (วัดสด: มอนเกิดเมื่อผู้เล่นเข้าใกล้ไม่กี่ร้อย studs)
+Farm.SearchRings = { 400, 800, 1200 }
+Farm.SearchDwell = 3
+function Farm.SearchPoint(Key, Center)
+    if Farm.SearchKey ~= Key then Farm.SearchKey, Farm.SearchIndex, Farm.SearchAt = Key, 1, os.clock() end
+    if os.clock() - Farm.SearchAt >= Farm.SearchDwell then
+        Farm.SearchIndex, Farm.SearchAt = Farm.SearchIndex + 1, os.clock()
+    end
+    local Index = Farm.SearchIndex
+    if Index == 1 then return Center end
+    local Radius = Farm.SearchRings[(Index - 2) // 8 + 1]
+    if not Radius then return nil end
+    local Angle = ((Index - 2) % 8) / 8 * math.pi * 2
+    return Center + Vector3.new(math.cos(Angle) * Radius, 0, math.sin(Angle) * Radius)
+end
+
+function Farm.Step()
+    local Character, Root = Game.Character()
+    if not Character then
+        Farm.Target, Farm.Hover = nil, nil
+        return
+    end
+
+    -- Auto Boss: บอสที่เลือกเกิด = ตีก่อน (Stop Farm For Boss ปิด = รอจนไม่มีฟาร์มอื่นเปิดอยู่)
+    -- บอสทะเล (Sea Event / Sea Boss / Galleon) ลอยสูงตาม Sea Boss Height + ระยะตีไกลขึ้น
+    Farm.HeightOverride, Farm.Reach, Farm.Above = nil, 40, nil
+    if Boss.Summoning then
+        Farm.Target, Farm.Hover = nil, nil
+        return
+    end
+
+    -- Avoid Players: มีคนอื่นเข้าใกล้ = ลอยสูงรอ (ไม่ตี) จนเขาไป
+    local Avoid = Pvp and Pvp.AvoidPoint and Pvp.AvoidPoint(Root.Position)
+    if Avoid then
+        Farm.Target, Farm.Hover, Farm.Chest = nil, Avoid - Vector3.new(0, (tonumber(Config().PositionHeight) or 8) + 15, 0), nil
+        return
+    end
+
+    -- Tentacle ที่เราเรียก (SoloDamage = เรา) อยู่ได้จำกัดเวลา -> ตีก่อนทุกอย่าง (ก่อนหีบ / รอหีบ: ฆ่า Tentacle ตัวแรกแล้วเดิมลอยรอหีบ 45 วิ)
+    local Solo = Sea and Sea.SoloTentacle and Sea.SoloTentacle()
+    if Solo then
+        Sea.BusyAt = os.clock()
+        Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 25
+        Farm.Reach = Farm.HeightOverride + 160
+        Farm.Target, Farm.Hover = Solo, nil
+        return
+    end
+
+    -- หีบบอสทะเล: ยืนทับแล้ว touch (ก่อนทุกอย่าง หีบอยู่ไม่นาน)
+    local Chest = Boss.ChestTarget()
+    Farm.Chest = Chest
+    if Chest then
+        Farm.Target, Farm.Hover = nil, nil
+        -- อยู่ในร่างแปลง = ปลดร่างก่อน (ลอยรอเหนือหีบ ยังไม่เดินชน)
+        if Skill.Untransform() then
+            -- เวลาปลดร่างไม่นับเป็นเวลาลองเปิดหีบ
+            if Chest.Parent then Boss.ChestTried[Chest.Parent] = os.clock() end
+            Farm.Chest, Farm.Hover = nil, Chest.Position
+            return
+        end
+        Boss.OpenChest(Chest)
+        return
+    end
+    local Hold = Boss.ChestHoldPoint()
+    if Hold then
+        Farm.Target, Farm.Hover = nil, Hold
+        return
+    end
+
+    -- Auto Sea 2 / 3 (Sea.Step ตั้ง Farm.Plan) มาก่อนบอส/ฟาร์ม: Target = ตีตัวนี้ / Mobs = ไล่มอน /
+    -- Stand / Chop = Farm.Pin ยืนเอง (Chop ตี M1 ใส่ต้นไม้)
+    local Plan = Farm.Plan
+    if Plan then
+        Farm.Target, Farm.Hover = nil, nil
+        if Plan.Weapon then Game.WeaponKind, Game.WeaponKindUntil = Plan.Weapon, os.clock() + 1 end
+        Farm.Above = Plan.Above
+        if Plan.Sea then
+            Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 25
+            Farm.Reach = Farm.HeightOverride + 160
+        end
+        if Plan.Find then
+            -- หาเป้าเองทุกรอบ Farm.Step (0.2 วิ) / ไม่มีเป้า + Hold = ค้างตำแหน่งเดิม (ไม่ปล่อยตัวที่ทะลุพื้นร่วง)
+            Farm.Target = Plan.Find(Root.Position)
+            if Farm.Target or not Plan.Hold then
+                Farm.HoldAt = nil
+            elseif not Farm.HoldAt then
+                Farm.HoldAt = Root.Position
+            end
+        elseif Plan.Target then
+            Farm.Target = Game.MobRoot(Plan.Target) and Plan.Target or nil
+        elseif Plan.Mobs then
+            Farm.Chase(Plan.Mobs, Plan.Npc, Root.Position, nil)
+        end
+        return
+    end
+
+    local Busy = Config().AutoFarmLevel or Config().AutoFarmMob
+    local BossTarget = Boss.AnyOn() and (Config().BossInterrupt or not Busy) and Boss.Pick(Root.Position)
+    if BossTarget then
+        if Boss.Current and Boss.Current.Sea then
+            Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 25
+            Farm.Reach = Farm.HeightOverride + 160
+        end
+        Farm.Target, Farm.Hover = BossTarget, nil
+        return
+    end
+
+    local Names, Npc = { }, nil
+    if Config().AutoFarmLevel then
+        local Mob, _, Giver = Farm.QuestStep(Root.Position)
+        if Mob then Names[Mob] = true end
+        Npc = Giver
+    elseif Config().AutoFarmMob then
+        for _, Name in ipairs(Config().FarmMobs or { }) do Names[Name] = true end
+    end
+
+    -- Sea King ออกแล้ว (UNLEASHED) แต่ยังไม่มีโมเดล = ไปหาที่โซนของมันก่อนฟาร์ม (Stop Farm For Boss ปิด = รอจนไม่มีฟาร์ม)
+    local SeaKingKey = ReplicatedStorage:GetAttribute("Hydra") == true and "HydraSeaKing" or "SeaKing"
+    local SeaPoint = Config().AutoSeaEvent and (Config().BossInterrupt or not Busy)
+        and Boss.SeaEventWanted()[SeaKingKey] and Boss.SeaSearchPoint()
+    if SeaPoint then
+        Farm.Target, Farm.Hover = nil, SeaPoint
+        return
+    end
+
+    if next(Names) == nil then
+        Farm.Target = nil
+        Farm.Hover = Boss.AnyOn() and ((Config().AutoSeaEvent and Boss.SeaEventWanted()[SeaKingKey] and Boss.SeaSearchPoint())
+            or Boss.WaitPoint()) or nil
+        return
+    end
+
+    Farm.Chase(Names, Npc, Root.Position, Config().AutoFarmLevel and Farm.Quest)
+end
+
+-- ไล่มอนตามชื่อ: เจอ = ตี / ไม่เจอ = ลอยรอที่จุดเกิดที่รู้ -> ถามเกม (GetEntityLocation) -> บินวนหารอบ NPC เควส
+-- Npc = ชื่อ NPC ใน AllNPC หรือ Vector3 / Quest = เควสที่ข้ามได้ถ้าหาครบทุกวงไม่เจอ
+function Farm.Chase(Names, Npc, From, Quest)
+    local Target = Game.FindMob(Names, From)
+    Farm.Target = Target
+    if Target then
+        Farm.Hover = nil
+        Farm.SearchKey = nil
+        return
+    end
+
+    Farm.Hover = nil
+    for Name in pairs(Names) do
+        if Game.Spawns[Name] then Farm.Hover = Game.Spawns[Name] break end
+    end
+    if Farm.Hover then
+        Farm.SearchKey = nil
+        return
+    end
+
+    for Name in pairs(Names) do
+        local Found = Game.EntityLocation(Name)
+        if Found then
+            Game.MarkSpawn(Name, Found)
+            Farm.Hover, Farm.SearchKey = Found, nil
+            return
+        end
+    end
+
+    local Center = typeof(Npc) == "Vector3" and Npc or (Npc and Game.NpcPosition(Npc))
+    if not Center then return end
+    local Point = Farm.SearchPoint(Quest or Npc, Center)
+    if Point then
+        Farm.Hover = Point
+        return
+    end
+    if Quest then Farm.Missing[Quest] = os.clock() end
+    Farm.SearchKey = nil
+    Farm.Hover = Center
+end
+
+-- NPC ที่ให้เควสฆ่ามอนตัวนี้ (ไว้เป็นจุดค้นหา)
+function Farm.NpcForMob(Name)
+    for _, Quest in ipairs(Game.QuestList()) do
+        if Quest.Mob == Name then return Quest.Npc end
+    end
+    return nil
+end
+
+-- ตำแหน่งรอบเป้า (แบบ Anime Zero): Above / Below = ลอยบน/ใต้เป้าตาม Height Offset, Orbit = วนเป็นวงเหนือหัวเป้า
+Farm.Angle = 0
+function Farm.StandPoint(Position, Dt)
+    local C = Config()
+    if Farm.Above then return Position + Vector3.new(0, Farm.Above, 0) end
+    local Height = Farm.HeightOverride or tonumber(C.PositionHeight) or 8
+    if C.AttackPosition == "Below" and not Farm.HeightOverride then
+        return Position - Vector3.new(0, Height, 0)
+    elseif C.AttackPosition == "Orbit" then
+        local Radius = tonumber(C.OrbitRadius) or 6
+        Farm.Angle = (Farm.Angle + Dt * (tonumber(C.OrbitSpeed) or 5) * 0.6) % (math.pi * 2)
+        return Position + Vector3.new(math.cos(Farm.Angle) * Radius, Height, math.sin(Farm.Angle) * Radius)
+    end
+    return Position + Vector3.new(0, Height, 0)
+end
+
+-- ตรึงตัวละครที่จุดรอบเป้า หันเข้าหาเป้า + ทะลุกำแพง ทุกเฟรม / ไม่มีเป้า = ลอยสูงรอที่จุดเกิด
+function Farm.Pin(Dt)
+    local Character, Root = Game.Character()
+    if not Root then return end
+    -- แผนนิ่ง (ตกปลา) จบแล้ว = ปลด anchor
+    if Farm.Anchored and not (Farm.Plan and Farm.Plan.Still) then
+        pcall(function() Farm.Anchored.Anchored = false end)
+        Farm.Anchored = nil
+    end
+    local Goal
+    local TargetRoot = Farm.Target and Game.MobRoot(Farm.Target)
+    if Boss.Summoning then
+        TargetRoot = nil
+        Goal = CFrame.new(Boss.Summoning + Vector3.new(0, 4, 0))
+    elseif Farm.Chest and Farm.Chest.Parent then
+        TargetRoot = nil
+        if Boss.IslandWalk(Character, Root, Farm.Chest) then
+            Aim.Point = nil
+            return
+        end
+        Goal = Farm.Chest.CFrame
+    elseif TargetRoot and Dodge and Dodge.Active() then
+        Goal = CFrame.lookAt(Dodge.Point(Root, TargetRoot), TargetRoot.Position)
+    elseif TargetRoot then
+        local Position = TargetRoot.Position
+        Goal = CFrame.new(Farm.StandPoint(Position, Dt), Position)
+    elseif Farm.Plan and Farm.Plan.SafePosition then
+        Goal = CFrame.new(Farm.Plan.SafePosition)
+    elseif Farm.Plan and Farm.Plan.Stand then
+        local Spot = Farm.Plan.Stand + Vector3.new(0, 3, 0)
+        -- ตกปลาต้องอยู่นิ่ง (วัดสด 2026-11-20: ตั้ง CFrame ทุกเฟรม = เกมยกเลิกการตก 0.6 วิหลังเบ็ดลงน้ำ / anchor นิ่ง = ได้ปลา)
+        if Farm.Plan.Still and (Root.Position - Spot).Magnitude < 4 then
+            if not Root.Anchored then
+                -- หันหน้าเข้าจุดเหวี่ยง (เบ็ดพุ่งตามทิศตัวละคร) แล้วค่อย anchor
+                local Face = Farm.Plan.Face
+                if Face then Root.CFrame = CFrame.lookAt(Spot, Vector3.new(Face.X, Spot.Y, Face.Z)) end
+                Root.Anchored, Farm.Anchored = true, Root
+            end
+            for _, Part in ipairs(Character:GetChildren()) do
+                if Part:IsA("BasePart") and Part.CanCollide then Part.CanCollide = false end
+            end
+            Aim.Point = nil
+            return
+        end
+        Goal = CFrame.new(Spot)
+    elseif Farm.Plan and Farm.Plan.Hold and Farm.HoldAt then
+        -- เกมวาร์ปไปห้องถัดไป (ขยับไกลในเฟรมเดียว) = ค้างที่ใหม่แทน
+        if (Root.Position - Farm.HoldAt).Magnitude > 50 then Farm.HoldAt = Root.Position end
+        Goal = CFrame.new(Farm.HoldAt)
+    elseif Farm.Plan and Farm.Plan.Chop then
+        Goal = Farm.Plan.Chop
+    elseif Farm.Hover then
+        Goal = CFrame.new(Farm.Hover + Vector3.new(0, (tonumber(Config().PositionHeight) or 8) + 15, 0))
+    end
+    if not Goal then
+        Aim.Point = nil
+        return
+    end
+    Root.CFrame = Goal
+    Root.AssemblyLinearVelocity = Vector3.zero
+    Root.AssemblyAngularVelocity = Vector3.zero
+    for _, Part in ipairs(Character:GetChildren()) do
+        if Part:IsA("BasePart") and Part.CanCollide then Part.CanCollide = false end
+    end
+    Aim.Update(Root, TargetRoot)
+end
+
+function Farm.Attack()
+    local Module = Farm.AttackModule()
+    if Module then pcall(Module.M1) end
+end
+
+-- พร้อมตีไหม (มีเป้าในระยะ / ถืออาวุธ / ไม่ได้กดสกิลอยู่) -> คืนโมดูลสกิลของอาวุธ
+function Farm.AttackModule()
+    if Dodge and Dodge.Active() then return nil end
+    local TargetRoot = Farm.Target and Game.MobRoot(Farm.Target)
+    local _, Root = Game.Character()
+    local Chop = not TargetRoot and Farm.Plan and Farm.Plan.Chop
+    if not (Root and (TargetRoot or Chop)) then return end
+    if TargetRoot and (TargetRoot.Position - Root.Position).Magnitude > (Farm.Reach or 40) then return end
+    local Name = Game.WeaponName()
+    if not (Name and Game.Equip(Name)) then return end
+    if Skill.Casting then return end
+    local Module = Game.SkillModule(Name)
+    if not (Module and type(Module.M1) == "function") then return nil end
+    return Module
+end
+
+-- จบเควส: server ถามซ้ำ (หน้าต่าง 10 วิ) -> ตอบ Repeat ทันทีถ้าเควสเดิมยังดีที่สุด (บอสตายแล้ว = ไม่รับซ้ำ)
+function Farm.HookRepeat()
+    local Remote = Game.Remote("Functions", "QuestRepeat")
+    if not Remote or Farm.RepeatHooked then return end
+    if getcallbackvalue then
+        local Ok, Old = pcall(getcallbackvalue, Remote, "OnClientInvoke")
+        if Ok and type(Old) == "function" then Farm.OldRepeat = Old end
+    end
+    Farm.RepeatHooked = true
+    Remote.OnClientInvoke = function(...)
+        if Alive() and Config().AutoFarmLevel then
+            local _, Root = Game.Character()
+            local Want = Farm.Pick(Root and Root.Position)
+            if Want and Want.Name == Farm.Quest then return "Repeat" end
+            return nil
+        end
+        if Farm.OldRepeat then return Farm.OldRepeat(...) end
+        return nil
+    end
+end
+
+function Farm.UnhookRepeat()
+    local Remote = Game.Remote("Functions", "QuestRepeat")
+    if not (Remote and Farm.RepeatHooked) then return end
+    Farm.RepeatHooked = false
+    if Farm.OldRepeat then Remote.OnClientInvoke = Farm.OldRepeat end
+end
+
+-- Boss attacks arrive through EntityAnimate; skills arrive through NPCSkill_Effect.
+-- Retreat during their hit window, then resume the same farm target.
+Dodge = { Until = 0, Target = nil, Distance = 90 }
+function Dodge.LastCombo(Model)
+    local Animations = ReplicatedStorage.Chest.Assets.Modules.EntityClient.Animations
+    local Set = Animations:FindFirstChild(Model.Name) or Animations:FindFirstChild("Default")
+    local Last = 0
+    for _, Animation in ipairs(Set and Set:GetChildren() or { }) do
+        local Index = tonumber(Animation.Name:match("^Attack(%d+)$"))
+        if Index then Last = math.max(Last, Index) end
+    end
+    return Last
+end
+function Dodge.IsBoss(Model)
+    if not Model then return false end
+    if Model:GetAttribute("Boss") ~= nil then return true end
+    local Parent = Model.Parent
+    return Parent and (Parent.Name == "Boss" or Parent.Name == "SeaMonster" or Parent.Name == "GhostMonster") or false
+end
+function Dodge.InDungeon()
+    local Character = LocalPlayer.Character
+    return Character and Character:GetAttribute("InDungeon") == true or false
+end
+function Dodge.Warn(Model, Duration)
+    if Dodge.InDungeon() then return end
+    if not (Alive() and Config().AutoDodge and Farm.Running and Farm.Target == Model and Dodge.IsBoss(Model)) then return end
+    Dodge.Target = Model
+    Dodge.Until = math.max(Dodge.Until, os.clock() + Duration)
+end
+function Dodge.Active()
+    return Config().AutoDodge and Dodge.Target == Farm.Target and Dodge.IsBoss(Farm.Target)
+        and os.clock() < Dodge.Until and Game.MobRoot(Farm.Target) ~= nil
+end
+function Dodge.Point(Root, TargetRoot)
+    local Away = Root.Position - TargetRoot.Position
+    Away = Vector3.new(Away.X, 0, Away.Z)
+    if Away.Magnitude < 1 then Away = Vector3.new(TargetRoot.CFrame.LookVector.Z, 0, -TargetRoot.CFrame.LookVector.X) end
+    return TargetRoot.Position + Away.Unit * Dodge.Distance + Vector3.new(0, math.max(20, tonumber(Config().PositionHeight) or 8), 0)
+end
+-- ดัน (วัดสด 2026-11-16): มอนใน workspace.MOB ตีโดนแทบทุกที่ (ลอยเหนือหัว 25 / 60 / ข้าง 40 = ~1.3k ดาเมจ/วิ เท่ากัน,
+-- Pirate Gunner ยิงถึง 9.3k-32k studs, Firelord หยุดตีที่ 9.4k) = ถอย 90 studs ไม่มีผล แถมหยุดตี -> ในดันไม่ถอย
+-- ท่าตีมาทาง Animator.AnimationPlayed (ไม่ใช่ EntityAnimate) ดาเมจเข้า 0-0.25 วิหลังท่าเริ่ม (Firelord 5,895 เข้าพร้อมท่า)
+-- หลบได้ทางเดียว = Ken: Functions.KenEvent สลับ (คูลดาวน์ ~1.05 วิ, RTT ~0.08), Services.KenOpen = เปิดอยู่,
+-- Services.KenHaki = ชาร์จ 0-8 (โดน 1 ครั้ง = 1 ชาร์จ ทุกขนาด, ฟื้น 1 / 10 วิ ทั้งตอนเปิดและปิด, ไฟ Firelord 982 กันไม่ได้)
+-- -> ปิดไว้เก็บชาร์จ เปิดตอนบอสออกท่า / เหลือแต่บอส / เลือด <= 40% / ชาร์จเต็ม
+Dodge.Ken = { Until = 0, ToggleAt = -1e9, Cooldown = 1.1, Window = 1.6, LowHp = 0.4, Hooked = setmetatable({ }, { __mode = "k" }) }
+function Dodge.KenState()
+    local Character = LocalPlayer.Character
+    local Services = Character and Character:FindFirstChild("Services")
+    local Open = Services and Services:FindFirstChild("KenOpen")
+    local Charges = Services and Services:FindFirstChild("KenHaki")
+    if not (Open and Charges) then return nil end
+    return Open.Value == true, tonumber(Charges.Value) or 0
+end
+function Dodge.KenWarn(Duration)
+    Dodge.Ken.Until = math.max(Dodge.Ken.Until, os.clock() + (Duration or Dodge.Ken.Window))
+end
+function Dodge.KenWanted(Charges)
+    if not (Config().AutoDodge and Dodge.InDungeon()) then return false end
+    local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if not (Humanoid and Humanoid.Health > 0) then return false end
+    if Humanoid.Health / math.max(Humanoid.MaxHealth, 1) <= Dodge.Ken.LowHp then return true end
+    if os.clock() < Dodge.Ken.Until then return true end
+    -- เหลือแต่บอส = ทุกชาร์จกันฮิตบอสพอดี (Firelord ฮิตแรก 5,895 เข้าพร้อมท่าเริ่ม เปิดตามท่าไม่ทัน) -> เปิดค้าง
+    local Folder = workspace:FindFirstChild("MOB")
+    local Bosses, Others = 0, 0
+    for _, Model in ipairs(Folder and Folder:GetChildren() or { }) do
+        local MobHumanoid = Model:FindFirstChildOfClass("Humanoid")
+        if MobHumanoid and MobHumanoid.Health > 0 then
+            if Model:GetAttribute("Boss") ~= nil then Bosses = Bosses + 1 else Others = Others + 1 end
+        end
+    end
+    if Bosses > 0 and Others == 0 then return true end
+    -- ชาร์จเต็มแล้วปิดไว้ = ที่ฟื้น (~1 / 10 วิ) เสียเปล่า -> ใช้ส่วนเกินกับลูกน้อง
+    Dodge.Ken.Max = math.max(Dodge.Ken.Max or 8, Charges or 0)
+    return Bosses + Others > 0 and (Charges or 0) >= Dodge.Ken.Max
+end
+function Dodge.KenStep()
+    local Open, Charges = Dodge.KenState()
+    if Open == nil then return end
+    local Want = Dodge.KenWanted(Charges)
+    -- เปิดค้างตอนชาร์จหมดไม่เสียอะไร แต่ไม่ต้องเปิดใหม่ถ้าไม่มีชาร์จ
+    if Want and not Open and Charges <= 0 then return end
+    if Want == Open or os.clock() - Dodge.Ken.ToggleAt < Dodge.Ken.Cooldown then return end
+    -- ออกจากดันแล้ว = คืน Ken ให้ผู้เล่นตามเดิม (ปิดเฉพาะที่เราเปิดเอง)
+    if not Want and not Dodge.InDungeon() and not Dodge.Ken.Opened then return end
+    local Remote = Game.Remote("Functions", "KenEvent")
+    if not Remote then return end
+    Dodge.Ken.ToggleAt = os.clock()
+    Dodge.Ken.Opened = Want
+    task.spawn(pcall, Remote.InvokeServer, Remote)
+end
+-- ท่าที่ไม่ใช่ท่าตี (ยืน/เดิน/วิ่ง/ลอย) ข้าม
+function Dodge.IsMoveAnimation(Track)
+    local Animation = Track.Animation
+    local Name = Animation and Animation.Name:lower() or ""
+    return Track.Looped or Name:find("idle") or Name:find("walk") or Name:find("run") or Name:find("fall") or Name:find("jump")
+end
+function Dodge.HookMob(Model)
+    if Dodge.Ken.Hooked[Model] then return end
+    Dodge.Ken.Hooked[Model] = true
+    task.spawn(function()
+        local Humanoid = Model:FindFirstChildOfClass("Humanoid") or Model:WaitForChild("Humanoid", 5)
+        local Animator = Humanoid and (Humanoid:FindFirstChildOfClass("Animator") or Humanoid:WaitForChild("Animator", 5))
+        if not Animator then return end
+        TrackConnection(Animator.AnimationPlayed:Connect(function(Track)
+            if Model:GetAttribute("Boss") == nil or not Config().AutoDodge then return end
+            if Dodge.IsMoveAnimation(Track) then return end
+            Dodge.KenWarn()
+            pcall(Dodge.KenStep)
+        end))
+    end)
+end
+function Dodge.WatchDungeon()
+    local function Watch(Folder)
+        if Dodge.Ken.Folder == Folder then return end
+        Dodge.Ken.Folder = Folder
+        for _, Model in ipairs(Folder:GetChildren()) do Dodge.HookMob(Model) end
+        TrackConnection(Folder.ChildAdded:Connect(Dodge.HookMob))
+    end
+    local Folder = workspace:FindFirstChild("MOB")
+    if Folder then Watch(Folder) end
+    TrackConnection(workspace.ChildAdded:Connect(function(Child)
+        if Child.Name == "MOB" then Watch(Child) end
+    end))
+    task.spawn(function()
+        while Alive() do
+            pcall(Dodge.KenStep)
+            task.wait(0.15)
+        end
+    end)
+end
+
+function Dodge.Start()
+    if Dodge.Connected then return end
+    Dodge.Connected = true
+    pcall(Dodge.WatchDungeon)
+    local Animate = Game.Remote("Events", "EntityAnimate")
+    if Animate then TrackConnection(Animate.OnClientEvent:Connect(function(Model, Action, Name)
+        if Action ~= "PlayAnimation" and Action ~= "PlayAnimationId" then return end
+        if type(Name) ~= "string" then return end
+        local Attack = tonumber(Name:match("^Attack(%d+)$"))
+        if Attack then
+            if typeof(Model) == "Instance" and Dodge.LastCombo(Model) > 0 and Attack >= Dodge.LastCombo(Model) then Dodge.Warn(Model, 1.4) end
+        elseif Name ~= "Idle" and Name ~= "Walk" and Name ~= "Walking" then Dodge.Warn(Model, 2) end
+    end)) end
+    local Effect = Game.Remote("Events", "NPCSkill_Effect")
+    if Effect then TrackConnection(Effect.OnClientEvent:Connect(function(Source, _, _, Name)
+        if type(Name) ~= "string" or Name == "ChestOpen" then return end
+        if typeof(Source) == "Instance" then
+            local Model = Source:IsA("Model") and Source or Source:FindFirstAncestorOfClass("Model")
+            if Model and Dodge.InDungeon() and Model:GetAttribute("Boss") ~= nil and Config().AutoDodge then
+                Dodge.KenWarn(2.5)
+                pcall(Dodge.KenStep)
+            end
+            Dodge.Warn(Model, 2.5)
+        end
+    end)) end
+end
+
+function Farm.Start()
+    if Farm.Running then return end
+    Farm.Running = true
+    Dodge.Start()
+    Farm.Gen = (Farm.Gen or 0) + 1
+    Farm.Beat = os.clock()
+    local Gen = Farm.Gen
+    -- hook พัง = ฟาร์มยังต้องวิ่ง (เดิม error ตรงนี้ = Running ค้าง true ไม่มีลูป)
+    local HookOk, HookErr = pcall(Farm.HookRepeat)
+    if not HookOk then warn("[ValkyrieHub] QuestRepeat hook: " .. tostring(HookErr)) end
+    if Config().SilentAim then
+        local AimOk, AimErr = pcall(Aim.Hook)
+        if not AimOk then warn("[ValkyrieHub] Silent Aim hook: " .. tostring(AimErr)) end
+    end
+
+    Farm.Connection = TrackConnection(RunService.Heartbeat:Connect(function(Dt)
+        if Farm.On() then pcall(Farm.Pin, Dt) end
+    end))
+
+    task.spawn(function()
+        while Farm.On() and Gen == Farm.Gen do
+            Farm.Beat = os.clock()
+            local Ok, Err = pcall(Farm.Step)
+            if not Ok then warn("[ValkyrieHub] Farm: " .. tostring(Err)) end
+            pcall(Game.SaveSpawns)
+            task.wait(0.2)
+        end
+        if Gen == Farm.Gen then Farm.Stop() end
+    end)
+
+    task.spawn(function()
+        while Farm.On() and Gen == Farm.Gen do
+            pcall(Farm.Attack)
+            task.wait(math.clamp(tonumber(Config().AttackDelay) or 0.15, 0.05, 2))
+        end
+    end)
+
+    task.spawn(function()
+        while Farm.On() and Gen == Farm.Gen do
+            -- แผนที่ห้ามสู้ (ตกปลา: กดสกิล / สลับอาวุธ = เกมยกเลิกการตก) = ไม่กดสกิล
+            if (Config().AutoSkill or Config().AutoTransform) and not Dodge.Active() and not (Farm.Plan and Farm.Plan.NoCombat) then
+                local Ok, Err = pcall(Skill.Step)
+                if not Ok then
+                    Skill.Casting = false
+                    warn("[ValkyrieHub] Skill: " .. tostring(Err))
+                end
+            end
+            task.wait(0.3)
+        end
+    end)
+end
+
+function Farm.Stop()
+    if not Farm.Running then return end
+    Farm.Running = false
+    if Farm.Anchored then pcall(function() Farm.Anchored.Anchored = false end) Farm.Anchored = nil end
+    Farm.Target, Farm.Hover = nil, nil
+    if Farm.Connection then
+        pcall(function() Farm.Connection:Disconnect() end)
+        Farm.Connection = nil
+    end
+    Farm.UnhookRepeat()
+    Aim.Point = nil
+    if not Config().PlayerAim then Aim.Unhook() end
+end
+
+function Farm.Refresh()
+    if Farm.On() then Farm.Start() else Farm.Stop() end
+end
+
+-- กันฟาร์มไม่เริ่ม: เดิมพึ่ง callback ของ toggle ตอนสร้าง UI อย่างเดียว - build บนเว็บ (obf) โหลดแล้วฟาร์มไม่เริ่ม
+-- จนกว่าจะกด toggle ใหม่ (วัดสด 2026-11-15: ตัวนิ่งที่เดิม ทั้งที่ Auto Sea Event เปิด) -> ทุก 3 วิ ควรทำงานแต่ไม่วิ่ง
+-- (ไม่ได้เริ่ม / ลูปตายค้าง Running = true) = เริ่มใหม่
+task.spawn(function()
+    task.wait(3)
+    while Alive() do
+        local Ok, Should = pcall(Farm.On)
+        if Ok and Should then
+            if Farm.Running and os.clock() - (Farm.Beat or 0) > 10 then pcall(Farm.Stop) end
+            if not Farm.Running then pcall(Farm.Start) end
+        end
+        task.wait(3)
+    end
+end)
+
+local FarmSection = MainPage:Section({ Name = "Farm Level", Icon = "swords", Side = 1 })
+
+FarmSection:Toggle({
+    Name = "Auto Farm Level",
+    Description = "Take the best quest for your level, kill the mobs and repeat it",
+    Flag = "KLAutoFarmLevel",
+    Default = Config().AutoFarmLevel,
+    Callback = function(Value)
+        Config().AutoFarmLevel = Value
+        SaveConfiguration()
+        Farm.Refresh()
+    end
+})
+
+FarmSection:Toggle({
+    Name = "Stop At Level",
+    Description = "Turn Auto Farm Level off when you reach the level below",
+    Flag = "KLStopAtLevel",
+    Default = Config().StopAtLevel,
+    Callback = function(Value)
+        Config().StopAtLevel = Value
+        SaveConfiguration()
+    end
+})
+
+FarmSection:Slider({
+    Name = "Stop Level",
+    Description = "Level where Stop At Level turns the farm off",
+    Flag = "KLStopLevel",
+    Min = 1,
+    Max = 5450,
+    Default = Config().StopLevel,
+    Seperator = false,
+    Callback = function(Value)
+        Config().StopLevel = Value
+        SaveConfiguration()
+    end
+})
+
+-- Auto Executor: hub ต้องรันใหม่ทุกครั้งที่ย้าย place (ย้าย Sea / ย้ายเซิร์ฟ) -> queue_on_teleport โค้ด loader
+-- เดิม queue เฉพาะตอนมี getgenv().ValkyrieLoader (loader ไม่ได้ตั้ง = ไม่เคย queue) และเฉพาะตอนเปิด Auto Join
+-- (ผู้ใช้ 2026-10-06: Auto Executor ไม่ทำงาน) -> ใช้ loader ของเว็บเสมอ (key อยู่ในไฟล์ MyKey หลังยืนยันครั้งแรก
+-- ส่ง LicenseKey / Mode ที่ตั้งไว้ต่อให้ด้วย) / queue ตั้งแต่โหลด ไม่รอ OnTeleport: วาร์ปที่ server สั่ง
+-- (กด Leave / หมดคิว) บาง executor ไม่ยิง OnTeleport ทัน
+-- วัดสด: executor เก็บ queue ได้อันเดียว อันหลังทับ (DexBridge queue ตัวเองตอน OnTeleport = ของเราหาย)
+-- -> queue ซ้ำตอนเริ่มวาร์ปด้วย (หน่วง 0.3 วิ ให้เป็นอันหลังสุด) / executor ที่เก็บได้หลายอัน = โค้ดกันรันซ้ำเอง
+do
+local LoaderUrl = "https://www.valkyriehub.net/api/raw/loading"
+local LoaderQueuedAt = nil
+
+local function LoaderSource()
+    if type(getgenv().ValkyrieLoader) == "string" and getgenv().ValkyrieLoader ~= "" then
+        return getgenv().ValkyrieLoader
+    end
+    local Lines = { }
+    for _, Name in ipairs({ "LicenseKey", "License", "Key", "ValkyrieKey", "Mode", "ValkyrieProduct" }) do
+        local Value = getgenv()[Name]
+        if type(Value) == "string" and Value ~= "" then
+            table.insert(Lines, ("getgenv().%s = %q"):format(Name, Value))
+        end
+    end
+    table.insert(Lines, ("loadstring(game:HttpGet(%q))()"):format(LoaderUrl))
+    return "if getgenv().ValkyrieBooted == game.JobId then return end getgenv().ValkyrieBooted = game.JobId\n" .. table.concat(Lines, "\n")
+end
+
+-- Hop For Sea Event: เดิมทุกเซิร์ฟที่ย้ายไปต้องโหลด loader + hub ทั้งก้อนก่อนจะรู้ว่าต้องย้ายต่อ (ผู้ใช้ 2026-11-15:
+-- รอนานเกินไป) -> queue สคริปต์ย้ายตัวเล็กแทน: เข้าเซิร์ฟใหม่ = อ่านตัวนับ/บอสทะเลเอง ไม่ใช่ = ย้ายต่อทันที
+-- (queue ตัวเองไปด้วย) / ใช่ / ไม่มีตัวนับ / ย้ายครบ 30 ครั้ง / ย้ายไม่ได้ = ค่อยรัน loader ปกติ
+-- ใช้เฉพาะวาร์ปที่ hub สั่งภายใน 60 วิ (เลยจากนั้น เช่นย้ายทะเลทีหลัง = กลับไป queue loader ปกติ)
+local SeaHopBody = [=====[
+local SRC, N, WantText, Minutes, LOADER, Seen = ...
+Seen = (Seen or "") .. "," .. game.JobId:sub(1, 8)
+local genv = (getgenv and getgenv()) or _G
+if genv.ValkyrieBooted == game.JobId then return end
+if not game:IsLoaded() then game.Loaded:Wait() end
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local TS = game:GetService("TeleportService")
+local HS = game:GetService("HttpService")
+local Me = Players.LocalPlayer
+while not Me do task.wait() Me = Players.LocalPlayer end
+local Want = { }
+for Name in WantText:gmatch("[^,]+") do Want[Name] = true end
+local function Run()
+    local F = loadstring(LOADER)
+    if F then F() end
+end
+local function Secs(T)
+    if type(T) ~= "string" then return nil end
+    local H, M, S = T:match("(%d+):(%d+):(%d+)")
+    if H then return tonumber(H) * 3600 + tonumber(M) * 60 + tonumber(S) end
+    M, S = T:match("(%d+):(%d+)")
+    return M and tonumber(M) * 60 + tonumber(S) or nil
+end
+local function Good()
+    local SK, GS = RS:GetAttribute("SeaMonsterSpawnText"), RS:GetAttribute("GhostShipSpawnText")
+    if SK == nil and GS == nil then return nil end
+    for _, Name in ipairs({ "SeaMonster", "GhostMonster" }) do
+        local F = workspace:FindFirstChild(Name)
+        if F then
+            for _, M in ipairs(F:GetChildren()) do
+                if Want[Name == "GhostMonster" and "Ghost Ship" or M.Name] then return true end
+            end
+        end
+    end
+    local Hydra = RS:GetAttribute("Hydra") == true
+    local King = (Hydra and Want.HydraSeaKing) or (not Hydra and Want.SeaKing)
+    local A, B = Secs(SK), Secs(GS)
+    local Dead = false
+    local Island = workspace:FindFirstChild("Island")
+    for _, Each in ipairs(Island and Island:GetChildren() or { }) do
+        local Clock = (Each.Name:find("^Legacy Island") or Each.Name:find("^Hydra Island")) and Each:FindFirstChild("ClockTime")
+        local Label = Clock and Clock:FindFirstChild("Countdown", true)
+        if Label and Label:IsA("TextLabel") and Label.Text:match("%d+:%d+:%d+") and Label.Text ~= "00:05:00" then Dead = true end
+    end
+    if King and Dead and type(SK) == "string" and not A then King = false end
+    if (King and type(SK) == "string" and not A) or (Want["Ghost Ship"] and type(GS) == "string" and not B) then return true end
+    if King and A and A <= Minutes * 60 then return true end
+    if Want["Ghost Ship"] and B and B <= Minutes * 60 then return true end
+    return false
+end
+local function Hop()
+    local Request = request or http_request or (syn and syn.request) or (http and http.request)
+    local Queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+    if not (Request and Queue) then return false end
+    local Ok, Res = pcall(Request, {
+        Url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId),
+        Method = "GET",
+    })
+    if not (Ok and type(Res) == "table" and Res.Body) then return false end
+    local Fine, Data = pcall(function() return HS:JSONDecode(Res.Body) end)
+    if not (Fine and type(Data) == "table" and type(Data.data) == "table") then return false end
+    local List = { }
+    for _, S in ipairs(Data.data) do
+        local P, C = tonumber(S.playing), tonumber(S.maxPlayers)
+        if type(S.id) == "string" and S.id ~= game.JobId and not Seen:find(S.id:sub(1, 8), 1, true)
+            and P and C and P < C - 1 then table.insert(List, S.id) end
+    end
+    local Q = "====="
+    local Next = ("local SRC = [" .. Q .. "[%s]" .. Q .. "] loadstring(SRC)(SRC, %d, %q, %d, %q, %q)"):format(SRC, N + 1, WantText, Minutes, LOADER, Seen:sub(-360))
+    local Failed = false
+    local Conns = {
+        TS.TeleportInitFailed:Connect(function(P) if P == Me then Failed = true end end),
+        Me.OnTeleport:Connect(function(State)
+            if State == Enum.TeleportState.Started then task.delay(0.3, function() pcall(Queue, Next) end) end
+        end),
+    }
+    for _ = 1, 5 do
+        if #List == 0 then break end
+        local Id = table.remove(List, math.random(#List))
+        Failed = false
+        pcall(Queue, Next)
+        pcall(function() TS:TeleportToPlaceInstance(game.PlaceId, Id, Me) end)
+        local T = os.clock()
+        while os.clock() - T < 8 and not Failed do task.wait(0.1) end
+    end
+    for _, C in ipairs(Conns) do C:Disconnect() end
+    return false
+end
+local T = os.clock()
+while RS:GetAttribute("SeaMonsterSpawnText") == nil and RS:GetAttribute("GhostShipSpawnText") == nil and os.clock() - T < 4 do task.wait(0.1) end
+if N >= 30 or Good() ~= false then return Run() end
+if not Hop() then Run() end
+]=====]
+local SeaHopQueue = nil
+
+function Boss.QueueSeaHop(Want, Minutes)
+    local Names = { }
+    for Name, On in pairs(Want) do
+        if On then table.insert(Names, Name) end
+    end
+    if #Names == 0 then SeaHopQueue = nil return end
+    local Q = "====="
+    SeaHopQueue = {
+        At = os.clock(),
+        Code = ("local SRC = [" .. Q .. "[%s]" .. Q .. "] loadstring(SRC)(SRC, 0, %q, %d, %q, %q)"):format(
+            SeaHopBody, table.concat(Names, ","), math.floor(tonumber(Minutes) or 5), LoaderSource(), game.JobId:sub(1, 8)),
+    }
+end
+function QueueLoader()
+    if not getgenv().ConfigurationTable.AutoExecutor then return end
+    local Queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+    if type(Queue) ~= "function" then return end
+    local Code = (SeaHopQueue and os.clock() - SeaHopQueue.At < 60) and SeaHopQueue.Code or LoaderSource()
+    if pcall(Queue, Code) then LoaderQueuedAt = os.clock() end
+end
+
+getgenv().ValkyrieBooted = game.JobId -- รันอยู่แล้วในเซิร์ฟนี้ (executor ที่ getgenv ติดข้ามเซิร์ฟ: JobId ใหม่ = รันได้)
+QueueLoader()
+TrackConnection(LocalPlayer.OnTeleport:Connect(function(State)
+    if State ~= Enum.TeleportState.Started and State ~= Enum.TeleportState.InProgress then return end
+    if LoaderQueuedAt and os.clock() - LoaderQueuedAt < 5 then return end -- วาร์ปเดียวยิง OnTeleport หลายครั้ง
+    LoaderQueuedAt = os.clock()
+    task.delay(0.3, QueueLoader)
+end))
+end
+
+---- Sea ----
+--
+-- ย้ายทะเล = ปุ่มหน้า Server Browser ของเกม: EtcFunction:InvokeServer("TeleportSea", { SeaName = "SecondSea" })
+-- (คืนค่า truthy = กำลังวาร์ป / falsy = ไปไม่ได้ เช่นยังไม่ปลดล็อก) / PlaceId: 1st 4520749081, 2nd 6381829480,
+-- 3rd 15759515082 / เลเวลที่เปิด Sea 2 = 2250, Sea 3 = 4000
+Sea = {
+    Places = { [4520749081] = 1, [6381829480] = 2, [15759515082] = 3 },
+    Keys = { "FirstSea", "SecondSea", "ThirdSea" },
+    Names = { "First Sea", "Second Sea", "Third Sea" },
+    Failed = { },
+}
+
+function Sea.Current()
+    if Sea.Places[game.PlaceId] then return Sea.Places[game.PlaceId] end
+    local Ok, Text = pcall(function() return LocalPlayer.PlayerGui.MainGui.StarterFrame.VersionText.Text end)
+    return Ok and tonumber(tostring(Text):match("Sea(%d)")) or 1
+end
+
+-- Quiet = ไม่เด้งแจ้งเตือนตอนไปไม่ได้ (Auto Sea ลองซ้ำเอง)
+function Sea.Teleport(Index, Quiet)
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    if not (Remote and Sea.Keys[Index]) then return false end
+    pcall(QueueLoader)
+    local Ok, Result = pcall(function()
+        return Remote:InvokeServer("TeleportSea", { SeaName = Sea.Keys[Index] })
+    end)
+    if not (Ok and Result) then
+        Sea.Failed[Index] = os.clock()
+        if not Quiet then Library:Notify("Valkyrie Hub", "Can't travel to " .. Sea.Names[Index] .. " yet", 5) end
+        return false
+    end
+    return true
+end
+
+---- Auto Sea 2 / Auto Sea 3 ----
+--
+-- คุยกับ NPC = Functions.CheckQuest:InvokeServer(<Part ใน AllNPC>) ตอนยืนห่าง <15 studs (Services.NPCTalk:
+-- NPC ที่ไม่มีใน ChatDialogue -> server จัดการเอง: The Squid / Summon Tentacle / Elite Pirate)
+-- วัตถุดิบ = EntityLoot.LootConfigs (วัดสด 2026-11-14) / Log = ตี M1 ใส่ต้นไม้ (tag "Tree") ~1 ชิ้นต่อ 6 ครั้ง
+-- Sea 2: Seasoned Fishman ดรอป Map 100% ตอน SecondSeaProgression ยังเป็น "No" -> ถือ Map / "Yes" = ไปคุย
+--        Elite Pirate / Traveler แล้วลอง TeleportSea
+-- Sea 3: ยังไม่มี ThirdSea ใน Misc -> ฟาร์มวัตถุดิบ (ข้ามทะเลไปหาเองถ้าทะเลนี้ไม่มี) -> คราฟ Heart of Sea ที่ Jack Stones
+--        -> คุย Summon Tentacle -> ตี Kraken Tentacle (เฉพาะคนเรียก, 6 นาที) -> TeleportSea ThirdSea / คุย The Squid
+Sea.TalkAt, Sea.TryAt, Sea.TreeUsed, Sea.Skip = { }, { }, { }, { }
+Sea.Recipe = { ["Log"] = 50, ["Fresh Fish"] = 50, ["Pile of Bones"] = 10, ["Sea King's Blood"] = 1, ["Angellic's Feather"] = 15, ["Undead's Ooze"] = 10 }
+Sea.Sources = {
+    ["Angellic's Feather"] = { [1] = { "Sky Soldier [Lv. 800]", "Ball Man [Lv. 850]", "Cloud Warrior [Lv. 900]", "Rumble Man [Lv. 950]" } },
+    ["Fresh Fish"] = { [1] = { "Fishman [Lv. 2000]", "Combat Fishman [Lv. 2050]", "Sword Fishman [Lv. 2100]", "Soldier Fishman [Lv. 2150]", "True Karate Fishman [Lv. 1850]" } },
+    ["Undead's Ooze"] = { [1] = { "Elite Zombie [Lv. 1550]", "Zombie [Lv. 1500]", "Revenant [Lv. 1600]" }, [2] = { "Sally [Lv. 3450]" } },
+    ["Pile of Bones"] = { [2] = { "Elite Skeleton [Lv. 3100]", "Skull Pirate [Lv. 3050]" } },
+}
+Sea.BloodBosses = { ["SeaKing"] = true, ["Sea King"] = true, ["HydraSeaKing"] = true, ["SeaDragon"] = true }
+
+-- แจ้งเฉพาะตอนขั้นตอนเปลี่ยน (ตัวเลขนับของไม่นับ)
+function Sea.Say(Text)
+    local Key = Text:gsub("%d+/%d+", "")
+    if Sea.Said == Key or os.clock() - (Sea.SaidAt or -1e9) < 4 then return end
+    Sea.Said, Sea.SaidAt = Key, os.clock()
+    Library:Notify("Valkyrie Hub", Text, 5)
+end
+
+function Sea.Need()
+    local List = Game.Module("MaterialList")
+    local Entry = List and List["Heart of Sea"]
+    local Need = type(Entry) == "table" and type(Entry.CraftList) == "table" and Entry.CraftList.MaterialNeed
+    return type(Need) == "table" and Need or Sea.Recipe
+end
+
+function Sea.HasThirdSea()
+    local Ok, Result = pcall(function() return getrenv()._G.CheckAwakeClient(LocalPlayer, "ThirdSea") end)
+    return Ok and Result and true or false
+end
+
+-- ย้ายทะเลจาก Auto Sea (ลองซ้ำได้ทุก Wait วิ)
+function Sea.Go(Index, Wait)
+    if os.clock() - (Sea.TryAt[Index] or -1e9) < (Wait or 60) then return false end
+    Sea.TryAt[Index] = os.clock()
+    return Sea.Teleport(Index, true)
+end
+
+-- ยืนข้าง NPC แล้วคุย (ถึงที่แล้วค่อยยิง, ยิงซ้ำได้ทุก Every วิ)
+-- Accept = NPC ฝั่ง server (Summon Tentacle / The Squid): CheckQuest แล้ว server เปิด ScreenGui ชื่อ NPC มีปุ่ม Accept
+-- (Script ฝั่ง server) -> ต้องคลิกจริง (Items.ClickAccept ผ่าน Sea.ClickAccept) แล้ว DelGui ปิด (วัดสด 2026-11-15:
+-- เดิมยิงแค่ CheckQuest = กล่องถามค้าง ไม่เรียก Kraken)
+function Sea.Talk(Name, Every, Accept)
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    local Part = AllNPC and AllNPC:FindFirstChild(Name)
+    if not (Part and Part:IsA("BasePart")) then return nil end
+    local _, Root = Game.Character()
+    if Root and not Sea.Talking and (Root.Position - Part.Position).Magnitude < 12
+        and os.clock() - (Sea.TalkAt[Name] or -1e9) > (Every or 8) then
+        Sea.TalkAt[Name] = os.clock()
+        local Remote = Game.Remote("Functions", "CheckQuest")
+        if Remote and not Accept then
+            task.spawn(pcall, Remote.InvokeServer, Remote, Part)
+        elseif Remote then
+            Sea.Talking = true
+            task.spawn(function()
+                pcall(function()
+                    local Old = LocalPlayer.PlayerGui:FindFirstChild(Name)
+                    if Old and Old:FindFirstChild("DelGui") then Old.DelGui:FireServer() task.wait(0.5) end
+                    Remote:InvokeServer(Part)
+                    local Gui = LocalPlayer.PlayerGui:WaitForChild(Name, 5)
+                    if Gui and Sea.ClickAccept then
+                        Sea.ClickAccept(Gui)
+                        task.wait(3)
+                    end
+                    if Gui and Gui.Parent and Gui:FindFirstChild("DelGui") then Gui.DelGui:FireServer() end
+                    getrenv()._G.NPCTalk = false
+                end)
+                Sea.TalkAt[Name] = os.clock()
+                Sea.Talking = false
+            end)
+        end
+    end
+    return { Stand = Part.Position }
+end
+
+-- ต้นไม้ใกล้สุด (tag Tree) ยืนข้างโคนต้นแล้วตี / 10 วิ Log ไม่เพิ่ม = ต้นนี้หมด พัก 2 นาทีไปต้นอื่น
+function Sea.ChopPlan()
+    local _, Root = Game.Character()
+    if not Root then return nil end
+    local Logs = Boss.MaterialCount("Log")
+    local Tree = Sea.Tree
+    if Tree and Tree.Parent then
+        if Logs > Sea.TreeLogs then Sea.TreeLogs, Sea.TreeGain = Logs, os.clock() end
+        if os.clock() - Sea.TreeGain > 10 then
+            Sea.TreeUsed[Tree] = os.clock()
+            Tree = nil
+        end
+    else
+        Tree = nil
+    end
+    if not Tree then
+        local Best
+        for _, Each in ipairs(game:GetService("CollectionService"):GetTagged("Tree")) do
+            if (Each:IsA("Model") or Each:IsA("BasePart")) and os.clock() - (Sea.TreeUsed[Each] or -1e9) > 120 then
+                local Distance = (Each:GetPivot().Position - Root.Position).Magnitude
+                if not Best or Distance < Best then Tree, Best = Each, Distance end
+            end
+        end
+        Sea.Tree, Sea.TreeLogs, Sea.TreeGain = Tree, Logs, os.clock()
+    end
+    if not Tree then return nil end
+    local Center, Size
+    if Tree:IsA("Model") then Center, Size = Tree:GetBoundingBox() else Center, Size = Tree.CFrame, Tree.Size end
+    local Base = Center.Position - Vector3.new(0, Size.Y / 2 - 3, 0)
+    return { Chop = CFrame.new(Base + Vector3.new(4, 0, 0), Base) }
+end
+
+-- บอสทะเลที่ดรอป Sea King's Blood (Sea King 10% / Sea Dragon 20%)
+function Sea.BloodPlan()
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Sea.BloodBosses[Model.Name] and Game.MobRoot(Model) then return { Target = Model, Sea = true } end
+        end
+    end
+    local Search = Boss.SeaSearchPoint()
+    return Search and { Stand = Search } or nil
+end
+
+-- Kraken Tentacle ที่เราเรียก (วัดสด 2026-11-15): workspace.Monster.Boss "Tentacle" x7 ล้อมแท่นรัศมี ~333 studs สูง y~179
+-- attr SoloDamage = ชื่อคนเรียก (ตีได้คนเดียว) / BossID = SecondSeaTentacle -> ของเรา = ตีก่อนทุกอย่าง
+-- (เดิมดูแค่ตอนมี Heart / Auto Sea 3 เปิด -> เรียกแล้วไปฟาร์มมอนทิ้ง Tentacle)
+function Sea.SoloTentacle()
+    local _, Root = Game.Character()
+    local Best, BestDistance
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Part = Model:GetAttribute("SoloDamage") == LocalPlayer.Name and Game.MobRoot(Model)
+            if Part then
+                local Distance = Root and (Part.Position - Root.Position).Magnitude or 0
+                if not BestDistance or Distance < BestDistance then Best, BestDistance = Model, Distance end
+            end
+        end
+    end
+    return Best
+end
+
+-- เช็คทุก 1 วิ (Farm.On ถูกเรียกทุกเฟรม ห้ามวนหาเอง) / เจอ = เริ่มฟาร์มให้แม้ไม่ได้เปิดโหมดไหน
+task.spawn(function()
+    while Alive() do
+        local Ok, Found = pcall(Sea.SoloTentacle)
+        Sea.Solo = Ok and Found or nil
+        if Sea.Solo and not Farm.Running then pcall(Farm.Start) end
+        task.wait(1)
+    end
+end)
+
+function Sea.TentaclePlan()
+    local Solo = Sea.SoloTentacle()
+    if Solo then return { Target = Solo, Sea = true } end
+    local Altar = Game.NpcPosition("Summon Tentacle")
+    if not Altar then return nil end
+    local _, Root = Game.Character()
+    local Best, BestDistance
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Part = Model.Name:find("Tentacle") and Game.MobRoot(Model)
+            if Part and (Part.Position - Altar).Magnitude < 1500 then
+                local Distance = Root and (Part.Position - Root.Position).Magnitude or 0
+                if not BestDistance or Distance < BestDistance then Best, BestDistance = Model, Distance end
+            end
+        end
+    end
+    return Best and { Target = Best, Sea = true } or nil
+end
+
+-- คราฟ Heart of Sea: ยืนที่ Jack Stones -> เปิดหน้าคราฟ (SpecialShopGui CraftingUI2) -> CraftMaterial
+function Sea.CraftPlan()
+    local Plan = Sea.Talk("Jack Stones", 1e9)
+    if not Plan then return nil end
+    local _, Root = Game.Character()
+    if Root and (Root.Position - Plan.Stand).Magnitude < 12 and os.clock() - (Sea.CraftAt or -1e9) > 15 then
+        Sea.CraftAt = os.clock()
+        task.spawn(function()
+            local Etc, Craft = Game.Remote("Functions", "EtcFunction"), Game.Remote("Functions", "CraftMaterial")
+            if not (Etc and Craft) then return end
+            pcall(Etc.InvokeServer, Etc, "SpecialShopGui", { GuiName = "CraftingUI2", CraftWith = "Jack Stones" })
+            task.wait(1)
+            pcall(Craft.InvokeServer, Craft, "Heart of Sea", "CraftingUI2", 1)
+            task.wait(0.5)
+            local Gui = LocalPlayer.PlayerGui:FindFirstChild("CraftingUI2")
+            if Gui then Gui:Destroy() end
+        end)
+    end
+    return Plan
+end
+
+function Sea.Step2()
+    if Sea.Go(2, 60) then
+        Sea.Say("Auto Sea 2: traveling to Second Sea")
+        return nil
+    end
+    if Boss.MaterialCount("Map") > 0 or Game.Stat("SecondSeaProgression") == "Yes" then
+        for _, Name in ipairs({ "Elite Pirate", "Traveler" }) do
+            if os.clock() - (Sea.TalkAt[Name] or -1e9) > 8 then
+                local Plan = Sea.Talk(Name, 8)
+                if Plan then
+                    Sea.Say("Auto Sea 2: talking to " .. Name)
+                    return Plan
+                end
+            end
+        end
+        return Sea.Talk("Elite Pirate", 8) or Sea.Talk("Traveler", 8)
+    end
+    Sea.Say("Auto Sea 2: killing Seasoned Fishman for the Map")
+    local Mob = "Seasoned Fishman [Lv. 2200]"
+    return { Mobs = { [Mob] = true }, Npc = Farm.NpcForMob(Mob) }
+end
+
+-- เรียก Kraken แล้ว Heart of Sea ถูกใช้ทันที (วัดสด 2026-11-15) -> เดิม Heart = 0 = คิดว่าต้องคราฟใหม่ ย้ายไป Sea 1
+-- ฟาร์มทิ้ง Kraken -> จำเวลาที่ Heart หายตอนยืนอยู่แท่นเรียก (เก็บลงไฟล์ ข้ามรีจอย/ย้ายเซิร์ฟ) แล้วอยู่ Sea 2
+-- ตี Tentacle / รอที่แท่นต่อ SummonHold วิ จนกว่าจะปลด Third Sea
+Sea.SummonFile, Sea.SummonHold = "Valkyrie Hub/KL_Kraken.txt", 600
+function Sea.SummonedAt()
+    if Sea.Summoned == nil then
+        local Ok, Text = pcall(readfile, Sea.SummonFile)
+        Sea.Summoned = Ok and tonumber(Text) or 0
+    end
+    return Sea.Summoned
+end
+function Sea.MarkSummoned()
+    Sea.Summoned = os.time()
+    pcall(function()
+        if isfolder and not isfolder("Valkyrie Hub") then makefolder("Valkyrie Hub") end
+        writefile(Sea.SummonFile, tostring(Sea.Summoned))
+    end)
+end
+
+-- คืน false = ทำต่อไม่ได้ในตอนนี้ (ยังไม่ปลด Sea 2) ให้ Auto Sea 2 ทำแทน
+function Sea.Step3(Current)
+    if Sea.HasThirdSea() then
+        if Sea.Go(3, 20) then
+            Sea.Say("Auto Sea 3: traveling to Third Sea")
+            return nil
+        end
+        if Current == 2 then Sea.BusyAt = os.clock() end
+        return Current == 2 and Sea.Talk("The Squid", 15, true) or nil
+    end
+
+    local Hearts = Boss.MaterialCount("Heart of Sea")
+    -- Heart ลดลงตอนอยู่ติดแท่นเรียก = เรียกสำเร็จ
+    local Altar = Game.NpcPosition("Summon Tentacle")
+    local _, Me = Game.Character()
+    if Sea.LastHearts and Hearts < Sea.LastHearts and Altar and Me and (Me.Position - Altar).Magnitude < 60 then
+        Sea.MarkSummoned()
+    end
+    Sea.LastHearts = Hearts
+    if Current == 2 and os.time() - Sea.SummonedAt() < Sea.SummonHold then
+        Sea.BusyAt = os.clock()
+        local Fight = Sea.TentaclePlan()
+        if Fight then
+            Sea.Say("Auto Sea 3: fighting Kraken Tentacle")
+            return Fight
+        end
+        Sea.Say(("Auto Sea 3: Kraken summoned - waiting at the altar (%ds)"):format(Sea.SummonHold - (os.time() - Sea.SummonedAt())))
+        return Altar and { Stand = Altar } or nil
+    end
+
+    if Hearts > 0 then
+        if Current ~= 2 then
+            if not Sea.Go(2, 60) and Current == 1 and Game.Stat("SecondSeaProgression") ~= "Yes" then return false end
+            return nil
+        end
+        -- เรียก / ตี Tentacle อยู่ = ห้ามย้ายเซิร์ฟ (Hop For Sea Event / Items hop ดู Sea.BusyAt)
+        Sea.BusyAt = os.clock()
+        local Fight = Sea.TentaclePlan()
+        if Fight then
+            Sea.Say("Auto Sea 3: fighting Kraken Tentacle")
+            return Fight
+        end
+        Sea.Say("Auto Sea 3: summoning Kraken Tentacle")
+        return Sea.Talk("Summon Tentacle", 20, true)
+    end
+
+    local Missing, Have, Need = { }, { }, Sea.Need()
+    for Name, Amount in pairs(Need) do
+        Have[Name] = Boss.MaterialCount(Name)
+        if Have[Name] < Amount then Missing[Name] = true end
+    end
+    local Progress = function(Name) return ("%s %d/%d"):format(Name, Have[Name], Need[Name]) end
+
+    if next(Missing) == nil then
+        if Current ~= 2 then
+            Sea.Go(2, 60)
+            return nil
+        end
+        Sea.Say("Auto Sea 3: crafting Heart of Sea")
+        return Sea.CraftPlan()
+    end
+
+    if Missing["Sea King's Blood"] then
+        local Plan = Sea.BloodPlan()
+        if Plan then
+            Sea.Say("Auto Sea 3: Sea King for " .. Progress("Sea King's Blood"))
+            return Plan
+        end
+    end
+    -- มอนไม่โผล่ 60 วิ (บอสอย่าง Sally รอเกิด) = ข้ามแหล่งนี้ 5 นาที ไปทำอย่างอื่น / ทะเลอื่นก่อน
+    for Name in pairs(Missing) do
+        local Mobs = Sea.Sources[Name] and Sea.Sources[Name][Current]
+        local Key = Name .. Current
+        if Mobs and os.clock() - (Sea.Skip[Key] or -1e9) > 300 then
+            local Set = { }
+            for _, Mob in ipairs(Mobs) do Set[Mob] = true end
+            if Sea.Chasing ~= Key or (Farm.Target and Set[Farm.Target.Name]) then Sea.Chasing, Sea.SeenAt = Key, os.clock() end
+            if os.clock() - Sea.SeenAt < 60 then
+                Sea.Say("Auto Sea 3: farming " .. Progress(Name))
+                return { Mobs = Set, Npc = Farm.NpcForMob(Mobs[1]) }
+            end
+            Sea.Skip[Key], Sea.Chasing = os.clock(), nil
+        end
+    end
+    if Missing["Log"] then
+        local Plan = Sea.ChopPlan()
+        if Plan then
+            Sea.Say("Auto Sea 3: chopping trees " .. Progress("Log"))
+            return Plan
+        end
+    end
+
+    -- ทะเลนี้ไม่มีแหล่งที่เหลือ -> ไปทะเลที่มี (Sea 1 <-> Sea 2)
+    for Name in pairs(Missing) do
+        for Index in pairs(Sea.Sources[Name] or { }) do
+            if Index ~= Current and Index <= 2 then
+                Sea.Say("Auto Sea 3: going to " .. Sea.Names[Index] .. " for " .. Progress(Name))
+                if not Sea.Go(Index, 60) and Index == 2 and Game.Stat("SecondSeaProgression") ~= "Yes" then return false end
+                return nil
+            end
+        end
+    end
+    -- Sea King / Sea Dragon เกิดเฉพาะทะเล 2 (ทะเลแรกไม่มีตัวนับ SeaMonsterSpawnText) -> ไปรอที่นั่น
+    if Current ~= 2 then
+        Sea.Say("Auto Sea 3: going to Second Sea for " .. Progress("Sea King's Blood"))
+        Sea.Go(2, 60)
+        return nil
+    end
+    Sea.WantBlood = os.clock()
+    Sea.Say("Auto Sea 3: waiting for Sea King / Sea Dragon (" .. Progress("Sea King's Blood") .. ")")
+    return nil
+end
+
+function Sea.Step()
+    local Current, Level = Sea.Current(), Game.Level()
+    if Config().AutoSea3 and Current < 3 and Level >= 4000 then
+        local Plan = Sea.Step3(Current)
+        if Plan ~= false then return Plan end
+    end
+    if Config().AutoSea2 and Current == 1 and Level >= 2250 then return Sea.Step2() end
+    return nil
+end
+
+---- Items (หาของ: ดาบ / หมัด / เผ่า / ฮาคิ) ----
+--
+-- NPC ฝั่ง server (ไม่มีใน ChatDialogue) = CheckQuest(<Part ใน AllNPC>) ห่าง <15 studs -> server สร้าง ScreenGui
+-- ชื่อเดียวกับ NPC ใน PlayerGui (LocalText = บทพูด+เงื่อนไขทั้งหมด, ปุ่ม Accept/Decline มี Script ฝั่ง server รอคลิก)
+-- -> คลิก Accept ด้วย VirtualInputManager (คลิกจริงถึง server) แล้ว DelGui:FireServer() ปิด (วัดสด 2026-11-15)
+-- สถานะเควส = _G.CheckQuestProgressClient(plr, Key) (PlayerStats.QuestProgression) / ธง = _G.CheckAwakeClient (Misc)
+-- ของ = EntityLoot.LootConfigs[มอน] = { ItemName, Chance } -> ฟาร์มจากมอนที่มีเควสในทะเลนี้
+-- เปิดได้ทีละหลายอัน ทำตามลำดับในรายการ / มีแล้ว = เปิดไม่ได้ + แจ้ง
+local Items = { List = { }, ByKey = { }, TalkAt = { }, Said = { }, WantSea = { } }
+
+function Items.G(Name, ...)
+    local Ok, Result = pcall(function(...) return getrenv()._G[Name](LocalPlayer, ...) end, ...)
+    return Ok and Result or nil
+end
+function Items.Awake(Key) return Items.G("CheckAwakeClient", Key) and true or false end
+function Items.Progress(Key) return tonumber(Items.G("CheckQuestProgressClient", Key)) end
+function Items.Race()
+    local Data = Items.G("RaceDecodeClient")
+    return type(Data) == "table" and Data.Race or nil
+end
+function Items.Has(Name)
+    local Inventory = LocalPlayer:FindFirstChild("Inventory")
+    return Inventory and Inventory:FindFirstChild(Name) ~= nil or false
+end
+function Items.Stat(Name) return tonumber(Game.Stat(Name)) or 0 end
+
+-- จดข้อความล่าสุดของแต่ละชิ้นไว้ก่อน (ทุกชิ้นถูกเช็คทุก 1 วิ) -> แจ้งเฉพาะชิ้นที่กำลังทำจริง ตอนข้อความเปลี่ยน
+-- (ไม่นับตัวเลขนับของ 3/30) / แจ้งถี่สุดทุก 4 วิ
+function Items.Say(Item, Text)
+    Items.Said[Item.Key] = Text
+end
+
+function Items.Announce(Item)
+    local Text = Item and Items.Said[Item.Key]
+    if not Text then return end
+    local Key = Item.Key .. "|" .. Text:gsub("%d+/%d+", "")
+    if Items.Announced == Key or os.clock() - (Items.AnnouncedAt or -1e9) < 4 then return end
+    Items.Announced, Items.AnnouncedAt = Key, os.clock()
+    Library:Notify(Item.Name, Text, 5)
+end
+
+-- คุย NPC (ยืนข้าง -> CheckQuest -> รอปุ่ม -> กด Accept) คืนแผนยืนรอ / NPC ไม่อยู่ทะเลนี้ = nil
+-- Accept ไม่มี remote ให้ยิง (spy ตอนกด = 0 remote) - Script ฝั่ง server ในปุ่มรับคลิกจากเอนจินเอง
+-- -> กดด้วย GuiService.SelectedObject = Accept + ปุ่ม Return (ผู้ใช้ 2026-11-15, วัดสด: ยิง MouseButton1Click +
+--    Activated เหมือนคลิกจริง ไม่ต้องรู้ตำแหน่งบนจอ) / ไม่ยิง = ถอยไปคลิกเมาส์ตรงปุ่มแบบเดิม
+function Items.ClickAccept(Gui)
+    local Accept = Gui:FindFirstChild("Dialogue") and Gui.Dialogue:FindFirstChild("Accept")
+    local Started = os.clock()
+    while Accept and Accept.Parent and not (Accept.Visible and Accept.AbsoluteSize.Y > 5) and os.clock() - Started < 15 do task.wait(0.2) end
+    if not (Accept and Accept.Parent and Accept.Visible) then return false end
+    local VIM = game:GetService("VirtualInputManager")
+    local GuiService = game:GetService("GuiService")
+    local Fired = false
+    local Connection = Accept.Activated:Connect(function() Fired = true end)
+    local Previous = GuiService.SelectedObject
+    pcall(function()
+        Accept.Selectable = true
+        GuiService.SelectedObject = Accept
+        task.wait(0.1)
+        VIM:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+        task.wait(0.05)
+        VIM:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+    end)
+    local Waited = os.clock()
+    while not Fired and os.clock() - Waited < 0.6 do task.wait(0.05) end
+    pcall(function() if GuiService.SelectedObject == Accept then GuiService.SelectedObject = Previous end end)
+    Connection:Disconnect()
+    if Fired then return true end
+    local Menu = Library.MileniumWindow
+    local Shown = LibraryMilenium and LibraryMilenium["items"] and LibraryMilenium["items"].Enabled
+    if Shown and Menu then pcall(Menu.toggle_menu, false) task.wait(0.3) end
+    local Point = Accept.AbsolutePosition + Accept.AbsoluteSize / 2 + GuiService:GetGuiInset()
+    pcall(function()
+        VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, true, game, 0)
+        task.wait(0.05)
+        VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, false, game, 0)
+    end)
+    if Shown and Menu then task.delay(0.5, function() pcall(Menu.toggle_menu, true) end) end
+    return true
+end
+Sea.ClickAccept = Items.ClickAccept
+
+function Items.Talk(Name, Accept, Every)
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    return Items.TalkPart(AllNPC and AllNPC:FindFirstChild(Name), Accept, Every)
+end
+
+-- คุย NPC ตัวที่ระบุ (ชื่อซ้ำกันได้ เช่น SwordShop 4 ร้าน) - GUI ที่ server เปิดชื่อเดียวกับ NPC
+function Items.TalkPart(Part, Accept, Every)
+    if not (Part and Part:IsA("BasePart")) then return nil end
+    local Name = Part.Name
+    local _, Root = Game.Character()
+    if Root and not Items.Talking and (Root.Position - Part.Position).Magnitude < 12
+        and os.clock() - (Items.TalkAt[Part] or -1e9) > (Every or 8) then
+        Items.Talking, Items.TalkAt[Part] = true, os.clock()
+        task.spawn(function()
+            pcall(function()
+                local Old = LocalPlayer.PlayerGui:FindFirstChild(Name)
+                if Old and Old:FindFirstChild("DelGui") then Old.DelGui:FireServer() task.wait(0.5) end
+                local Remote = Game.Remote("Functions", "CheckQuest")
+                Remote:InvokeServer(Part)
+                local Gui = LocalPlayer.PlayerGui:WaitForChild(Name, 5)
+                if Gui then
+                    if Accept then
+                        Items.ClickAccept(Gui)
+                        task.wait(3)
+                    end
+                    if Gui.Parent and Gui:FindFirstChild("DelGui") then Gui.DelGui:FireServer() end
+                end
+                getrenv()._G.NPCTalk = false
+            end)
+            Items.TalkAt[Part] = os.clock()
+            Items.Talking = false
+        end)
+    end
+    return { Stand = Part.Position }
+end
+
+-- ของ -> มอนที่ดรอป (ทะเลนี้ = มีเควสฆ่ามอนตัวนั้น) เรียงโอกาสดรอปมากก่อน
+function Items.Sources(Item)
+    local Configs = Game.Require(Chest:FindFirstChild("Assets") and Chest.Assets:FindFirstChild("Modules")
+        and Chest.Assets.Modules:FindFirstChild("EntityLoot") and Chest.Assets.Modules.EntityLoot:FindFirstChild("LootConfigs"))
+    if not Configs then return { } end
+    local Here = { }
+    for _, Quest in ipairs(Game.QuestList()) do Here[Quest.Mob] = Quest end
+    local List = { }
+    for Mob, Drops in pairs(Configs) do
+        if Here[Mob] and type(Drops) == "table" then
+            for _, Drop in pairs(Drops) do
+                if type(Drop) == "table" and Drop.ItemName == Item then
+                    table.insert(List, { Mob = Mob, Chance = tonumber(Drop.Chance) or 0, Npc = Here[Mob].Npc })
+                end
+            end
+        end
+    end
+    table.sort(List, function(A, B) return A.Chance > B.Chance end)
+    return List
+end
+
+-- ฟาร์มของจนครบ Need ชิ้น (Log = ตัดต้นไม้) / ทะเลนี้ไม่มีแหล่ง = nil
+function Items.Gather(Item, Material, Need)
+    local Have = Boss.MaterialCount(Material)
+    if Have >= Need then return nil end
+    if Material == "Log" then
+        Items.Say(Item, ("Chopping trees: Log %d/%d"):format(Have, Need))
+        return Sea.ChopPlan()
+    end
+    local Sources = Items.Sources(Material)
+    if #Sources == 0 then
+        Items.Say(Item, ("Need %s %d/%d (no source in this sea)"):format(Material, Have, Need))
+        return nil
+    end
+    local Set = { }
+    for _, Source in ipairs(Sources) do Set[Source.Mob] = true end
+    Items.Say(Item, ("Farming %s %d/%d"):format(Material, Have, Need))
+    return { Mobs = Set, Npc = Sources[1].Npc }
+end
+
+-- ฆ่าบอส/มอนตามชื่อ (รอที่จุดเกิด) / บอสเรียก (Boss.Summons) = เรียกเองถ้ามีไอเทม ไม่มี = ฟาร์มไอเทมเรียก
+function Items.Kill(Item, Name, Label)
+    if Game.FindMob({ [Name] = true }) then
+        Items.Say(Item, "Fighting " .. (Label or Boss.Display(Name)))
+        return { Mobs = { [Name] = true } }
+    end
+    local Info = Boss.Summons[Name]
+    if Info then
+        if Boss.MaterialCount(Info.Material) < 1 then return Items.Gather(Item, Info.Material, 1) end
+        local Npc = Game.NpcPosition(Info.Npc)
+        local Data = Game.QuestData(Info.Quest)
+        if Npc and Data and os.clock() - (Boss.SummonAt[Name] or -1e9) > 60 then
+            Boss.SummonAt[Name] = os.clock()
+            Items.Say(Item, "Summoning " .. Boss.Display(Name))
+            task.spawn(Boss.SummonNear, Npc, function(Remote)
+                Remote:InvokeServer("QuestSpawnBoss", {
+                    LevelNeed = tonumber(Data.Level) or 0, QuestName = Info.Quest, BossName = Name,
+                    AI_Name = Info.Ai, MaterialNeed = Info.Material,
+                })
+            end)
+        end
+        return Npc and { Stand = Npc } or nil
+    end
+    Items.Say(Item, "Waiting for " .. (Label or Boss.Display(Name)))
+    return { Mobs = { [Name] = true }, Wait = true }
+end
+
+function Items.NeedBeli(Item, Amount)
+    if Items.Stat("beli") >= Amount then return true end
+    Items.Say(Item, ("Need $%s (have $%s)"):format(Game.Format(Amount), Game.Format(Items.Stat("beli"))))
+    return false
+end
+function Items.NeedGem(Item, Amount)
+    if Items.Stat("Gem") >= Amount then return true end
+    Items.Say(Item, ("Need %d Gems (have %d)"):format(Amount, Items.Stat("Gem")))
+    return false
+end
+
+-- Item = { Key, Name, Group, Owned(), Check() -> nil | เหตุผลที่ทำไม่ได้ตอนนี้, Step(Item) -> แผน Farm หรือ nil }
+function Items.Add(Item)
+    table.insert(Items.List, Item)
+    Items.ByKey[Item.Key] = Item
+end
+
+-- ของที่เลือก = Config().ItemPicks (เรียงลำดับ บนสุดทำก่อน) / สวิตช์รวม = Config().ItemAuto (หน้าต่าง Items)
+function Items.Picks()
+    local List = Config().ItemPicks
+    if type(List) ~= "table" then
+        List = { }
+        Config().ItemPicks = List
+    end
+    return List
+end
+function Items.On(Item) return table.find(Items.Picks(), Item.Key) ~= nil end
+function Items.AnyOn()
+    return Config().ItemAuto == true and #Items.Picks() > 0
+end
+
+-- รอบแรก: ของที่ทำได้เลยในทะเลนี้ (บอสยังไม่เกิด = ข้ามไปชิ้นถัดไปก่อน) / รอบสอง: ของหาจากดรอปที่ต้องย้ายทะเล
+function Items.Step()
+    if not Config().ItemAuto then return nil end
+    Items.StepAt = os.clock()
+    Items.BuildFinder()
+    local Waiting, WaitItem, First
+    for Pass = 1, 2 do
+        for _, Key in ipairs(table.clone(Items.Picks())) do
+            local Item = Items.ByKey[Key]
+            if not Item then
+                Items.Set({ Key = Key }, false)
+            elseif Item.Owned() then
+                Library:Notify("Valkyrie Hub", Item.Name .. ": done", 6)
+                Items.Set(Item, false)
+            elseif Pass == 1 or Item.Finder or Item.Check then
+                First = First or Item
+                local Blocked = Item.Check and Item.Check()
+                if Blocked then
+                    if Pass == 1 then Items.Say(Item, Blocked) end
+                    -- อยู่ผิดทะเล = รอบสองย้ายไปทะเลของมัน (ไม่มีอย่างอื่นทำในทะเลนี้แล้ว)
+                    local Target = Pass == 2 and Blocked:match("^Go to (.+) first$")
+                    local Index = Target and table.find(Sea.Names, Target)
+                    if Index then
+                        Items.Travel(Item, Index)
+                        Items.Announce(Item)
+                        return nil
+                    end
+                elseif Pass == 1 or Item.Finder then
+                    local Plan = Item.Step(Item, Pass == 2)
+                    if Plan and not Plan.Wait then
+                        Items.Announce(Item)
+                        Items.WaitSince = nil
+                        return Plan
+                    end
+                    if Plan and not Waiting then Waiting, WaitItem = Plan, Item end
+                end
+            end
+        end
+        if Waiting then
+            Items.Announce(WaitItem)
+            Items.WaitSince = Items.WaitSince or os.clock()
+            return Waiting
+        end
+    end
+    Items.Announce(First)
+    -- ไม่มีแผนเลยแต่มีแหล่งในทะเลนี้ที่ยังไม่เกิด (Hydra / Sea King ยังไม่โผล่) = นับว่ารอ
+    if Items.WaitAt and os.clock() - Items.WaitAt < 2 then
+        Items.WaitSince = Items.WaitSince or os.clock()
+    else
+        Items.WaitSince = nil
+    end
+    return nil
+end
+
+function Items.Set(Item, Value)
+    local List = Items.Picks()
+    local At = table.find(List, Item.Key)
+    if Value and not At then table.insert(List, Item.Key) end
+    if not Value and At then table.remove(List, At) end
+    SaveConfiguration()
+end
+
+function Items.InSea(Index)
+    if Sea.Current() ~= Index then return "Go to " .. Sea.Names[Index] .. " first" end
+    return nil
+end
+
+-- เรือผี (หีบสมบัติเรือผี) / Sea King (Sea Beast) ที่โหลดอยู่ตอนนี้
+function Items.SeaTarget(Keys)
+    for _, Each in ipairs(Boss.Alive(Boss.ByKey.SeaEvent, true)) do
+        if Keys[Each.Key] then return { Target = Each.Model, Sea = true } end
+    end
+    return nil
+end
+
+---- Sword ----
+Items.Add({
+    Key = "Muramasa", Name = "Muramasa", Group = "Sword",
+    Desc = "Hunt King Samurai (rare boss, Second Sea) until it drops Muramasa (15%)",
+    Owned = function() return Items.Has("Muramasa") end,
+    Check = function() return Items.InSea(2) end,
+    Step = function(Item) return Items.Kill(Item, "King Samurai [Lv. 3500]") end,
+})
+Items.Add({
+    Key = "MuramasaV2", Name = "Muramasa V2", Group = "Sword",
+    Desc = "Kill Sea Beasts 10 times per awake, then Surgit awakens Z and X (50 Gems each)",
+    Owned = function() return Items.Awake("MuramasaZ") and Items.Awake("MuramasaX") end,
+    Check = function()
+        if not Items.Has("Muramasa") then return "Need Muramasa first (Auto Muramasa)" end
+        return Items.Equipped("Sword", "Muramasa") or Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Count = Items.Stat("MuramasaAwake")
+        if Count < 10 then
+            return Items.HuntSea(Item, { SeaKing = true, HydraSeaKing = true }, ("Kill Sea Kings / Hydras with Muramasa %d/10"):format(Count), "Sword")
+        end
+        if not Items.NeedGem(Item, 50) then return nil end
+        Items.Say(Item, "Awakening at Surgit")
+        return Items.Talk("Surgit", true)
+    end,
+})
+
+---- Haki ----
+-- ซื้อฮาคิ V1 ที่ First Sea (NPC ฝั่ง server: BusoShop $500K / KenShop $1.5M) / มีแล้ว = BusoShopValue / KenShopValue ไม่ใช่ "None"
+for _, Each in ipairs({ { "BuyArmament", "Armament", "BusoShop", "BusoShopValue", 500000 }, { "BuyObservation", "Observation", "KenShop", "KenShopValue", 1500000 },
+    { "BuySoru", "Soru", "SoruShop", "Soru", 50000 } }) do
+    local Key, Name, Shop, Stat, Price = Each[1], Each[2], Each[3], Each[4], Each[5]
+    Items.Add({
+        Key = Key, Name = Name, Group = "Haki", Source = "Shop",
+        Desc = ("Buy %s at %s for $%s (First Sea)"):format(Name, Shop, Game.Format(Price)),
+        Owned = function()
+            local Value = Game.Stat(Stat)
+            return Value ~= nil and Value ~= "None" and Value ~= ""
+        end,
+        Check = function() return Items.InSea(1) end,
+        Step = function(Item)
+            if not Items.NeedBeli(Item, Price) then return nil end
+            Items.Say(Item, "Buying " .. Name)
+            return Items.Talk(Shop, true, 20)
+        end,
+    })
+end
+
+---- Other ----
+-- Gear 4 (Snake Form): กิน Gum + Lv. 1000 -> BeautyGirl (CurrentQuest = BeautyGirl_FindBird) -> RedBirdTalk
+-- (RedBird_WhiteMan) -> WhiteMan $1M / มีแล้ว = PlayerStats.GumGear4Th ไม่ใช่ "None" (First Sea, อ่านจาก LocalText 2026-11-15)
+Items.Add({
+    Key = "Gear4", Name = "Gear 4 (Snake Form)", Group = "Other", Source = "Quest",
+    Desc = "Beauty Girl -> Red Bird -> White Man ($1M). Needs Gum fruit eaten and Lv. 1000, First Sea",
+    Owned = function()
+        local Value = Game.Stat("GumGear4Th")
+        return Value ~= nil and Value ~= "None" and Value ~= ""
+    end,
+    Check = function()
+        if Game.Stat("DFName") ~= "GumGum" then return "Eat the Gum fruit first" end
+        if Items.Stat("lvl") < 1000 then return "Need Lv. 1000" end
+        return Items.InSea(1)
+    end,
+    Step = function(Item)
+        local Quest = LocalPlayer.CurrentQuest.Value
+        if Quest == "RedBird_WhiteMan" then
+            if not Items.NeedBeli(Item, 1000000) then return nil end
+            Items.Say(Item, "Learning Snake Form at White Man")
+            return Items.Talk("WhiteMan", true, 15)
+        elseif Quest == "BeautyGirl_FindBird" then
+            Items.Say(Item, "Talking to Red Bird")
+            return Items.Talk("RedBirdTalk", true, 15)
+        end
+        Items.Say(Item, "Talking to Beauty Girl")
+        return Items.Talk("BeautyGirl", true, 15)
+    end,
+})
+
+Items.Add({
+    Key = "ArmamentV2", Name = "Armament V2", Group = "Haki",
+    Desc = "Lee -> Pung -> beat Dark Beard -> diamonds back to Lee ($35M). Lv. 3600, Second Sea",
+    Owned = function() return Items.Awake("Armament") end,
+    Check = function()
+        if Items.Stat("lvl") < 3600 then return "Need Lv. 3600" end
+        if Game.Stat("BusoShopValue") ~= "BusoHaki" then return "Buy Armament (Buso) first" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        if not Items.Awake("Find Pung") then
+            Items.Say(Item, "Talking to Lee")
+            return Items.Talk("Lee", true)
+        elseif not Items.Awake("Pung Proof") then
+            Items.Say(Item, "Talking to Pung")
+            return Items.Talk("Pung", true)
+        elseif not Items.Awake("Pung Happy") then
+            return Items.Kill(Item, "Dark Beard [Lv. 3475]")
+        elseif not Items.Awake("Pung Diamond") then
+            Items.Say(Item, "Getting the diamonds from Pung")
+            return Items.Talk("Pung", true)
+        end
+        if not Items.NeedBeli(Item, 35000000) then return nil end
+        Items.Say(Item, "Bringing the diamonds to Lee")
+        return Items.Talk("Lee", true)
+    end,
+})
+Items.Add({
+    Key = "ObservationV2", Name = "Observation V2", Group = "Haki",
+    Desc = "Stranger Uncle -> beat LeePung -> pay $45M. Needs Armament V2, Lv. 3600",
+    Owned = function() return Items.Awake("Observation") end,
+    Check = function()
+        if Items.Stat("lvl") < 3600 then return "Need Lv. 3600" end
+        if not Items.Awake("Armament") then return "Need Armament V2 first" end
+        if Game.Stat("KenShopValue") ~= "KenHaki" then return "Buy Observation (Ken) first" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        if not Items.Awake("Stranger Uncle Proof") then
+            Items.Say(Item, "Talking to Stranger Uncle")
+            return Items.Talk("Stranger Uncle", true)
+        elseif not Items.Awake("Stranger Uncle Happy") then
+            return Items.Kill(Item, "LeePung [Lv. 5000]")
+        end
+        if not Items.NeedBeli(Item, 45000000) then return nil end
+        Items.Say(Item, "Paying Stranger Uncle")
+        return Items.Talk("Stranger Uncle", true)
+    end,
+})
+
+---- Race ----
+Items.Add({
+    Key = "HumanV2", Name = "Human V2", Group = "Race",
+    Desc = "1000 Log + $2M -> Phoenix's Tear (Ms. Mother) -> Ghost Ship treasure chests. Human, Lv. 3000",
+    Owned = function() return Items.Awake("HumanV2") or (Items.Progress("HumanV2") or 0) >= 8 end,
+    Check = function()
+        if Items.Race() ~= "Human" then return "Your race is not Human" end
+        if Items.Stat("lvl") < 3000 then return "Need Lv. 3000" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("HumanV2")
+        if not Stage then
+            local Plan = Items.Gather(Item, "Log", 1000)
+            if Plan then return Plan end
+            if not Items.NeedBeli(Item, 2000000) then return nil end
+            Items.Say(Item, "Starting at Human Progression 1")
+            return Items.Talk("Human Progression 1", true)
+        elseif Stage == 1 then
+            if Boss.MaterialCount("Phoenix's Tear") < 1 then return Items.Kill(Item, "Ms. Mother [Lv. 7500]") end
+            Items.Say(Item, "Giving Phoenix's Tear")
+            return Items.Talk("Human Progression 2", true)
+        elseif Stage < 7 then
+            Items.WantChest, Items.WantGhost = os.clock(), os.clock()
+            Items.Say(Item, ("Opening Ghost Ship treasure %d/7"):format(Stage))
+            return Items.SeaTarget({ ["Ghost Ship"] = true })
+        end
+        Items.Say(Item, "Claiming Human V2")
+        return Items.Talk("Human Progression 2", true)
+    end,
+})
+
+---- Melee ----
+-- ซื้อหมัด V1 ที่ร้าน (NPC ฝั่ง server: คุย -> Accept = ซื้อ + ใส่เลย) / มีแล้ว = _G.CheckBoughtClient(plr, ชื่อ)
+for _, Each in ipairs({ { "DarkLeg", "Dark Leg" }, { "Cyborg", "Cyborg" }, { "DragonClaw", "Dragon Claw" }, { "Electro", "Electro" }, { "WaterStyle", "Water Style" } }) do
+    local Style, Name, Shop = Each[1], Each[2], Each[1] .. "Shop"
+    Items.Add({
+        Key = "Buy" .. Style, Name = Name, Group = "Melee",
+        Desc = "Buy " .. Name .. " at its shop (Second Sea)",
+        Owned = function() return Items.G("CheckBoughtClient", Style) and true or false end,
+        Check = function()
+            local AllNPC = workspace:FindFirstChild("AllNPC")
+            if AllNPC and AllNPC:FindFirstChild(Shop) then return nil end
+            return Items.InSea(2)
+        end,
+        Step = function(Item)
+            Items.Say(Item, "Buying " .. Name)
+            return Items.Talk(Shop, true, 20)
+        end,
+    })
+end
+Items.Add({
+    Key = "DragonClawV2", Name = "Dragon Claw V2", Group = "Melee",
+    Desc = "30 Dragon Scale -> beat Pondere 25 times -> $25M. Needs Human V2 and Dragon Claw equipped",
+    Owned = function() return Items.Awake("DragonClaw") or (Items.Progress("DragonClawV2") or 0) >= 28 end,
+    Check = function()
+        if not Items.Awake("HumanV2") then return "Need Human V2 first" end
+        if Game.Stat("FightingStyle") ~= "DragonClaw" then return "Equip Dragon Claw first" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("DragonClawV2")
+        if not Stage then
+            if Boss.MaterialCount("Dragon Scale") < 30 then
+                return Items.Kill(Item, "Dragon [Lv. 5000]", ("Dragon (Dragon Scale %d/30)"):format(Boss.MaterialCount("Dragon Scale")))
+            end
+            Items.Say(Item, "Starting at Dragon Claw Progression 1")
+            return Items.Talk("Dragon Claw Progression 1", true)
+        elseif Stage < 26 then
+            return Items.Kill(Item, "Pondere [Lv. 3525]", ("Pondere %d/25"):format(Stage - 1))
+        elseif Stage == 26 then
+            return Items.Talk("Dragon Claw Progression 1", true)
+        end
+        if not Items.NeedBeli(Item, 25000000) then return nil end
+        Items.Say(Item, "Evolving at Dragon Claw Progression 2")
+        return Items.Talk("Dragon Claw Progression 2", true)
+    end,
+})
+
+-- คุยจนกว่าสถานะจะเปลี่ยน (ใช้ซ้ำทุกสาย): ต้องมีของครบก่อนค่อยคุย
+function Items.Deliver(Item, Npc, Needs, Beli, Label)
+    for _, Need in ipairs(Needs or { }) do
+        local Plan = Items.Gather(Item, Need[1], Need[2])
+        if Plan then return Plan end
+        if Boss.MaterialCount(Need[1]) < Need[2] then return nil end
+    end
+    if Beli and not Items.NeedBeli(Item, Beli) then return nil end
+    Items.Say(Item, Label or ("Talking to " .. Npc))
+    return Items.Talk(Npc, true)
+end
+
+Items.Display = { ["Phoenix Blade"] = "AethyaI Blade", DarkLeg = "Dark Leg", DragonClaw = "Dragon Claw", WaterStyle = "Water Style" }
+function Items.Equipped(Kind, Name)
+    local Stat = Kind == "Sword" and "SwordName" or "FightingStyle"
+    if Game.Stat(Stat) == Name then return nil end
+    return "Equip " .. (Items.Display[Name] or Name) .. " first"
+end
+
+-- เรือ / บอสทะเลที่ต้องฆ่าด้วยอาวุธที่ถือ (Sea King / Hydra / Ghost Ship) + บินหา Sea King ตอน UNLEASHED
+function Items.HuntSea(Item, Keys, Label, Weapon)
+    for Key in pairs(Keys) do Items.WantSea[Key] = os.clock() end
+    Items.Say(Item, Label)
+    local Plan = Items.SeaTarget(Keys)
+    if not Plan and (Keys.SeaKing or Keys.HydraSeaKing) then
+        local Search = Boss.SeaSearchPoint()
+        Plan = Search and { Stand = Search } or nil
+    end
+    if Plan then Plan.Weapon = Weapon end
+    return Plan
+end
+
+---- Sword (ต่อ) ----
+Items.Add({
+    Key = "Kioru", Name = "Kioru", Group = "Sword",
+    Desc = "Kioru's 6 missions (Kappa, Anubis, Flame User, Sunken Vessel, Biscuit Man, Dough Master) then buy it for $25M. Lv. 3300",
+    Owned = function() return Items.Has("Kioru") end,
+    Check = function()
+        if Items.Stat("lvl") < 3300 then return "Need Lv. 3300" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Current = LocalPlayer.CurrentQuest.Value
+        if Current:find("^Kioru Quest") then
+            local Data = Game.QuestData(Current)
+            if Data and Data.Mob then return Items.Kill(Item, Data.Mob, ("%s (%s)"):format(Boss.Display(Data.Mob), Current)) end
+        end
+        if Items.Awake("Kioru Quest 6") and not Items.NeedBeli(Item, 25000000) then return nil end
+        Items.Say(Item, Items.Awake("Kioru Quest 6") and "Buying Kioru" or "Taking the next Kioru mission")
+        return Items.Talk("QuestKioru", true)
+    end,
+})
+
+-- บอสทะเล Third Sea (วัดสด 2026-11-15): ตัวนับ ReplicatedStorage attr ThirdSeaMonsterSpawnText ของแต่ละเซิร์ฟ (~1 ชม. 45 นาที)
+-- ถึง 0 -> ข้อความเป็น "SET SAIL" + โมเดลโผล่ใน workspace.SeaMonster (เห็นได้ทั้งแมพ) ตายแล้วนับใหม่ / ไม่มีหีบดรอป
+-- ฆ่าครั้งแรก = ได้ title (PlayerStats.TitleStore / _G.CheckTitleClient) - เช่น SeaDragon -> Tyrant Slayer
+function Items.Title(Name) return Items.G("CheckTitleClient", Name) and true or false end
+function Items.SeaBossTarget(Keys)
+    for _, Each in ipairs(Boss.Alive(Boss.ByKey.SeaBoss, true)) do
+        if Keys[Each.Key] then return { Target = Each.Model, Sea = true } end
+    end
+    return nil
+end
+function Items.HuntSeaBoss(Item, Keys, Label)
+    Items.WantSeaBoss = os.clock()
+    local Plan = Items.SeaBossTarget(Keys)
+    if Plan then
+        Items.Say(Item, "Fighting " .. Boss.Display(Plan.Target.Name) .. " - " .. Label)
+        return Plan
+    end
+    Items.Say(Item, ("%s - next sea boss in %s"):format(Label, tostring(ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText") or "?")))
+    return { Wait = true }
+end
+-- อยู่ต่อเมื่อ: บอสที่ต้องการออกอยู่ / ตัวนับใกล้ถึง (ภายใน Spawn Within) / เพิ่ง SET SAIL (รอโมเดลโผล่ 20 วิ)
+function Items.SeaBossStay(Keys)
+    if Items.SeaBossTarget(Keys) then return true end
+    local Text = ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText")
+    local Left = Boss.TimerSeconds(Text)
+    if Left then
+        Items.SeaBossSailAt = nil
+        return Left <= (tonumber(Config().SeaEventHopMinutes) or 5) * 60
+    end
+    if Text == nil then return false end
+    -- ออกแล้วแต่เป็นตัวที่ไม่ได้ต้องการ / ไม่มีโมเดล = ย้าย (รอโมเดลโผล่ก่อน 20 วิ)
+    Items.SeaBossSailAt = Items.SeaBossSailAt or os.clock()
+    return os.clock() - Items.SeaBossSailAt < 20
+end
+
+Items.KioruTitles = {
+    { Title = "Tyrant Slayer", Model = "SeaDragon", Name = "Abyssal Tyrant" },
+    { Title = "Dragonbane", Model = "ThirdSeaDragon", Name = "Drakenfyr" },
+    { Title = "Shellbreaker", Model = "ThirdSeaEldritch Crab", Name = "Deepsea Crusher" },
+    { Title = "Krakenbane", Model = "FuryTentacle", Name = "Chaos Kraken" },
+}
+Items.KioruPrice = 55555555
+-- ปุ่ม Buy ใน ChatDialogue ("Kioru V2 Quest" = NPC Mikaru): EtcFunction:InvokeServer("Buy Kioru V2", ButtonData)
+-- เงื่อนไข (ChatDialogue): มี Kioru + title ครบ 4 อัน + ยังไม่มี Kioru V2
+function Items.BuyKioruV2()
+    local Part = workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild("Kioru V2 Quest")
+    if not (Part and Part:IsA("BasePart")) then return nil end
+    local _, Root = Game.Character()
+    if Root and (Root.Position - Part.Position).Magnitude < 12 and os.clock() - (Items.KioruBuyAt or -1e9) > 10 then
+        Items.KioruBuyAt = os.clock()
+        task.spawn(function()
+            local Etc = Game.Remote("Functions", "EtcFunction")
+            if Etc then
+                pcall(Etc.InvokeServer, Etc, "Buy Kioru V2", {
+                    Price = Items.KioruPrice,
+                    TextSuccess = "<AnimateStyle=Rainbow>Successfully purchased a sword.",
+                    TextNoMoney = "<AnimateStyle=Appear><Color=Red>Not enough Money $!",
+                })
+            end
+        end)
+    end
+    return { Stand = Part.Position }
+end
+Items.Add({
+    Key = "KioruV2", Name = "Kioru V2", Group = "Sword", Art = "Kioru V2",
+    Desc = "Kill Abyssal Tyrant, Drakenfyr, Deepsea Crusher and Chaos Kraken once each (titles), then buy from Mikaru for $55,555,555",
+    Owned = function() return Items.Has("Kioru V2") end,
+    Check = function()
+        if not Items.Has("Kioru") then return "Need Kioru first (Auto Kioru)" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        local Missing, Keys = { }, { }
+        for _, Each in ipairs(Items.KioruTitles) do
+            if not Items.Title(Each.Title) then
+                table.insert(Missing, Each.Name)
+                Keys[Each.Model] = true
+            end
+        end
+        if #Missing > 0 then
+            Items.KioruKeys = Keys
+            return Items.HuntSeaBoss(Item, Keys, "Titles left: " .. table.concat(Missing, ", "))
+        end
+        if not Items.NeedBeli(Item, Items.KioruPrice) then return nil end
+        Items.Say(Item, "Buying Kioru V2 at Mikaru")
+        return Items.BuyKioruV2()
+    end,
+})
+
+---- Shop (ร้าน NPC วัดสด 2026-11-15) ----
+-- First Sea: AllNPC "SwordShop" 4 ร้าน แต่ละร้านมี Setting.NameWeapon / Setting.Price
+-- Second Sea: AllNPC "BubbleSeller" ขาย Bullitus (Accessory) $5,000,000 (ไม่มี Setting - ราคาอยู่ในข้อความ GUI)
+-- ซื้อ = CheckQuest(NPC) -> GUI ชื่อเดียวกับ NPC -> กด Accept (Script ฝั่ง server) / มีอยู่แล้ว = กดแล้วไม่หักเงิน
+Items.Shops = {
+    { Name = "Katana", Kind = "Sword", Npc = "SwordShop", Sea = 1, Price = 5000 },
+    { Name = "Pipe", Kind = "Sword", Npc = "SwordShop", Sea = 1, Price = 500000 },
+    { Name = "Triple Katana", Kind = "Sword", Npc = "SwordShop", Sea = 1, Price = 2500000 },
+    -- Key เดิม BuyMiniMace (เดิมเข้าใจว่าทุกร้านขาย Mini Mace - วัดแล้วแต่ละร้านขายคนละอย่าง) เก็บไว้ให้ค่าที่เลือกไว้ยังใช้ได้
+    { Name = "Mini Mace", Kind = "Sword", Npc = "SwordShop", Sea = 1, Price = 3000000, Key = "BuyMiniMace" },
+    { Name = "Bullitus", Kind = "Accessory", Npc = "BubbleSeller", Sea = 2, Price = 5000000 },
+}
+function Items.ShopNpc(Shop)
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    if not AllNPC then return nil end
+    for _, Part in ipairs(AllNPC:GetChildren()) do
+        if Part.Name == Shop.Npc and Part:IsA("BasePart") then
+            local Setting = Part:FindFirstChild("Setting")
+            local Weapon = Setting and Setting:FindFirstChild("NameWeapon")
+            if not Weapon or Weapon.Value == Shop.Name then return Part end
+        end
+    end
+    return nil
+end
+for _, Shop in ipairs(Items.Shops) do
+    Items.Add({
+        Key = Shop.Key or ("Shop:" .. Shop.Name), Name = Shop.Name, Group = Shop.Kind, Art = Shop.Name, Source = "Shop",
+        Desc = ("Buy from %s (%s) for $%s"):format(Shop.Npc, Sea.Names[Shop.Sea], tostring(Shop.Price)),
+        Owned = function() return Items.Owns(Shop.Kind, Shop.Name) end,
+        Check = function() return Items.InSea(Shop.Sea) end,
+        Step = function(Item)
+            local Part = Items.ShopNpc(Shop)
+            local Setting = Part and Part:FindFirstChild("Setting")
+            local Price = Setting and Setting:FindFirstChild("Price") and tonumber(Setting.Price.Value) or Shop.Price
+            if not Items.NeedBeli(Item, Price) then return nil end
+            Items.Say(Item, ("Buying %s at %s"):format(Shop.Name, Shop.Npc))
+            return Items.TalkPart(Part, true, 10)
+        end,
+    })
+end
+
+---- Minion chest (วัดสด Second Sea 2026-11-15) ----
+-- แคมป์ = "Bandit Boss Tier N" + ลูกน้อง "Bandit Minion Tier N" ใน workspace.Monster.Mon (เกิด/หายทั้งกลุ่ม)
+-- บอสตาย -> workspace.Chest (Model + RootPart + ChestAnim) ตรงจุดตาย -> เดินชน = PeodizEvent ChestOpen
+-- ของในหีบไม่อยู่ใน LootConfigs (wiki: Avalon / Dragons Standard จากหีบ Minion)
+-- wiki: หีบโผล่เมื่อลูกน้องตายหมด (ต้องทำดาเมจพอ) -> ฆ่าทั้งแคมป์ (Boss + Minion tier เดียวกัน) ใกล้สุดก่อน
+function Items.MinionCamp()
+    local _, Root = Game.Character()
+    local Best, BestDistance
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Tier = Model.Name:match("^Bandit Boss Tier (%d+)$") or Model.Name:match("^Bandit Minion Tier (%d+)$")
+            local MobRoot = Tier and Game.MobRoot(Model)
+            if MobRoot then
+                local Distance = Root and (Root.Position - MobRoot.Position).Magnitude or 0
+                if not Best or Distance < BestDistance then Best, BestDistance = Tier, Distance end
+            end
+        end
+    end
+    return Best
+end
+for _, Name in ipairs({ "Avalon", "Dragons Standard" }) do
+    Items.Add({
+        Key = "Minion:" .. Name, Name = Name, Group = "Sword", Art = Name, Source = "Minion chest",
+        Desc = "Kill Bandit Boss camps and open their chests until " .. Name .. " drops",
+        Owned = function() return Items.Owns("Sword", Name) end,
+        Step = function(Item)
+            Items.WantChest = os.clock()
+            local Tier = Items.MinionCamp()
+            if Tier then
+                Items.Say(Item, ("Clearing Bandit camp Tier %s for its chest"):format(Tier))
+                return { Mobs = { ["Bandit Boss Tier " .. Tier] = true, ["Bandit Minion Tier " .. Tier] = true } }
+            end
+            Items.WaitAt = os.clock()
+            Items.Say(Item, "Waiting for a Bandit Boss camp")
+            return { Wait = true }
+        end,
+    })
+end
+
+---- Ghost Ship chest (Second Sea) ----
+-- เรือผีจมแล้วทิ้งหีบ 3-6 ใบบนทะเล (workspace.ChestN) -> ระบบหีบบอสทะเลเดิมเปิดให้ / ของไม่อยู่ใน LootConfigs (wiki)
+-- เรือผียังไม่เกิด = รอตามตัวนับ GhostShipSpawnText (Hop For Item ใช้กติกา Sea Event)
+for _, Entry in ipairs({ { "Longaevus", "Sword" }, { "Dragon Necklace", "Accessory" }, { "Pirate Necklace", "Accessory" }, { "Eye Patch", "Accessory" } }) do
+    local Name, Kind = Entry[1], Entry[2]
+    Items.Add({
+        Key = "Ghost:" .. Name, Name = Name, Group = Kind, Art = Name, Source = "Ghost Ship chest",
+        Desc = "Sink the Ghost Ship (Second Sea) and open its chests until " .. Name .. " drops",
+        Owned = function() return Items.Owns(Kind, Name) end,
+        Check = function() return Items.InSea(2) end,
+        Step = function(Item)
+            Items.WantChest, Items.WantGhost = os.clock(), os.clock()
+            local Plan = Items.HuntSea(Item, { ["Ghost Ship"] = true },
+                ("Ghost Ship chests - next ship in %s"):format(tostring(ReplicatedStorage:GetAttribute("GhostShipSpawnText") or "?")))
+            if Plan then return Plan end
+            Items.WaitAt = os.clock()
+            return { Wait = true }
+        end,
+    })
+end
+Items.Add({
+    Key = "NightBladeV2", Name = "Night Blade V2", Group = "Sword",
+    Desc = "Night Blade (gamepass) + the force of verdant -> Night Blade Master combines them",
+    Owned = function() return Items.Awake("Night Blade") or Items.Awake("NightBladeZ") end,
+    Check = function()
+        if not Items.Has("Night Blade") then return "Need Night Blade (gamepass)" end
+        if not Items.Awake("Night Blade Power") then return "Need the force of verdant (Night Blade Power) first" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item) return Items.Deliver(Item, "Night Blade Master", nil, nil, "Combining at Night Blade Master") end,
+})
+Items.Add({
+    Key = "AethyaIBladeV2", Name = "AethyaI Blade V2", Group = "Sword",
+    Desc = "Blaze: Gunpowder 150, Essence of Fire, Leather 350 -> beat Sea Kings then Hydras with the blade -> AethyaI's Tear, Gunpowder 2500, Sea's Wraith 3, Lost Ruby 7. Lv. 3900",
+    Owned = function() return (Items.Progress("PhoenixBladeV2") or 0) >= 16 end,
+    Check = function()
+        if Items.Stat("lvl") < 3900 then return "Need Lv. 3900" end
+        return Items.Equipped("Sword", "Phoenix Blade") or Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("PhoenixBladeV2")
+        if not Stage then
+            return Items.Deliver(Item, "Blaze", { { "Gunpowder", 150 }, { "Essence of Fire", 1 }, { "Leather", 350 } }, nil, "Giving Blaze the materials")
+        elseif Stage < 10 then
+            return Items.HuntSea(Item, { SeaKing = true }, ("Beat Sea Kings with the blade (%d/10)"):format(Stage), "Sword")
+        elseif Stage < 15 then
+            return Items.HuntSea(Item, { HydraSeaKing = true }, ("Beat Hydras with the blade (%d/15)"):format(Stage), "Sword")
+        end
+        return Items.Deliver(Item, "Blaze", { { "Phoenix's Tear", 1 }, { "Gunpowder", 2500 }, { "Sea's Wraith", 3 }, { "Lost Ruby", 7 } }, nil, "Unleashing at Blaze")
+    end,
+})
+Items.Add({
+    Key = "ATKV2", Name = "Authentic Triple Katana V2", Group = "Sword",
+    Desc = "ATK Progression 1-5: boss kills with the sword, firepits (do by hand), Walter, then $30M + Hydra's Tail + 3 Sea King's Fin",
+    Owned = function() return (Items.Progress("ATKV2") or 0) >= 11 end,
+    Check = function()
+        if Items.Stat("lvl") < 3000 then return "Need Lv. 3000" end
+        return Items.Equipped("Sword", "Authentic Triple Katana") or Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("ATKV2") or 0
+        if Stage == 0 then return Items.Deliver(Item, "ATK Progression 1", nil, nil, "Starting at ATK Progression 1") end
+        if Stage == 1 then
+            local Plan = Items.Kill(Item, "Prince Aria [Lv. 3700]", "Fiore boss with the sword")
+            if Plan then Plan.Weapon = "Sword" end
+            return Plan
+        end
+        if Stage == 10 then
+            return Items.Deliver(Item, "ATK Progression 5", { { "Hydra's Tail", 1 }, { "Sea King's Fin", 3 } }, 30000000, "Awakening at ATK Progression 5")
+        end
+        Items.Say(Item, ("Step %d/11 needs firepits / Walter - do it by hand"):format(Stage))
+        return nil
+    end,
+})
+
+---- Haki / Melee V2 ----
+Items.Add({
+    Key = "DarkLegV2", Name = "Dark Leg V2", Group = "Melee",
+    Desc = "Master Of Dark Leg teaches V2 for $30M. Needs Dark Leg equipped and LeePung beaten (Observation V2 chain)",
+    Owned = function() return Items.Awake("DarkLeg") end,
+    Check = function()
+        if not Items.Awake("Stranger Uncle Happy") then return "Beat LeePung first (Auto Observation V2)" end
+        return Items.Equipped("Melee", "DarkLeg") or Items.InSea(2)
+    end,
+    Step = function(Item) return Items.Deliver(Item, "Master Of Dark Leg", nil, 30000000, "Learning at Master Of Dark Leg") end,
+})
+Items.Add({
+    Key = "CyborgV2", Name = "Cyborg V2", Group = "Melee",
+    Desc = "Larua (Iron Ingot 1500, Rusted Scrap 1500) -> Ferrum: beat Dragon -> Oculus (Iron Ingot 3000, Hydra's Tail 2, Lost Ruby 10, Sea King's Fin 3)",
+    Owned = function() return (Items.Progress("CyborgV2") or 0) >= 4 end,
+    Check = function()
+        if Items.Stat("lvl") < 3000 then return "Need Lv. 3000" end
+        return Items.Equipped("Melee", "Cyborg") or Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("CyborgV2")
+        if not Stage then
+            return Items.Deliver(Item, "Larua", { { "Iron Ingot", 1500 }, { "Rusted Scrap", 1500 } }, nil, "Fixing Larua's mask")
+        elseif Stage == 1 then
+            return Items.Deliver(Item, "Ferrum", nil, nil, "Talking to Ferrum")
+        elseif Stage == 2 then
+            return Items.Kill(Item, "Dragon [Lv. 5000]")
+        elseif Stage == 3 then
+            return Items.Deliver(Item, "Oculus", { { "Iron Ingot", 3000 }, { "Hydra's Tail", 2 }, { "Lost Ruby", 10 }, { "Sea King's Fin", 3 } }, nil, "Giving Oculus the tools")
+        end
+        return nil
+    end,
+})
+Items.Add({
+    Key = "WaterStyleV2", Name = "Water Style V2", Group = "Melee",
+    Desc = "Salmorn (Fresh Fish 1500, Hydra's Tail 2) -> Sukioka: beat Ravthus -> Karamba $30M. Fish race with Fish V2",
+    Owned = function() return (Items.Progress("WaterStyleV2") or 0) >= 4 end,
+    Check = function()
+        if Items.Race() ~= "Fish" then return "Your race is not Fish" end
+        if not Items.Awake("FishV2") then return "Need Fish V2 first" end
+        return Items.Equipped("Melee", "WaterStyle") or Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("WaterStyleV2")
+        if not Stage then
+            return Items.Deliver(Item, "Salmorn", { { "Fresh Fish", 1500 }, { "Hydra's Tail", 2 } }, nil, "Giving Salmorn the fish")
+        elseif Stage == 1 then
+            return Items.Deliver(Item, "Sukioka", nil, nil, "Talking to Sukioka")
+        elseif Stage == 2 then
+            return Items.Kill(Item, "Ravthus [Lv. 10000]")
+        end
+        return Items.Deliver(Item, "Karamba", nil, 30000000, "Unleashing at Karamba")
+    end,
+})
+Items.Add({
+    Key = "ElectroV2", Name = "Electro V2", Group = "Melee",
+    Desc = "Carrot 300 -> beat Dragons -> Erast $25M. Needs Mink V2 and Electro equipped",
+    Owned = function() return (Items.Progress("ElectroV2") or 0) >= 13 end,
+    Check = function()
+        if not Items.Awake("MinkV2") then return "Need Mink V2 first" end
+        return Items.Equipped("Melee", "Electro") or Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("ElectroV2")
+        if not Stage then
+            return Items.Deliver(Item, "Electro Progression 1", { { "Carrot", 300 } }, nil, "Starting at Electro Progression 1")
+        elseif Stage < 11 then
+            local Plan = Items.Kill(Item, "Dragon [Lv. 5000]", ("Dragon %d/10"):format(Stage))
+            if Plan then Plan.Weapon = "Melee" end
+            return Plan
+        elseif Stage == 11 then
+            return Items.Deliver(Item, "Electro Progression 1", nil, nil, "Talking to Electro Progression 1")
+        end
+        return Items.Deliver(Item, "Electro Progression 2", nil, 25000000, "Evolving at Electro Progression 2")
+    end,
+})
+
+---- Race (ต่อ) ----
+Items.Add({
+    Key = "FishV2", Name = "Fish V2", Group = "Race",
+    Desc = "$2M, Fresh Fish 100, Sea King's Blood 3, Sea King's Fin 1 -> hunt Sea Kings -> claim at Fish Progression 2. Fish race, Lv. 3000",
+    Owned = function() return Items.Awake("FishV2") or (Items.Progress("FishV2") or 0) >= 8 end,
+    Check = function()
+        if Items.Race() ~= "Fish" then return "Your race is not Fish" end
+        if Items.Stat("lvl") < 3000 then return "Need Lv. 3000" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("FishV2")
+        if not Stage then
+            return Items.Deliver(Item, "Fish Progression 1", { { "Fresh Fish", 100 }, { "Sea King's Blood", 3 }, { "Sea King's Fin", 1 } }, 2000000, "Starting at Fish Progression 1")
+        elseif Stage < 6 then
+            return Items.HuntSea(Item, { SeaKing = true, HydraSeaKing = true }, ("Hunting Sea Beasts %d/6"):format(Stage))
+        end
+        return Items.Deliver(Item, "Fish Progression 2", nil, nil, "Claiming Fish V2")
+    end,
+})
+Items.Add({
+    Key = "SkyV2", Name = "Sky V2", Group = "Race",
+    Desc = "$2M, Angellic's Feather 350, Lost Ruby 3 -> beat the One Who Above -> claim at Sky Progression 2. Sky race, Lv. 3000",
+    Owned = function() return Items.Awake("SkyV2") or (Items.Progress("SkyV2") or 0) >= 8 end,
+    Check = function()
+        if Items.Race() ~= "Sky" then return "Your race is not Sky" end
+        if Items.Stat("lvl") < 3000 then return "Need Lv. 3000" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("SkyV2")
+        if not Stage then
+            return Items.Deliver(Item, "Sky Progression 1", { { "Angellic's Feather", 350 }, { "Lost Ruby", 3 } }, 2000000, "Starting at Sky Progression 1")
+        elseif Stage < 6 then
+            Items.Say(Item, ("Step %d/6: beat 'the One Who Above' - do it by hand"):format(Stage))
+            return nil
+        end
+        return Items.Deliver(Item, "Sky Progression 2", nil, nil, "Claiming Sky V2")
+    end,
+})
+Items.Add({
+    Key = "MinkV2", Name = "Mink V2", Group = "Race",
+    Desc = "$500K + Carrots to Mink Progression 1-10 (8 -> 4096, 8184 total), then Mink Progression 11. Mink race, Lv. 3000",
+    Owned = function() return Items.Awake("MinkV2") end,
+    Check = function()
+        if Items.Race() ~= "Mink" then return "Your race is not Mink" end
+        if Items.Stat("lvl") < 3000 then return "Need Lv. 3000" end
+        return Items.InSea(2)
+    end,
+    Step = function(Item)
+        local Stage = Items.Progress("MinkV2") or 0
+        if Stage >= 10 then return Items.Deliver(Item, "Mink Progression 11", nil, nil, "Claiming Mink V2") end
+        local Need = 2 ^ (Stage + 3)
+        return Items.Deliver(Item, "Mink Progression " .. (Stage + 1), { { "Carrot", Need } }, Stage == 0 and 500000 or nil,
+            ("Carrots to Mink Progression %d"):format(Stage + 1))
+    end,
+})
+
+---- Melee V3 (Chest.Assets.Modules.QuestChains: EtcFunction "GetQuestDialogue" -> ขั้น, "NextQuest" = จ่ายปลดขั้น) ----
+-- ขั้น Kill = ล่าบอส / Collect M1_Hit / Skill_Hit / Damage = ฟาร์มด้วยหมัดนี้ / ที่เหลือ (Training, Lava, Trial ...) ทำเอง
+Items.V3Boss = { ["Depth King"] = "Depth King", ["Eldritch Crab"] = "ThirdSeaEldritch Crab", ["Dragon"] = "Dragon [Lv. 5000]",
+    ["Abyssal Tyrant"] = "SeaDragon", ["Sea King"] = "SeaKing" }
+function Items.V3Step(Item, Chain, Style)
+    local Etc = Game.Remote("Functions", "EtcFunction")
+    local Chains = Game.Require(Chest.Assets.Modules:FindFirstChild("QuestChains"))
+    if not (Etc and Chains and Chains[Chain]) then return nil end
+    if os.clock() - (Item.AskedAt or -1e9) > 5 then
+        Item.AskedAt = os.clock()
+        local Ok, Index = pcall(Etc.InvokeServer, Etc, "GetQuestDialogue", Chain)
+        Item.Index = Ok and tonumber(Index) or Item.Index
+    end
+    local Step = Item.Index and Chains[Chain][Item.Index]
+    if not Step then
+        Items.Say(Item, "Talk to the " .. Style .. " V3 master once first")
+        return nil
+    end
+    if Step.Unlock then
+        if os.clock() - (Item.PaidAt or -1e9) > 10 then
+            Item.PaidAt, Item.AskedAt = os.clock(), nil
+            Items.Say(Item, ("Unlocking step %d"):format(Item.Index))
+            task.spawn(pcall, Etc.InvokeServer, Etc, "NextQuest", Chain)
+        end
+        return nil
+    end
+    if Step.Kill then
+        for Name in pairs(Step.Kill) do
+            local Model = Items.V3Boss[Name]
+            if Model then
+                local Plan = (Model == "SeaKing" or Model == "SeaDragon") and Items.HuntSea(Item, { [Model] = true }, "Beat " .. Name, "Melee")
+                    or Items.Kill(Item, Model, Name)
+                if Plan then Plan.Weapon = "Melee" end
+                return Plan
+            end
+        end
+    end
+    if Step.Collect and (Step.Collect.M1_Hit or Step.Collect.Skill_Hit or Step.Collect.Damage) then
+        Items.Say(Item, ("Step %d: farming with %s"):format(Item.Index, Style))
+        Game.WeaponKind, Game.WeaponKindUntil = "Melee", os.clock() + 3
+        return nil
+    end
+    Items.Say(Item, ("Step %d needs to be done by hand"):format(Item.Index))
+    return nil
+end
+for _, Each in ipairs({ { "DarkLeg", "Dark Leg", "DarkLeg" }, { "Electro", "Electro", "Electro" }, { "Cyborg", "Cyborg", "Cyborg" }, { "DragonClaw", "Dragon Claw", "DragonClaw" } }) do
+    local Chain, Name, Style = Each[1] .. "V3", Each[2], Each[3]
+    Items.Add({
+        Key = Chain, Name = Name .. " V3", Group = "Melee",
+        Desc = "Pays each V3 step and does the boss / hit steps with " .. Name .. " (Third Sea masters). Training, lava and trial steps by hand",
+        Owned = function() return Items.Awake(Style .. " V3") end,
+        Check = function()
+            if not Items.Awake(Style) then return "Need " .. Name .. " V2 first" end
+            return Items.Equipped("Melee", Style)
+        end,
+        Step = function(Item) return Items.V3Step(Item, Chain, Name) end,
+    })
+end
+
+---- ของที่ต้องมีก่อน (ผู้ใช้ 2026-11-15) ----
+-- เลือกของที่ของก่อนหน้ายังไม่มี (เช่น V3 แต่ยังไม่มี V2 / V1) = หน้าต่าง Items ถามว่าจะไปทำให้เลยไหม
+-- ตกลง = ใส่ของที่ขาดไว้ก่อนชิ้นนั้นในลำดับ (ลึกสุดก่อน) + เปิด Auto Items
+-- รายการ = Key ของ Item / { Key, Name, Owned } = เช็คเฉพาะขั้นที่ต้องใช้ / ไม่มี Item ให้ hub ทำ = แจ้งว่าต้องทำเอง
+Items.Needs = {
+    MuramasaV2 = { "Muramasa" },
+    ArmamentV2 = { "BuyArmament" },
+    ObservationV2 = { "ArmamentV2", "BuyObservation" },
+    DragonClawV2 = { "HumanV2", "BuyDragonClaw" },
+    -- Dark Leg V2 ใช้แค่ขั้นชนะ LeePung ในสาย Observation V2 (Stranger Uncle Happy)
+    DarkLegV2 = { { Key = "ObservationV2", Owned = function() return Items.Awake("Stranger Uncle Happy") end }, "BuyDarkLeg" },
+    CyborgV2 = { "BuyCyborg" },
+    WaterStyleV2 = { "FishV2", "BuyWaterStyle" },
+    ElectroV2 = { "MinkV2", "BuyElectro" },
+    DarkLegV3 = { "DarkLegV2" }, CyborgV3 = { "CyborgV2" }, DragonClawV3 = { "DragonClawV2" }, ElectroV3 = { "ElectroV2" },
+    KioruV2 = { "Kioru" },
+    NightBladeV2 = { { Name = "Night Blade (gamepass)", Owned = function() return Items.Has("Night Blade") end } },
+    AethyaIBladeV2 = { { Key = "Sword:Phoenix Blade", Name = "AethyaI Blade", Owned = function() return Items.Has("Phoenix Blade") end } },
+    ATKV2 = { { Key = "Sword:Authentic Triple Katana", Name = "Authentic Triple Katana", Owned = function() return Items.Has("Authentic Triple Katana") end } },
+}
+
+-- เรียกฟังก์ชันของเกม (_G.Check...) แล้วเธรดหลุดสิทธิ์ -> คืนสิทธิ์ (แก้ UI ต่อได้)
+function Items.IsOwned(Fn)
+    local Ok, Result = pcall(Fn)
+    pcall(setthreadidentity, 8)
+    return Ok and Result and true or false
+end
+
+-- ของที่ขาด เรียงลำดับที่ต้องทำ (ของก่อนหน้าของของก่อนหน้า มาก่อน) / { Key, Name, Item (nil = hub ทำให้ไม่ได้) }
+function Items.Missing(Item, Out, Seen)
+    Out, Seen = Out or { }, Seen or { }
+    Items.BuildFinder()
+    for _, Entry in ipairs(Items.Needs[Item.Key] or { }) do
+        local Info = type(Entry) == "table" and Entry or { Key = Entry }
+        local Need = Info.Key and Items.ByKey[Info.Key]
+        local Owned = Info.Owned or (Need and Need.Owned)
+        local Id = Info.Key or Info.Name
+        if not Seen[Id] and not (Owned and Items.IsOwned(Owned)) then
+            Seen[Id] = true
+            if Need then Items.Missing(Need, Out, Seen) end
+            table.insert(Out, { Key = Need and Need.Key, Name = Info.Name or (Need and Need.Name) or Id, Item = Need })
+        end
+    end
+    return Out
+end
+
+-- ใส่ของที่ขาดไว้ก่อน Item ในลำดับ (ที่เลือกอยู่แล้วแต่อยู่หลัง = ย้ายขึ้นมาก่อน)
+function Items.AddNeeds(Item, Missing)
+    local Picks = Items.Picks()
+    for _, Each in ipairs(Missing) do
+        if Each.Key then
+            local Old = table.find(Picks, Each.Key)
+            if Old then table.remove(Picks, Old) end
+            local At = table.find(Picks, Item.Key) or (#Picks + 1)
+            table.insert(Picks, At, Each.Key)
+        end
+    end
+    SaveConfiguration()
+end
+
+---- Third Sea quests (ChatDialogue 2026-11-20: ขั้น = _G.CheckQuestProgressClient(ชื่อ), ปุ่ม = EtcFunction("AddQuestProgress",
+---- { QuestProgressName, QuestChapter }) คุยที่ NPC) ----
+-- จ่ายเบลี / เพชร / ส่งของ = ต้องเปิดสวิตช์ยอมจ่ายในหน้า Items ก่อน (ค่าเริ่มต้นปิด)
+-- ขั้นที่ hub ทำเองไม่ได้ (ปริศนา, ด่านทดสอบในดันเจียน, คืน Blood Moon) = บอกให้ทำเองตามข้อความเกม
+
+Library:AddLanguage("th", {
+    ["Pay Beli For Quests"] = "ยอมจ่ายเบลีให้เควส",
+    ["Pay Gems For Quests"] = "ยอมจ่ายเพชรให้เควส",
+    ["Hand In Materials"] = "ยอมส่งวัตถุดิบให้เควส",
+    ["Quest steps that cost Beli / gems / materials wait until these are on"] = "ขั้นที่เสียเบลี / เพชร / วัตถุดิบ รอจนเปิดสวิตช์เหล่านี้",
+})
+
+function Items.QuestTalk(Item, Npc, Name, Chapter, Label)
+    local Part = workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild(Npc)
+    if not (Part and Part:IsA("BasePart")) then
+        Items.Say(Item, ("%s is not in this server"):format(Npc))
+        return nil
+    end
+    Items.Say(Item, Label)
+    local _, Root = Game.Character()
+    if Root and (Root.Position - Part.Position).Magnitude < 12 and os.clock() - (Item.QuestAt or -1e9) > 8 then
+        Item.QuestAt = os.clock()
+        local Remote = Game.Remote("Functions", "EtcFunction")
+        task.spawn(pcall, Remote.InvokeServer, Remote, "AddQuestProgress", { QuestProgressName = Name, QuestChapter = Chapter })
+    end
+    return { Stand = Part.Position + Vector3.new(0, 0, 5) }
+end
+
+-- เงื่อนไขจ่าย: false = ยังไม่ยอม / ของไม่พอ (บอกเหตุผลแล้ว)
+function Items.QuestPay(Item, Beli, Gems, Materials)
+    local C = Config()
+    if (Beli or 0) > 0 and not C.QuestPayBeli then Items.Say(Item, "Turn on Pay Beli For Quests ($" .. Game.Format(Beli) .. ")") return false end
+    if (Gems or 0) > 0 and not C.QuestPayGems then Items.Say(Item, ("Turn on Pay Gems For Quests (%d gems)"):format(Gems)) return false end
+    if Materials and next(Materials) and not C.QuestHandIn then Items.Say(Item, "Turn on Hand In Materials") return false end
+    if (Beli or 0) > 0 and not Items.NeedBeli(Item, Beli) then return false end
+    if (Gems or 0) > 0 and not Items.NeedGem(Item, Gems) then return false end
+    return true
+end
+
+-- ของที่ยังขาด -> แผนไปหา (ดรอป / คราฟ) / ครบ = nil
+function Items.Collect(Item, Needs)
+    for _, Need in ipairs(Needs) do
+        local Have = Items.Count(Need[1])
+        if Have < Need[2] then
+            -- ไม่ย้ายทะเลเอง (เควสชุดนี้อยู่ทะเล 3 ทั้งหมด - dry run เคยพาไปทะเล 2 เพราะตาราง FuryTentacle = 2)
+            return Items.Obtain(Item, Need[1], ("%s %d/%d"):format(Need[1], Have, Need[2]), false) or { }
+        end
+    end
+    return nil
+end
+
+-- มอนที่ชื่อขึ้นต้นด้วยคำนี้ (ชื่อจริงมี [Lv. N] ต่อท้าย และไม่มีใน LootConfigs - เกิดเฉพาะตอนถือเควส)
+function Items.KillLike(Item, Prefix, Label)
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Model.Name:sub(1, #Prefix) == Prefix and Game.MobRoot(Model) then return Items.Kill(Item, Model.Name, Label) end
+        end
+    end
+    Items.Say(Item, Label .. " - waiting for them to spawn")
+    return nil
+end
+
+local function NeedTable(Needs)
+    local Out = { }
+    for _, Need in ipairs(Needs) do Out[Need[1]] = Need[2] end
+    return Out
+end
+
+Items.Add({
+    Key = "Trickster", Name = "Trickster", Group = "Melee", Source = "Quest",
+    Desc = "10 Trickshards (Chaos Kraken tentacles) to TricksterNPC, then $25,000,000 (Third Sea)",
+    Owned = function() return Items.Awake("Trickster") end,
+    Check = function() return Items.InSea(3) end,
+    Step = function(Item)
+        local Progress = Items.Progress("Trickster")
+        if Progress == 1 then
+            if not Items.QuestPay(Item, 25000000) then return nil end
+            return Items.QuestTalk(Item, "TricksterNPC", "Trickster", 1, "Buying Trickster")
+        end
+        local Plan = Items.Collect(Item, { { "Trickshard", 10 } })
+        if Plan then return Plan.Stand and Plan or nil end
+        if not Items.QuestPay(Item, 0, 0, { Trickshard = 10 }) then return nil end
+        return Items.QuestTalk(Item, "TricksterNPC", "Trickster", 1, "Handing in 10 Trickshards")
+    end,
+})
+
+Items.Add({
+    Key = "Striker", Name = "Striker", Group = "Melee", Source = "Quest",
+    Desc = "Tiki Taka: Bomb Fruit, fish (Pebblefish 10, Lunafin 10, Solray 5, Longtooth 2, Sapphire Razer 1), then $20,202,020 + 20 gems",
+    Owned = function() return Items.Awake("Striker") or (Items.Progress("Striker") or 0) >= 8 end,
+    Check = function() return Items.InSea(3) end,
+    Step = function(Item)
+        local Progress = Items.Progress("Striker")
+        if not Progress or Progress == 0 then return Items.QuestTalk(Item, "Tiki Taka", "Striker", 1, "Starting Striker") end
+        if Progress < 5 then
+            -- ขั้น 2-4 = หาผลระเบิด: เอา Bomb Fruit ออกจากคลังแล้วถือไปให้
+            if not (LocalPlayer.Backpack:FindFirstChild("BombFruit") or (LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("BombFruit"))) then
+                local Ok, Store = pcall(function() return HttpService:JSONDecode(Game.Stat("FruitStore")) end)
+                if not (Ok and (tonumber(Store.BombFruit) or 0) > 0) then Items.Say(Item, "Need a Bomb Fruit in your fruit storage") return nil end
+                if not Config().QuestHandIn then Items.Say(Item, "Turn on Hand In Materials (gives a Bomb Fruit)") return nil end
+                local Event = Game.Remote("Events", "CollectFruit")
+                if os.clock() - (Item.FruitAt or -1e9) > 10 then Item.FruitAt = os.clock() pcall(Event.FireServer, Event, "BombFruit") end
+            end
+            return Items.QuestTalk(Item, "Tiki Taka", "Striker", 5, "Bringing the Bomb Fruit to Tiki Taka")
+        end
+        if Progress == 6 then
+            local Needs = { { "Pebblefish", 10 }, { "Lunafin", 10 }, { "Solray", 5 }, { "Longtooth", 2 }, { "Sapphire Razer", 1 } }
+            for _, Need in ipairs(Needs) do
+                if Items.Count(Need[1]) < Need[2] then
+                    Items.Say(Item, ("Fishing for %s %d/%d (turn on Auto Fishing)"):format(Need[1], Items.Count(Need[1]), Need[2]))
+                    return nil
+                end
+            end
+            if not Items.QuestPay(Item, 0, 0, NeedTable(Needs)) then return nil end
+            return Items.QuestTalk(Item, "Tiki Taka", "Striker", 6, "Handing in the fish")
+        end
+        if Progress == 7 then
+            if not Items.QuestPay(Item, 20202020, 20) then return nil end
+            return Items.QuestTalk(Item, "Tiki Taka", "Striker", 7, "Buying Striker")
+        end
+        return nil
+    end,
+})
+
+Items.Add({
+    Key = "GaleFist", Name = "Gale Fist", Group = "Melee", Source = "Quest",
+    Desc = "Thalric on Gale Island (Lv. 4500): Trial of the Wind, then $48,500,000 + 250 gems",
+    Owned = function() return Items.Awake("Gale Fist") or (Items.Progress("Gale Fist Quest") or 0) >= 81 end,
+    Check = function()
+        if Game.Level() < 4500 then return "Need Lv. 4500" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        local Progress = Items.Progress("Gale Fist Quest")
+        if not Progress or Progress == 0 then return Items.QuestTalk(Item, "Thalric", "Gale Fist Quest", 1, "Starting the Trial of the Wind") end
+        if Progress < 80 then Items.Say(Item, ("Trial of the Wind %d%% - finish it on Gale Island"):format(math.floor(Progress / 80 * 100))) return nil end
+        if not Items.QuestPay(Item, 48500000, 250) then return nil end
+        return Items.QuestTalk(Item, "Thalric", "Gale Fist Quest", 81, "Buying Gale Fist")
+    end,
+})
+
+Items.Add({
+    Key = "JusticeFist", Name = "Justice Fist", Group = "Melee", Source = "Quest",
+    Desc = "JusticeFistNPC: beat the Abyssal Tyrant 3 times, 5 Orbs of Justice (Easy dungeon guardians), the trial, then $49,000,000",
+    Owned = function() return Items.Awake("Justice Fist") end,
+    Check = function() return Items.InSea(3) end,
+    Step = function(Item)
+        local Progress = Items.Progress("Justice Fist") or 0
+        if Progress < 3 then
+            return Items.HuntSea(Item, { SeaDragon = true }, ("Beat the Abyssal Tyrant (%d/3)"):format(Progress))
+        end
+        if Progress == 3 then return Items.QuestTalk(Item, "JusticeFistNPC", "Justice Fist", 3, "Taking the Orbs of Justice task") end
+        if Progress < 9 then Items.Say(Item, ("Orbs of Justice %d/5 - Easy dungeon final floor guardians"):format(Progress - 4)) return nil end
+        if Progress == 9 then return Items.QuestTalk(Item, "JusticeFistNPC", "Justice Fist", 9, "Starting the final trial") end
+        if Progress == 10 then Items.Say(Item, "Beat the fragment of Juste (final trial)") return nil end
+        if not Items.QuestPay(Item, 49000000) then return nil end
+        return Items.QuestTalk(Item, "JusticeFistNPC", "Justice Fist", 11, "Buying Justice Fist")
+    end,
+})
+
+Items.Add({
+    Key = "DemonV1", Name = "Demon Race", Group = "Race", Source = "Quest",
+    Desc = "Human only: beat 10 Imprisoned Angels, then 100 Angellic's Feather + $5,000,000 at DemonRaceNPC",
+    Owned = function() return Items.Awake("DemonV1") or Items.Race() == "Demon" end,
+    Check = function()
+        if Items.Race() ~= "Human" and not Items.Awake("DemonV1") then return "Human race only" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        if Items.Awake("Demon V1") or Items.Awake("DemonV1") then
+            return Items.QuestTalk(Item, "DemonRaceNPC", "Change Race to Demon", 11, "Changing race to Demon")
+        end
+        local Progress = Items.Progress("Demon V1") or 0
+        if Progress == 0 then return Items.QuestTalk(Item, "DemonRaceNPC", "Demon V1", 1, "Starting Demon V1") end
+        if Progress < 11 then return Items.KillLike(Item, "Imprisoned Angel", ("Imprisoned Angels %d/10"):format(Progress - 1)) end
+        local Plan = Items.Collect(Item, { { "Angellic's Feather", 100 } })
+        if Plan then return Plan.Stand and Plan or nil end
+        if not Items.QuestPay(Item, 5000000, 0, { ["Angellic's Feather"] = 100 }) then return nil end
+        return Items.QuestTalk(Item, "DemonRaceNPC", "Demon V1", 11, "Paying for the Demon race")
+    end,
+})
+
+Items.Add({
+    Key = "DemonV2", Name = "Demon V2", Group = "Race", Source = "Quest",
+    Desc = "Demon: beat 10 Imprisoned Demons, then 150 Angellic's Feather + $7,000,000",
+    Owned = function() return Items.Awake("DemonV2") end,
+    Check = function()
+        if Items.Race() ~= "Demon" then return "Demon race only" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        local Progress = Items.Progress("Demon V2") or 0
+        if Progress == 0 then return Items.QuestTalk(Item, "DemonRaceNPC", "Demon V2", 1, "Starting Demon V2") end
+        if Progress < 11 then return Items.KillLike(Item, "Imprisoned Demon", ("Imprisoned Demons %d/10"):format(Progress - 1)) end
+        local Plan = Items.Collect(Item, { { "Angellic's Feather", 150 } })
+        if Plan then return Plan.Stand and Plan or nil end
+        if not Items.QuestPay(Item, 7000000, 0, { ["Angellic's Feather"] = 150 }) then return nil end
+        return Items.QuestTalk(Item, "DemonRaceNPC", "Demon V2", 11, "Paying for Demon V2")
+    end,
+})
+
+Items.Add({
+    Key = "SeaBeastV2", Name = "Sea Beast V2", Group = "Race", Source = "Quest",
+    Desc = "Sea Beast: 50 Sea Artifact, 25 Coral, 10 Shark's Fin, 5 Pearl, 1 Aqua Gem at SeaBeastRaceNPC",
+    Owned = function() return Items.Awake("Sea BeastV2") end,
+    Check = function()
+        if Items.Race() ~= "Sea Beast" then return "Sea Beast race only (puzzle at SeaBeastRaceNPC)" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        local Steps = { { "Sea Artifact", 50 }, { "Coral", 25 }, { "Shark's Fin", 10 }, { "Pearl", 5 }, { "Aqua Gem", 1 } }
+        local Progress = Items.Progress("Sea Beast V2") or 0
+        local Need = Steps[Progress + 1]
+        if not Need then return nil end
+        local Plan = Items.Collect(Item, { Need })
+        if Plan then return Plan.Stand and Plan or nil end
+        if not Items.QuestPay(Item, 0, 0, { [Need[1]] = Need[2] }) then return nil end
+        return Items.QuestTalk(Item, "SeaBeastRaceNPC", "Sea Beast V2", Progress + 1, ("Handing in %d %s"):format(Need[2], Need[1]))
+    end,
+})
+
+-- Race V3 (Thalric บนเกาะ Gale, Lv. 4500, ต้องมี V2 ของเผ่าตัวเอง) - เริ่ม / รับพลังได้ ขั้นกลางทำเอง
+Items.RaceV3 = {
+    Human = { "Human V3", 1, 6, "Seek the five Heartroot Gems" },
+    Fish = { "Fish V3", 1, 4, "Beat Morzareth" },
+    Sky = { "Angel V3", 1, 2, "Beat Caltherion" },
+    ["Sea Beast"] = { "Sea BeastV3", 1, 3, "Beat Ravthus in the dungeon" },
+    Mink = { "MinkV3", 1, 3, "Hunt the beast, solve the puzzle, 10 Void Core" },
+    Demon = { "Demon V3", 1, 2, "Endure the trial" },
+}
+Items.Add({
+    Key = "RaceV3", Name = "Race V3", Group = "Race", Source = "Quest",
+    Desc = "Thalric on Gale Island (Lv. 4500, race V2 first): starts your race's V3 and claims it at the end",
+    Owned = function() return Items.G("IsRaceV3Client") and true or false end,
+    Check = function()
+        if Game.Level() < 4500 then return "Need Lv. 4500" end
+        if not Items.RaceV3[Items.Race() or ""] then return "No V3 for this race" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        local Info = Items.RaceV3[Items.Race()]
+        local Progress = Items.Progress(Info[1]) or 0
+        if Progress == 0 then return Items.QuestTalk(Item, "Thalric", Info[1], Info[2], "Starting " .. Info[1]) end
+        if Progress >= Info[3] then return Items.QuestTalk(Item, "Thalric", Info[1], Info[3], "Claiming " .. Info[1]) end
+        Items.Say(Item, ("%s step %d: %s"):format(Info[1], Progress, Info[4]))
+        return nil
+    end,
+})
+
+Items.Add({
+    Key = "SaberV2", Name = "Saber V2", Group = "Sword", Source = "Quest",
+    Desc = "SaberV2NPC (Unearthly Guardian): Kraken's Cache + 5 Aqua Gem",
+    Owned = function() return Items.Awake("Saber V2") or Items.Awake("SaberV2") end,
+    Check = function()
+        if not Items.Has("Saber") then return "Need Saber first" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        local Plan = Items.Collect(Item, { { "Kraken's Cache", 1 }, { "Aqua Gem", 5 } })
+        if Plan then return Plan.Stand and Plan or nil end
+        if not Items.QuestPay(Item, 0, 0, { ["Kraken's Cache"] = 1, ["Aqua Gem"] = 5 }) then return nil end
+        return Items.Deliver(Item, "SaberV2NPC", nil, nil, "Handing Kraken's Cache + 5 Aqua Gem to SaberV2NPC")
+    end,
+})
+
+Items.Add({
+    Key = "BloodmoonTwins", Name = "Bloodmoon Twins", Group = "Sword", Source = "Quest",
+    Desc = "Hell Sword + Ethereal: spirit / Medium tests and 100 Blood Moon monkeys, then $22,500,000 at the Medium",
+    Owned = function() return Items.Has("Bloodmoon Twins") end,
+    Check = function()
+        if not (Items.Has("Hell Sword") and Items.Has("Ethereal")) then return "Need Hell Sword and Ethereal" end
+        return Items.InSea(3)
+    end,
+    Step = function(Item)
+        local Progress = Items.Progress("Bloodmoon Twins Quest") or 0
+        if Progress == 0 then return Items.QuestTalk(Item, "BTQuest1", "Bloodmoon Twins Quest", 1, "Starting Bloodmoon Twins") end
+        if Progress ~= 7 then
+            Items.Say(Item, ("Bloodmoon Twins step %d - spirit / Medium tests and Blood Moon night by hand"):format(Progress))
+            return nil
+        end
+        if not Items.QuestPay(Item, 22500000) then return nil end
+        local Part = workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild("BTQuest2")
+        local _, Root = Game.Character()
+        if Part and Root and (Root.Position - Part.Position).Magnitude < 12 and os.clock() - (Item.QuestAt or -1e9) > 8 then
+            Item.QuestAt = os.clock()
+            local Remote = Game.Remote("Functions", "EtcFunction")
+            task.spawn(pcall, Remote.InvokeServer, Remote, "Buy Bloodmoon Twins", { Price = 22500000 })
+        end
+        Items.Say(Item, "Buying Bloodmoon Twins")
+        return Part and { Stand = Part.Position + Vector3.new(0, 0, 5) } or nil
+    end,
+})
+
+---- Item Finder: ดาบ / Accessory ทุกชิ้นที่เกมมีแหล่ง (SwordList / AccessoriesList + LootConfigs + CraftList) ----
+--
+-- แหล่ง = มอนเควส (ทะเลตามเลเวลเควส <2250 = 1, <4000 = 2, ที่เหลือ = 3) / บอส Rare-Summon (Second Sea) / บอสทะเล /
+--         หีบ Sea King (SK_) - Hydra (HD_) / ที่เหลือ (บอสดันเจี้ยน T1-T5 ฯลฯ) = ตีเฉพาะตอนโผล่ในทะเลนี้
+-- คราฟ = EtcFunction "SpecialShopGui" { GuiName = "CraftingUI2", CraftWith = NPC } แล้ว Functions.CraftSword /
+--        CraftAccessory (ชื่อ, "CraftingUI2") (จาก LocalScript ของ CraftingUI2 วัดสด 2026-11-15)
+-- ลำดับ: ของที่ได้ในทะเลนี้ก่อน (บอสยังไม่เกิด = ข้ามไปชิ้นอื่นก่อน) -> ไม่มีเลยค่อยย้ายทะเล
+Items.SourceSea = {
+    ["King Samurai [Lv. 3500]"] = 2, ["Expert Swordman [Lv. 3000]"] = 2, ["Ms. Mother [Lv. 7500]"] = 2, ["Dragon [Lv. 5000]"] = 2,
+    ["Serpent_FirstSea"] = 1, ["Serpent_SecondSea"] = 2, ["Serpent_ThirdSea"] = 3,
+    ["SeaDragon"] = 2, ["FuryTentacle"] = 2, ["Sea King"] = 2, ["Skull King_SecondSea"] = 2,
+    ["Monster [Lv. 2500]"] = 1,
+    ["ThirdSeaDragon"] = 3, ["Eldritch Crab"] = 3,
+    -- Third Sea (วัดสด 2026-11-15): บอสโลก + หีบ Depth King ระดับ T1..T5 (True Muramasa 1/2/3/7.5/15%)
+    ["Bushido Ape [Lv. 5000]"] = 3, ["Pteranodon [Lv. 12500]"] = 3, ["Chaos Crab [Lv. 10000]"] = 3,
+    ["Ashen Talon [Lv. 10000]"] = 3, ["Craberno [Lv. 15000]"] = 3,
+    T1 = 3, T2 = 3, T3 = 3, T4 = 3, T5 = 3,
+}
+Items.SourceModel = {
+    ["Serpent_FirstSea"] = "Serpent", ["Serpent_SecondSea"] = "Serpent", ["Serpent_ThirdSea"] = "Serpent",
+    ["Sea King"] = "SeaKing", ["Skull King_SecondSea"] = "Skull King", ["Eldritch Crab"] = "ThirdSeaEldritch Crab",
+}
+
+function Items.Loot()
+    return Game.Require(Chest:FindFirstChild("Assets") and Chest.Assets:FindFirstChild("Modules")
+        and Chest.Assets.Modules:FindFirstChild("EntityLoot") and Chest.Assets.Modules.EntityLoot:FindFirstChild("LootConfigs")) or { }
+end
+
+function Items.QuestMobs()
+    if Items.QuestMobCache then return Items.QuestMobCache end
+    local Set = { }
+    for _, Data in pairs(Game.Module("QuestManager") or { }) do
+        if type(Data) == "table" and type(Data.Mob) == "string" and tonumber(Data.Level) and not Data.DailyQuest then
+            Set[Data.Mob] = math.min(Set[Data.Mob] or math.huge, tonumber(Data.Level))
+        end
+    end
+    Items.QuestMobCache = Set
+    return Set
+end
+
+function Items.SeaOf(Mob)
+    if Items.SourceSea[Mob] then return Items.SourceSea[Mob] end
+    local Head = Mob:sub(1, 3)
+    if Head == "HD_" or Head == "SK_" then return 2 end
+    local Level = Items.QuestMobs()[Mob]
+    if Level then return Level < 2250 and 1 or Level < 4000 and 2 or 3 end
+    return nil
+end
+
+function Items.SourceLabel(Mob)
+    local Head = Mob:sub(1, 3)
+    if Head == "HD_" then return "Hydra chest" end
+    if Head == "SK_" then return "Sea King chest" end
+    if Mob:match("^T%d$") then return "Depth King chest " .. Mob end
+    if Mob == "Monster [Lv. 2500]" then return "Orc Lord" end
+    return Boss.Display(Items.SourceModel[Mob] or Mob)
+end
+
+-- มอน/บอสตัวนี้อยู่ในทะเลนี้ไหม (ทะเลไม่รู้ = ดูว่าโผล่อยู่ตอนนี้)
+function Items.Present(Mob)
+    local Model = Items.SourceModel[Mob] or Mob
+    return Game.FindMob({ [Model] = true }) ~= nil or Boss.Exists(Model)
+end
+
+function Items.AllSources(Name)
+    local List = { }
+    for Mob, Drops in pairs(Items.Loot()) do
+        if type(Drops) == "table" then
+            for _, Drop in pairs(Drops) do
+                if type(Drop) == "table" and Drop.ItemName == Name then
+                    table.insert(List, { Mob = Mob, Chance = tonumber(Drop.Chance) or 0, Sea = Items.SeaOf(Mob) })
+                end
+            end
+        end
+    end
+    table.sort(List, function(A, B) return A.Chance > B.Chance end)
+    return List
+end
+
+-- แผนตีแหล่งเดียว (ต้องอยู่ทะเลเดียวกันแล้ว) / Plan.Wait = เป้ายังไม่เกิด (รอได้ แต่หาอย่างอื่นทำก่อน)
+-- Depth King (Third Sea): เกิดตามเวลาที่ workspace.Areas.DepthKingLocation (attr Text = ตัวนับของเซิร์ฟนี้)
+-- ตายแล้วดรอปหีบ T1..T5 (tag ChestReward) -> ตีให้ตาย แล้วเก็บหีบ (Boss.IslandChest เดินชน)
+Items.DepthName = "Depth King"
+function Items.DepthKing(Item, Label)
+    Items.WantChest, Items.WantDepth = os.clock(), os.clock()
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Model.Name:find(Items.DepthName, 1, true) and Game.MobRoot(Model) then
+                Items.Say(Item, "Fighting Depth King - " .. Label)
+                return { Target = Model, Sea = true }
+            end
+        end
+    end
+    local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
+    local Text = Area and Area:GetAttribute("Text")
+    Items.Say(Item, ("%s - Depth King spawns in %s"):format(Label, tostring(Text or "?")))
+    local Left = Boss.TimerSeconds(Text)
+    -- ใกล้เกิด (≤ 2 นาที) หรือขึ้นข้อความอื่น (ออกแล้ว) = ไปรอที่จุดเกิด / ยังนาน = รอแบบ Wait (ให้ Items ทำอย่างอื่น / ย้ายเซิร์ฟ)
+    if Area and (not Left or Left <= 120) then return { Stand = Area.Position + Vector3.new(0, 60, 0) } end
+    return { Wait = true }
+end
+
+function Items.DepthSoon()
+    local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
+    local Left = Area and Boss.TimerSeconds(Area:GetAttribute("Text"))
+    return Area ~= nil and (not Left or Left <= (tonumber(Config().SeaEventHopMinutes) or 5) * 60)
+end
+
+function Items.FromSource(Item, Source, Label)
+    local Mob, Head = Source.Mob, Source.Mob:sub(1, 3)
+    if Mob:match("^T%d$") then return Items.DepthKing(Item, Label) end
+    if Head == "HD_" or Head == "SK_" then
+        local Keys = Head == "HD_" and { HydraSeaKing = true } or { SeaKing = true }
+        Items.WantChest = os.clock()
+        local Plan = Items.HuntSea(Item, Keys, Label, nil)
+        if Plan and not Plan.Target then Plan.Wait = true end
+        return Plan
+    end
+    for _, Quest in ipairs(Game.QuestList()) do
+        if Quest.Mob == Mob then
+            Items.Say(Item, Label)
+            return { Mobs = { [Mob] = true }, Npc = Quest.Npc }
+        end
+    end
+    local Model = Items.SourceModel[Mob] or Mob
+    if Model == "SeaKing" or Model == "HydraSeaKing" then
+        local Plan = Items.HuntSea(Item, { [Model] = true }, Label, nil)
+        if Plan and not Plan.Target then Plan.Wait = true end
+        return Plan
+    end
+    local Present = Items.Present(Mob)
+    -- Orc Lord (Monster [Lv. 2500]) = ใช้ Twilight's Orb (Shadow Master ดรอป) เรียกที่ NPC SummonOrcLord (First Sea)
+    if Model == "Monster [Lv. 2500]" and not Present then
+        if Items.Count("Twilight's Orb") < 1 then return Items.Obtain(Item, "Twilight's Orb", Label .. " - Twilight's Orb") end
+        Items.Say(Item, "Summoning Orc Lord")
+        return Items.Talk("SummonOrcLord", true, 30)
+    end
+    local Plan = Items.Kill(Item, Model, Label)
+    if Plan and not Present and not Boss.Summons[Model] then Plan.Wait = true end
+    return Plan
+end
+
+function Items.Travel(Item, Index)
+    if Index == 3 and not Sea.HasThirdSea() then
+        Items.Say(Item, "Needs Third Sea (Auto Sea 3)")
+        return nil
+    end
+    if Sea.Go(Index, 60) then Items.Say(Item, "Traveling to " .. Sea.Names[Index]) end
+    return nil
+end
+
+-- ของ 1 ชิ้นจากดรอป: แหล่งในทะเลนี้ก่อน / Travel = ไม่มีในทะเลนี้ย้ายไปทะเลที่มี (คืน Far = ทะเลที่ต้องไป)
+function Items.Obtain(Item, Name, Label, Travel)
+    local Here, Far, Waiting, Local = Sea.Current(), nil, nil, nil
+    local Sources = Items.AllSources(Name)
+    for _, Source in ipairs(Sources) do
+        -- บอสที่อยู่ในเซิร์ฟนี้ตอนนี้ = ตีได้เลย แม้ตารางทะเลจะบอกทะเลอื่น (Chaos Kraken / Abyssal Tyrant มีทั้งทะเล 2 และ 3)
+        if Source.Sea == Here or Items.Present(Source.Mob) then
+            local Text = ("%s: %s (%s%%)"):format(Label, Items.SourceLabel(Source.Mob), tostring(Source.Chance))
+            local Plan = Items.FromSource(Item, Source, Text)
+            if Plan and not Plan.Wait then return Plan end
+            Waiting, Local = Waiting or Plan, Local or Source
+        elseif Source.Sea and not Far then
+            Far = Source.Sea
+        end
+    end
+    if Waiting then return Waiting end
+    if #Sources == 0 then
+        local Data = (Game.Module("MaterialList") or { })[Name]
+        local Recipe = type(Data) == "table" and Data.CraftList
+        if type(Recipe) == "table" and Recipe.CraftWith and Name ~= Items.Crafting then
+            Items.Crafting = Name
+            local Ok, Plan = pcall(Items.Craft, Item, Name, Recipe, "Material", Travel)
+            Items.Crafting = nil
+            if Ok and Plan then return Plan end
+            if Ok then Items.Say(Item, ("%s: craft at %s (not in this sea)"):format(Label, Recipe.CraftWith)) return nil end
+        end
+    end
+    if Travel and Far then return Items.Travel(Item, Far) end
+    if Local then
+        Items.WaitAt = os.clock()
+        Items.Say(Item, ("%s: waiting for %s"):format(Label, Items.SourceLabel(Local.Mob)))
+    elseif #Sources == 0 then
+        Items.Say(Item, Label .. ": no drop source")
+    elseif Far then
+        Items.Say(Item, ("%s: drops in %s"):format(Label, Sea.Names[Far]))
+    else
+        Items.Say(Item, ("%s: drops from %s (not here now)"):format(Label, Items.SourceLabel(Sources[1].Mob)))
+    end
+    return nil
+end
+
+function Items.Count(Name)
+    local Count = Boss.MaterialCount(Name)
+    if Count > 0 then return Count end
+    return tonumber(Game.Stat(Name)) or 0
+end
+
+-- คราฟ: หาวัตถุดิบให้ครบ (ดรอป) แล้วไปคราฟที่ NPC / NPC ไม่อยู่ทะเลนี้ = nil
+-- วัตถุดิบคราฟ (MaterialList[ชื่อ].CraftList เช่น Rotten Handle ที่ Undead Carpenter) = CraftMaterial(ชื่อ, "CraftingUI2", จำนวน)
+Items.CraftRemote = { Accessory = "CraftAccessory", Material = "CraftMaterial" }
+function Items.Craft(Item, Name, Recipe, Kind, Travel)
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    local Part = AllNPC and AllNPC:FindFirstChild(Recipe.CraftWith or "")
+    if not (Part and Part:IsA("BasePart")) then return nil end
+    for Material, Need in pairs(Recipe.MaterialNeed or { }) do
+        local Have = Items.Count(Material)
+        if Have < Need then
+            return Items.Obtain(Item, Material, ("%s %d/%d"):format(Material, Have, Need), Travel)
+        end
+    end
+    Items.Say(Item, ("Crafting %s at %s"):format(Items.Display[Name] or Name, Recipe.CraftWith))
+    local _, Root = Game.Character()
+    if Root and (Root.Position - Part.Position).Magnitude < 12 and os.clock() - (Items.CraftAt or -1e9) > 15 then
+        Items.CraftAt = os.clock()
+        task.spawn(function()
+            local Etc = Game.Remote("Functions", "EtcFunction")
+            local Craft = Game.Remote("Functions", Items.CraftRemote[Kind] or "CraftSword")
+            if not (Etc and Craft) then return end
+            pcall(Etc.InvokeServer, Etc, "SpecialShopGui", { GuiName = "CraftingUI2", CraftWith = Recipe.CraftWith })
+            task.wait(1)
+            if Kind == "Material" then
+                pcall(Craft.InvokeServer, Craft, Name, "CraftingUI2", 1)
+            else
+                pcall(Craft.InvokeServer, Craft, Name, "CraftingUI2")
+            end
+            task.wait(0.5)
+            local Gui = LocalPlayer.PlayerGui:FindFirstChild("CraftingUI2")
+            if Gui then Gui:Destroy() end
+        end)
+    end
+    return { Stand = Part.Position }
+end
+
+-- รายการของที่หาได้ (มีดรอปหรือสูตรคราฟ) -> เพิ่มเป็น Item ให้เลือกในหน้าต่าง Items (Key = "Sword:<ชื่อ>")
+-- ไม่รวมหมัด (SwordList มีหมัดปนอยู่ = มีช่อง FightingStyle) / ชื่อซ้ำกับสายเควส (Muramasa) = ใช้สายเควส
+Items.Kinds = {
+    Sword = { Module = "SwordList", Folder = "Inventory" },
+    Accessory = { Module = "AccessoriesList", Folder = "Accessories" },
+}
+Items.Ranks = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythical = 6, Exotic = 7, Limited = 8 }
+
+function Items.Owns(Kind, Name)
+    local Folder = LocalPlayer:FindFirstChild(Items.Kinds[Kind].Folder)
+    return Folder and Folder:FindFirstChild(Name) ~= nil or false
+end
+
+-- รูปของจากข้อมูลเกม (SwordList / AccessoriesList .Image)
+function Items.ImageOf(Name)
+    for _, Module in ipairs({ "SwordList", "AccessoriesList" }) do
+        local Data = (Game.Module(Module) or { })[Name]
+        if type(Data) == "table" and type(Data.Image) == "string" then return Data.Image end
+    end
+    return nil
+end
+
+function Items.TierOf(Name)
+    for _, Module in ipairs({ "SwordList", "AccessoriesList" }) do
+        local Data = (Game.Module(Module) or { })[Name]
+        if type(Data) == "table" and type(Data.Tier) == "string" then return Data.Tier end
+    end
+    return nil
+end
+
+-- แหล่งที่โชว์บนการ์ด: คราฟ = NPC / ดรอป = แหล่งที่โอกาสสูงสุด
+function Items.SourceText(Name, Recipe)
+    if Recipe then return "Craft · " .. tostring(Recipe.CraftWith) end
+    local Best = Items.AllSources(Name)[1]
+    if not Best then return "" end
+    return ("%s · %s%%"):format(Items.SourceLabel(Best.Mob), tostring(Best.Chance))
+end
+
+function Items.GetEntry(Item, Travel)
+    local Plan = Item.Recipe and Items.Craft(Item, Item.Art, Item.Recipe, Item.Kind, Travel) or nil
+    if Plan then return Plan end
+    if Item.Recipe and #Items.AllSources(Item.Art) == 0 then
+        Items.Say(Item, ("Craft at %s (not in this sea)"):format(tostring(Item.Recipe.CraftWith)))
+        return nil
+    end
+    return Items.Obtain(Item, Item.Art, Item.Name, Travel)
+end
+
+function Items.BuildFinder()
+    if Items.FinderBuilt then return end
+    local Loot = Items.Loot()
+    local Dropped = { }
+    for _, Drops in pairs(Loot) do
+        if type(Drops) == "table" then
+            for _, Drop in pairs(Drops) do
+                if type(Drop) == "table" and type(Drop.ItemName) == "string" then Dropped[Drop.ItemName] = true end
+            end
+        end
+    end
+    if next(Dropped) == nil then return end
+    local Taken = { }
+    for _, Item in ipairs(Items.List) do Taken[Item.Name] = true end
+    for Kind, Info in pairs(Items.Kinds) do
+        for Name, Data in pairs(Game.Module(Info.Module) or { }) do
+            if type(Data) == "table" and Data.Tier and Data.FightingStyle == nil and Name ~= "None" then
+                local Recipe = type(Data.CraftList) == "table" and Data.CraftList or nil
+                local Label = Items.Display[Name] or Name
+                if (Recipe or Dropped[Name]) and not Taken[Label] then
+                    Items.Add({
+                        Key = Kind .. ":" .. Name, Name = Label, Group = Kind, Kind = Kind, Finder = true,
+                        Art = Name, Tier = Data.Tier, Recipe = Recipe, Source = Items.SourceText(Name, Recipe),
+                        Owned = function() return Items.Owns(Kind, Name) end,
+                        Step = Items.GetEntry,
+                    })
+                end
+            end
+        end
+    end
+    Items.FinderBuilt = true
+
+    -- ค่าเก่า (ปุ่มแยกแต่ละสาย / ช่องเลือก Finder) -> รายการเลือกใหม่
+    local Old = Config()
+    local Picks, Moved = Items.Picks(), false
+    for Key, On in pairs(type(Old.ItemQuests) == "table" and Old.ItemQuests or { }) do
+        if On == true and Items.ByKey[Key] and not table.find(Picks, Key) then table.insert(Picks, Key) Moved = true end
+    end
+    for Kind, Field in pairs({ Sword = "FindSword", Accessory = "FindAccessory" }) do
+        for _, Label in ipairs(type(Old[Field]) == "table" and Old[Field] or { }) do
+            for _, Item in ipairs(Items.List) do
+                if Item.Kind == Kind and Item.Name == Label and not table.find(Picks, Item.Key) then table.insert(Picks, Item.Key) Moved = true end
+            end
+        end
+    end
+    if Old.ItemQuests or Old.FindSword or Old.FindAccessory then
+        if Moved then Old.ItemAuto = true end
+        Old.ItemQuests, Old.FindSword, Old.FindAccessory = nil, nil, nil
+        SaveConfiguration()
+    end
+end
+
+-- รูป/ระดับของสายเควส (ใช้รูปของชิ้นหลัก)
+Items.ArtOf = {
+    Muramasa = "Muramasa", MuramasaV2 = "Muramasa", Kioru = "Kioru", NightBladeV2 = "Night Blade",
+    AethyaIBladeV2 = "Phoenix Blade", ATKV2 = "Authentic Triple Katana",
+    BuyDarkLeg = "DarkLeg", BuyCyborg = "Cyborg", BuyDragonClaw = "DragonClaw", BuyElectro = "Electro", BuyWaterStyle = "WaterStyle",
+    DarkLegV2 = "DarkLeg", CyborgV2 = "Cyborg", DragonClawV2 = "DragonClaw", ElectroV2 = "Electro", WaterStyleV2 = "WaterStyle",
+    DarkLegV3 = "DarkLeg", CyborgV3 = "Cyborg", DragonClawV3 = "DragonClaw", ElectroV3 = "Electro",
+}
+for _, Item in ipairs(Items.List) do
+    if not Item.Finder then
+        Item.Art = Item.Art or Items.ArtOf[Item.Key]
+        Item.Source = Item.Source or (Item.Key:sub(1, 3) == "Buy" and "Shop" or "Quest")
+    end
+end
+
+---- Auto Dungeon ----
+--
+-- วัดสด 2026-11-15 (Sea 2 Lavahold Prison): ยืนบนแท่น workspace.Dungeon (BillboardGui "1/6 (ชื่อ) | 13s") -> นับถอยหลังจบ
+-- = เข้าดัน (เซิร์ฟเดิม ห้องที่ ~19948, 15911, 19955) / มีคนเล่นอยู่ = "Dungeon in progress" รอจนจบ
+-- ในดัน: Character attr InDungeon / มอน workspace.MOB / ReplicatedStorage attr DungeonFloor 1-5 -> 6 = จบ
+-- (DungeonClearUI โชว์เวลา + รางวัล แล้วส่งกลับข้างแท่น) / ตาย = ออกจากดัน
+-- ยืนรอบเป้า 8 studs (Orbit) โดน ~250 ดาเมจ/วิ / ลอยเหนือหัวเป้า 15-35 studs ไม่โดนเลย (มอนตีถึงแค่ใกล้ตัว)
+-- Firelord (floor 4) ยิงไกลได้ >2,700 studs; Auto Dodge ถอยเมื่อสกิลเริ่ม
+-- ตายที่ floor 5 (วัดสด 4/5 รอบ): ระลอกบอส (Volcanus / Lightbane / Darkbane + Gunner 5) ยิงไกล ~2k/วิ ->
+-- ตัวที่ไม่ได้อยู่ใต้เราใช้สกิลไกล (Shadowbane DoT 598 ถี่ๆ / Lightbane ~5k/วิ) = ตีบอสก่อนเสมอ /
+-- รอบที่รอด = เข้าระลอกบอสตอนเลือดเต็ม -> เหลือมอนตัวสุดท้าย (ระลอกถัดไปเกิดตอนมันตาย) = ลอยเหนือหัวพักจน
+-- เลือด >= 90% (ไม่โดนตีระหว่างพัก ไม่งั้นฆ่าเลย)
+-- ชื่อดันต่อทะเล (GateWorld / MapFrame ของเกม) / Sea 3 โหวตความยากตอนประตูนับถอยหลัง (ชื่อห้องตาม Spectrum)
+-- จำนวนเคลียร์ต่อทะเล = MainGui ProfilePage 1stDungeon/2ndDungeon/3rdDungeon.DataText (ข้อมูลเกม)
+-- Race V3 = SkillAction:InvokeServer("RC") (MobileMove.LocalScript ActivateRaceV3, คูลดาวน์ 60 วิ, มีเมื่อ _G.IsRaceV3Client)
+local Dungeon = {
+    Height = 20, Clears = 0, Runs = 0, Deaths = 0, Retreats = 0, RestHp = 0.9, RestMax = 150, RestMinLeft = 300, SafeMax = 180,
+    Names = { "Forgotten Prison", "Lavahold Prison", "The Warden's Domain" },
+    Difficulties = { "Easy", "Normal", "Hard" },
+    Rooms = { Easy = "The Warden's Domain", Normal = "Thunder Ruins", Hard = "Crustacean Cataclysm" },
+    ProfileRows = { "1stDungeon", "2ndDungeon", "3rdDungeon" },
+    BusyHopLeft = 120, RaceCooldown = 60,
+}
+
+function Dungeon.LowHp()
+    return math.clamp(tonumber(Config().DungeonLowHp) or 65, 5, 95) / 100
+end
+function Dungeon.ResumeHp()
+    local Low = Dungeon.LowHp()
+    if Config().DungeonResumeOn == false then return math.min(Low + 0.05, 1) end
+    return math.max(math.clamp(tonumber(Config().DungeonResume) or 90, 10, 100) / 100, Low + 0.01)
+end
+
+-- จำนวนเคลียร์ของบัญชีต่อทะเล (หน้าโปรไฟล์ของเกม)
+function Dungeon.ProfileClears(Index)
+    local Ok, Value = pcall(function()
+        local Row = LocalPlayer.PlayerGui.MainGui.StarterFrame.StatsFrame.ProfilePage.ScrollingFrame[Dungeon.ProfileRows[Index]]
+        return Row.DataText.Text
+    end)
+    return Ok and tostring(Value) or "-"
+end
+
+function Dungeon.RaceV3Ready()
+    local Env = getrenv and getrenv()._G
+    if not (Env and Env.IsRaceV3Client) then return false end
+    if Env.Cooldowns and Env.Cooldowns.RACEAWAKEN then return false end
+    return os.clock() - (Dungeon.RaceAt or -1e9) >= Dungeon.RaceCooldown
+end
+function Dungeon.UseRaceV3()
+    if not (Config().DungeonRaceV3 ~= false and Dungeon.RaceV3Ready()) then return false end
+    local Remote = Game.Remote("Functions", "SkillAction")
+    if not Remote then return false end
+    Dungeon.RaceAt = os.clock()
+    task.spawn(function() pcall(function() Remote:InvokeServer("RC") end) end)
+    Library:Notify("Valkyrie Hub", "Auto Dungeon: low health - Race V3 awakened", 4)
+    return true
+end
+
+function Dungeon.Pad()
+    local Pad = workspace:FindFirstChild("Dungeon")
+    return Pad and Pad:IsA("BasePart") and Pad:FindFirstChildOfClass("BillboardGui") and Pad or nil
+end
+
+function Dungeon.Inside()
+    local Character = LocalPlayer.Character
+    return Character and Character:GetAttribute("InDungeon") == true or false
+end
+
+function Dungeon.PadText()
+    local Pad = Dungeon.Pad()
+    local Gui = Pad and Pad:FindFirstChildOfClass("BillboardGui")
+    local Label = Gui and Gui:FindFirstChild("TextLabel")
+    local Time = Gui and Gui:FindFirstChild("Time")
+    return Label and Label.Text or "", Time and Time.Text or ""
+end
+
+-- บอส (attr Boss จาก CreateEnemy) ก่อน แล้วค่อยตัวใกล้สุด / นับตัวที่ยังไม่ตาย
+function Dungeon.Target(From)
+    local Folder = workspace:FindFirstChild("MOB")
+    if not Folder then return nil, 0 end
+    local Best, BestDistance, BestBoss, Count
+    Count = 0
+    for _, Model in ipairs(Folder:GetChildren()) do
+        local Root = Game.MobRoot(Model)
+        if Root then
+            Count = Count + 1
+            local Boss = Model:GetAttribute("Boss") ~= nil
+            local Distance = (Root.Position - From).Magnitude
+            if not Best or (Boss and not BestBoss) or (Boss == BestBoss and Distance < BestDistance) then
+                Best, BestDistance, BestBoss = Model, Distance, Boss
+            end
+        end
+    end
+    return Best, Count
+end
+
+-- เวลาที่เหลือ (วิ) จาก DungeonUI TIMER "mm:ss"
+function Dungeon.TimeLeft()
+    local Gui = LocalPlayer.PlayerGui:FindFirstChild("DungeonUI")
+    local Frame = Gui and Gui:FindFirstChild("TimeFrame", true)
+    local Label = Frame and Frame:FindFirstChild("TextLabel")
+    local Minutes, Seconds = tostring(Label and Label.Text or ""):match("(%d+):(%d+)")
+    return Minutes and tonumber(Minutes) * 60 + tonumber(Seconds) or nil
+end
+
+function Dungeon.Ready(Character, Humanoid)
+    if Humanoid.Health / math.max(Humanoid.MaxHealth, 1) < Dungeon.RestHp then return false end
+    return true
+end
+
+-- Plan.Find ของ Farm (ทุก 0.2 วิ): nil = ค้างตำแหน่ง (พัก / ห้องว่าง)
+function Dungeon.Find(From)
+    local Target, Count = Dungeon.Target(From)
+    local Floor = ReplicatedStorage:GetAttribute("DungeonFloor")
+    -- ชั้นใหม่ / ระลอกใหม่ (floor 5 มีหลายระลอก) = พักได้อีกครั้ง
+    if Dungeon.RestFloor ~= Floor or Count > 1 then
+        Dungeon.RestFloor, Dungeon.RestSince, Dungeon.RestDone = Floor, nil, false
+    end
+    local Character = LocalPlayer.Character
+    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+    if Config().DungeonSafeMode and Humanoid and Humanoid.Health > 0 then
+        local Ratio = Humanoid.Health / math.max(Humanoid.MaxHealth, 1)
+        if Dungeon.SafeFloor ~= Floor then Dungeon.SafeFloor, Dungeon.SafeBlockedUntil = Floor, nil end
+        -- ถอยแล้วยังโดนตีต่อ (วัดสด 2026-11-16: floor 5 Pirate Gunner ยิงถึง 9.3k studs / floor 4 Firelord หยุดตี)
+        -- = ถอยไร้ผล ยืนเฉยรอตาย -> กลับไปตีต่อ (Auto Dodge เปิด Ken ตอนเลือดต่ำ) ไม่ถอยซ้ำ 45 วิ / จนขึ้นชั้นใหม่
+        local HitsAway = 0
+        for _, At in ipairs(Dungeon.Safing and Dungeon.HitTimes or { }) do
+            if At > Dungeon.SafeSince + 3 then HitsAway = HitsAway + 1 end
+        end
+        if Dungeon.Safing and HitsAway >= 3 then
+            Dungeon.Safing, Dungeon.SafeSince, Dungeon.SafePosition = false, nil, nil
+            if Farm.Plan then Farm.Plan.SafePosition = nil end
+            Farm.HoldAt = nil
+            Dungeon.SafeBlockedUntil = os.clock() + 45
+        end
+        -- ถอยอยู่ + เลือดถึงเกณฑ์กลับ = กลับไปสู้ (เดิมเช็คแค่ตอนไม่ได้ถอย = ไม่เคยกลับ ค้างจนครบ SafeMax)
+        if Dungeon.Safing and Ratio >= Dungeon.ResumeHp() then
+            Dungeon.Safing, Dungeon.SafeSince, Dungeon.SafePosition = false, nil, nil
+            if Farm.Plan then Farm.Plan.SafePosition = nil end
+            Farm.HoldAt = nil
+        end
+        -- เลือดต่ำ: Race V3 พร้อม = ปลุกแล้วสู้ต่อ / ไม่มี = ถอย
+        local Low = not Dungeon.Safing and Ratio <= Dungeon.LowHp() and os.clock() >= (Dungeon.SafeBlockedUntil or 0)
+        if Low and Dungeon.UseRaceV3() then Low = false end
+        if Dungeon.Safing or Low then
+            local StartingSafe = not Dungeon.Safing
+            if StartingSafe then Dungeon.Retreats = Dungeon.Retreats + 1 end
+            Dungeon.Safing = true
+            Dungeon.SafeSince = Dungeon.SafeSince or os.clock()
+            local _, Root = Game.Character()
+            if StartingSafe and Root then
+                local Direction = Target and Game.MobRoot(Target)
+                -- Dungeon bosses can hit from 2,700+ studs; retreat well above their range.
+                local Offset = Vector3.new(0, 4800, 0)
+                if Direction then
+                    local Delta = Root.Position - Direction.Position
+                    Delta = Vector3.new(Delta.X, 0, Delta.Z)
+                    if Delta.Magnitude <= 1 then
+                        local Right = Direction.CFrame.RightVector
+                        Delta = Vector3.new(Right.X, 0, Right.Z)
+                    end
+                    if Delta.Magnitude <= 1 then Delta = Vector3.new(1, 0, 0) end
+                    Offset += Delta.Unit * 8000
+                end
+                Dungeon.SafePosition = Root.Position + Offset
+            end
+            if Farm.Plan then Farm.Plan.SafePosition = Dungeon.SafePosition end
+            Dungeon.Resting = false
+            if os.clock() - Dungeon.SafeSince >= Dungeon.SafeMax then
+                local Set = Library.SetFlags and Library.SetFlags["KLAutoDungeon"]
+                if Set then pcall(Set, false) end
+                Config().AutoDungeon = false
+                SaveConfiguration()
+                Dungeon.Safing = false
+                Library:Notify("Valkyrie Hub", "Dungeon Safe Mode: health did not recover; Auto Dungeon stopped", 10)
+            end
+            return nil
+        end
+    end
+    -- บอสตัวสุดท้ายตีเราอยู่ดี (พักไม่ได้) = ฆ่าเลย
+    if Target and Count == 1 and Target:GetAttribute("Boss") == nil and not Dungeon.RestDone and Humanoid then
+        local Left = Dungeon.TimeLeft()
+        if Dungeon.Ready(Character, Humanoid) or (Left and Left < Dungeon.RestMinLeft)
+            or (Dungeon.RestSince and os.clock() - Dungeon.RestSince > Dungeon.RestMax)
+            or (Dungeon.RestSince and (Dungeon.HitAt or 0) > Dungeon.RestSince + 1) then
+            Dungeon.RestDone, Dungeon.Resting = true, false
+        else
+            Dungeon.RestSince = Dungeon.RestSince or os.clock()
+            Dungeon.Resting = true
+            return nil
+        end
+    end
+    Dungeon.Resting = false
+    return Target
+end
+
+-- เวลาโดนตีล่าสุด (พักแล้วโดนตี = เลิกพัก ฆ่าเลย)
+function Dungeon.WatchHits(Humanoid)
+    if Dungeon.Watched == Humanoid then return end
+    Dungeon.Watched = Humanoid
+    -- ตายในดัน = นับตาย / Stop On Death เปิด = ปิด Auto Dungeon (ตัวละครยังไม่แกร่งพอ ไม่วนเข้าไปตายซ้ำ)
+    TrackConnection(Humanoid.Died:Connect(function()
+        if not (Config().AutoDungeon and Dungeon.Inside()) then return end
+        Dungeon.Deaths = Dungeon.Deaths + 1
+        Dungeon.Safing, Dungeon.SafeSince, Dungeon.SafePosition = false, nil, nil
+        if Config().DungeonStopOnDeath == false then
+            Library:Notify("Valkyrie Hub", ("Auto Dungeon: died on floor %s - re-entering"):format(tostring(ReplicatedStorage:GetAttribute("DungeonFloor"))), 6)
+            return
+        end
+        local Set = Library.SetFlags and Library.SetFlags["KLAutoDungeon"]
+        if Set then pcall(Set, false) end
+        Config().AutoDungeon = false
+        SaveConfiguration()
+        Library:Notify("Valkyrie Hub", ("Auto Dungeon: died on floor %s - turned off (character too weak for this dungeon)"):format(tostring(ReplicatedStorage:GetAttribute("DungeonFloor"))), 10)
+    end))
+    local Last = Humanoid.Health
+    TrackConnection(Humanoid.HealthChanged:Connect(function(Value)
+        if Value < Last - 50 then
+            Dungeon.HitAt = os.clock()
+            Dungeon.HitTimes = Dungeon.HitTimes or { }
+            table.insert(Dungeon.HitTimes, Dungeon.HitAt)
+            if #Dungeon.HitTimes > 20 then table.remove(Dungeon.HitTimes, 1) end
+        end
+        Last = Value
+    end))
+end
+
+-- จบดัน: DungeonClearUI (Time: mm:ss) โผล่ครั้งเดียวต่อรอบ
+function Dungeon.WatchClear()
+    if Dungeon.ClearConnection then return end
+    Dungeon.ClearConnection = TrackConnection(LocalPlayer.PlayerGui.ChildAdded:Connect(function(Gui)
+        if Gui.Name ~= "DungeonClearUI" or not Config().AutoDungeon then return end
+        task.wait(1)
+        local Time = Gui:FindFirstChild("TimeLabel", true)
+        Dungeon.Clears = Dungeon.Clears + 1
+        Library:Notify("Valkyrie Hub", ("Dungeon cleared (%s) - run #%d"):format(Time and Time.Text or "?", Dungeon.Clears), 6)
+    end))
+end
+
+Dungeon.Options = {
+    "First Sea - Forgotten Prison",
+    "Second Sea - Lavahold Prison",
+    "Third Sea - The Warden's Domain",
+}
+function Dungeon.OptionForSea(SeaName)
+    return Dungeon.Options[table.find(Sea.Names, SeaName) or 2]
+end
+function Dungeon.SelectedSea()
+    local Index = table.find(Dungeon.Options, Config().DungeonSea)
+    if Index then return Index end -- config may already store the visible location name
+    return table.find(Sea.Names, Config().DungeonSea) or 2 -- migrate previous sea-name setting
+end
+
+function Dungeon.Travel()
+    local Wanted = Dungeon.SelectedSea()
+    if Sea.Current() == Wanted then return false end
+    Sea.Say("Auto Dungeon: traveling to " .. Sea.Names[Wanted])
+    if os.clock() - (Dungeon.TravelAt or -1e9) >= 30 then
+        Dungeon.TravelAt = os.clock()
+        Sea.Teleport(Wanted, true)
+    end
+    return true
+end
+
+function Dungeon.Fight(Character, Humanoid)
+    pcall(Dungeon.WatchHits, Humanoid)
+    local Floor = tonumber(ReplicatedStorage:GetAttribute("DungeonFloor")) or 0
+    Sea.Say(Dungeon.Safing and ("Auto Dungeon: floor %d/5 - safe retreat, healing"):format(math.clamp(Floor, 1, 5))
+        or Dungeon.Resting and ("Auto Dungeon: floor %d/5 - healing before the next wave"):format(math.clamp(Floor, 1, 5))
+        or ("Auto Dungeon: floor %d/5"):format(math.clamp(Floor, 1, 5)))
+    return { Find = Dungeon.Find, Above = Dungeon.Height, Hold = true, SafePosition = Dungeon.SafePosition }
+end
+
+-- โหวตความยาก (วัดสด 2026-11-17): นับถอยหลังแท่นจบ -> server ใส่ ScreenGui "ChooseMap" (DUNGEON SELECTION 10 วิ,
+-- ปุ่ม MapFrame.Easy/Normal/Hard - Sea 1/2 มีแค่ Easy) / กดปุ่ม = Functions.SelectDungeon:InvokeServer(<ชื่อปุ่ม>)
+-- คืนตารางคะแนนโหวต / เรียกก่อน GUI โผล่ = ไม่มีผล
+function Dungeon.WatchVote()
+    if Dungeon.VoteConnection then return end
+    Dungeon.VoteConnection = TrackConnection(LocalPlayer.PlayerGui.ChildAdded:Connect(function(Gui)
+        if Gui.Name ~= "ChooseMap" or not Config().AutoDungeon then return end
+        task.spawn(function()
+            local Want = Config().DungeonDifficulty or "Easy"
+            local Frame = Gui:WaitForChild("ChooseMapFrame", 3)
+            local Maps = Frame and Frame:WaitForChild("MapFrame", 3)
+            task.wait(0.4)
+            local Button = Maps and Maps:FindFirstChild(Want)
+            if not (Button and Button:IsA("GuiButton") and Button.Visible) then Want = "Easy" end
+            local Remote = Game.Remote("Functions", "SelectDungeon")
+            for _ = 1, 3 do
+                if not (Remote and Gui.Parent) then return end
+                local Ok, Votes = pcall(function() return Remote:InvokeServer(Want) end)
+                if Ok and Votes then
+                    Dungeon.Voted = Want
+                    return
+                end
+                task.wait(1)
+            end
+        end)
+    end))
+end
+
+-- ห้องที่กำลังเล่น: เกมสร้าง workspace.Island["(Real) <Easy|Normal|Hard> Dungeon"] จาก PeodizEvent("Dungeon", {Difficulty})
+function Dungeon.RunDifficulty()
+    local Island = workspace:FindFirstChild("Island")
+    for _, Model in ipairs(Island and Island:GetChildren() or { }) do
+        local Key = Model.Name:match("^%(Real%) (%a+) Dungeon$")
+        if Key then return Key end
+    end
+    return nil
+end
+
+-- แท่นตอนมีคนเล่น: TextLabel "Dungeon in progress..." / Time "Dungeon will end in mm:ss!" (วัดสด Sea 3 2026-11-17)
+function Dungeon.BusyLeft()
+    local Text, Time = Dungeon.PadText()
+    if not Text:find("in progress") then return nil end
+    local Minutes, Seconds = Time:match("(%d+):(%d+)")
+    return Minutes and tonumber(Minutes) * 60 + tonumber(Seconds) or 0
+end
+
+function Dungeon.Join()
+    local Pad = Dungeon.Pad()
+    if not Pad then
+        Sea.Say("Auto Dungeon: dungeon pad unavailable in " .. Sea.Names[Sea.Current()])
+        return { }
+    end
+    local Text, Time = Dungeon.PadText()
+    local Left = Dungeon.BusyLeft()
+    if Left then
+        if Config().DungeonHopBusy and Left > Dungeon.BusyHopLeft then
+            Sea.Say(("Auto Dungeon: run in progress (%s left) - hopping server"):format(Time:match("%d+:%d+") or "?"))
+            pcall(Boss.Hop, "Dungeon in use - hopping server")
+        else
+            Sea.Say(("Auto Dungeon: another run is in progress (%s) - waiting at the pad"):format(Time:match("%d+:%d+") or "?"))
+        end
+    else
+        Sea.Say(("Auto Dungeon: standing on the pad %s"):format(Time))
+    end
+    -- แท่น CanCollide = false หนา 1: ต้องให้ขาซ้อนกับแท่น (Root สูงกว่ากลางแท่น ~3) ไม่งั้น server ไม่นับคนยืน
+    return { Stand = Pad.Position }
+end
+
+-- ออกจากดันไปตีบอส: บอสที่เลือกในหมวดเหล่านี้เกิด = ปล่อยให้ Farm ไปตี (มอนในดันยังตีโดนทุกที่ กลับมาเองเมื่อบอสหมด)
+Dungeon.LeaveKinds = { "Halloween", "SeaEvent", "SeaBoss", "Rare", "Galleon" }
+function Dungeon.BossOut(From)
+    if not Config().DungeonLeaveForBoss then return nil end
+    for _, Key in ipairs(Dungeon.LeaveKinds) do
+        local Kind = Boss.ByKey[Key]
+        if Kind and Config()[Kind.Toggle] then
+            local Model = Boss.PickKind(Kind, From)
+            if Model then return Model end
+        end
+    end
+    return nil
+end
+
+-- คืน false = ปล่อยให้ Farm ตีบอส (ไม่ตั้งแผนอื่น)
+function Dungeon.Step()
+    if not Config().AutoDungeon then return nil end
+    pcall(Dungeon.WatchClear)
+    pcall(Dungeon.WatchVote)
+    local Character, Root = Game.Character()
+    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+    if not (Root and Humanoid and Humanoid.Health > 0) then return { } end
+
+    local Inside = Dungeon.Inside()
+    if Inside and not Dungeon.WasInside then
+        Dungeon.Runs = Dungeon.Runs + 1
+        Dungeon.RunStart = os.clock()
+    end
+    Dungeon.WasInside = Inside
+
+    local Out = Dungeon.BossOut(Root.Position)
+    if Out then
+        Sea.Say(("Auto Dungeon: %s spawned - fighting it first"):format(Boss.Display(Out.Name)))
+        return false
+    end
+    if Inside then
+        return Dungeon.Fight(Character, Humanoid)
+    end
+    if Dungeon.Travel() then return { } end
+    return Dungeon.Join()
+end
+
+-- ลูปเดียวตั้งแผนให้ Farm: Auto Dungeon -> Auto Sea 2/3 -> Items
+function Sea.Start()
+    if Sea.Running then return end
+    Sea.Running = true
+    task.spawn(function()
+        while Alive() and (Config().AutoDungeon or Config().AutoSea2 or Config().AutoSea3 or Items.AnyOn() or Config().AutoBounty
+            or (Extra and Extra.AnyOn())) do
+            local Ok, Plan = pcall(function()
+                local Run = Dungeon.Step()
+                if Run == false then return nil end
+                return Run or Sea.Step() or Items.Step() or (Pvp and Pvp.Step()) or (Extra and Extra.Step())
+            end)
+            if not Ok then
+                warn("[ValkyrieHub] Auto Sea: " .. tostring(Plan))
+                Plan = nil
+            end
+            Farm.Plan = Plan or nil
+            if not Farm.Running then Farm.Chest = Boss.ChestTarget() end
+            pcall(Farm.Refresh)
+            task.wait(1)
+        end
+        Sea.Running = false
+        Farm.Plan = nil
+        pcall(Farm.Refresh)
+    end)
+end
+Systems.Sea = { Stop = function() Farm.Plan = nil end }
+
+local SeaSection = MainPage:Section({ Name = "Sea", Icon = "anchor", Side = 1 })
+
+for _, Each in ipairs({
+    { "Auto Sea 2", "AutoSea2", "Lv. 2250+ in First Sea: kill Seasoned Fishman for the Map, hand it in and travel to Second Sea" },
+    { "Auto Sea 3", "AutoSea3", "Lv. 4000+: farm the materials, craft Heart of Sea, beat the Kraken Tentacles and travel to Third Sea" },
+}) do
+    SeaSection:Toggle({
+        Name = Each[1],
+        Description = Each[3],
+        Flag = "KL" .. Each[2],
+        Default = Config()[Each[2]],
+        Seperator = Each[2] == "AutoSea3",
+        Callback = function(Value)
+            Config()[Each[2]] = Value
+            SaveConfiguration()
+            Sea.Said = nil
+            if Value then Sea.Start() end
+        end
+    })
+end
+
+SeaSection:Dropdown({
+    Name = "Select Sea",
+    Flag = "KLSelectSea",
+    Items = Sea.Names,
+    KeepOrder = true,
+    Default = Config().SelectSea,
+    Seperator = false,
+    Callback = function(Value)
+        if type(Value) ~= "string" or Value == "" then return end
+        Config().SelectSea = Value
+        SaveConfiguration()
+    end
+})
+
+SeaSection:Button({
+    Name = "Travel To Sea",
+    Callback = function()
+        local Index = table.find(Sea.Names, Config().SelectSea) or 1
+        if Index == Sea.Current() then
+            Library:Notify("Valkyrie Hub", "You are already in " .. Sea.Names[Index], 4)
+            return
+        end
+        Sea.Teleport(Index)
+    end
+})
+
+---- Dungeon ----
+
+local DungeonSection = DungeonPage:Section({ Name = "Personal Dungeon Mode", Icon = "castle", Side = 1 })
+
+-- สถานะ: ประตู / ชั้น / เวลา / เคลียร์ / รอบ / ตาย / ถอย + จำนวนเคลียร์ของบัญชีต่อทะเล (หน้าโปรไฟล์เกม)
+local DungeonStatus = DungeonSection:Label("-", false)
+local DungeonCounts = DungeonSection:Label("-", true)
+function Dungeon.StatusText()
+    local Tr = Library.Tr or function(Text) return Text end
+    local Door
+    if Dungeon.Inside() then
+        Door = Tr("Inside the dungeon")
+    elseif not Dungeon.Pad() then
+        Door = Tr("No dungeon in this sea")
+    else
+        local Text, Time = Dungeon.PadText()
+        local Left = Dungeon.BusyLeft()
+        if Left then
+            Door = ("%s %s"):format(Tr("Run in progress"), Time:match("%d+:%d+") or "")
+        else
+            Door = ("%s %s  %s %s"):format(Tr("Door open"), Time, Tr("Players"), Text:match("%d+/%d+") or "0/6")
+        end
+    end
+    local Floor = tonumber(ReplicatedStorage:GetAttribute("DungeonFloor"))
+    local Left = Dungeon.Inside() and Dungeon.TimeLeft()
+    local Running = Dungeon.Inside() and Dungeon.RunDifficulty()
+    local Room = Sea.Current() == 3 and Dungeon.Rooms[Running or Config().DungeonDifficulty or "Easy"] or Dungeon.Names[Sea.Current()] or "-"
+    return ('<font color="#9aa0a6">%s</font>  %s\n%s %s   %s %s   %s %d   %s %d   %s %d   %s %d'):format(
+        Room, Door,
+        Tr("Floor"), Dungeon.Inside() and Floor and ("%d/5"):format(math.clamp(Floor, 1, 5)) or "-",
+        Tr("Time"), Left and ("%d:%02d"):format(Left // 60, Left % 60) or "-",
+        Tr("Clears"), Dungeon.Clears, Tr("Runs"), Dungeon.Runs, Tr("Deaths"), Dungeon.Deaths, Tr("Retreats"), Dungeon.Retreats)
+end
+function Dungeon.CountsText()
+    local Tr = Library.Tr or function(Text) return Text end
+    local Parts = { }
+    for Index, Name in ipairs(Dungeon.Names) do
+        table.insert(Parts, ("%s %s"):format(Name, Dungeon.ProfileClears(Index)))
+    end
+    return Tr("Total clears") .. ": " .. table.concat(Parts, "  ·  ")
+end
+task.spawn(function()
+    while Alive() do
+        pcall(function()
+            DungeonStatus:SetRichText(Dungeon.StatusText())
+            DungeonCounts:SetText(Dungeon.CountsText())
+        end)
+        task.wait(1)
+    end
+end)
+
+DungeonSection:Dropdown({
+    Name = "Dungeon Location",
+    Description = "Travel to the selected sea and repeat its dungeon",
+    Flag = "KLDungeonSea",
+    Items = Dungeon.Options,
+    KeepOrder = true,
+    Default = Dungeon.OptionForSea(Config().DungeonSea),
+    Callback = function(Value)
+        local Index = table.find(Dungeon.Options, Value)
+        if not Index then return end
+        Config().DungeonSea = Sea.Names[Index]
+        SaveConfiguration()
+        Sea.Said = nil
+    end
+})
+
+Dungeon.DifficultyOptions = { }
+for _, Key in ipairs(Dungeon.Difficulties) do
+    table.insert(Dungeon.DifficultyOptions, Key .. " - " .. Dungeon.Rooms[Key])
+end
+DungeonSection:Dropdown({
+    Name = "Dungeon Difficulty",
+    Description = "Third Sea only: the mode Auto Dungeon votes for while the door counts down",
+    Flag = "KLDungeonDifficulty",
+    Items = Dungeon.DifficultyOptions,
+    KeepOrder = true,
+    Default = Dungeon.DifficultyOptions[table.find(Dungeon.Difficulties, Config().DungeonDifficulty) or 1],
+    Callback = function(Value)
+        local Index = table.find(Dungeon.DifficultyOptions, Value)
+        if not Index then return end
+        Config().DungeonDifficulty = Dungeon.Difficulties[Index]
+        SaveConfiguration()
+    end
+})
+
+DungeonSection:Toggle({
+    Name = "Auto Dungeon",
+    Description = "Stand on the dungeon pad, clear all 5 floors and the warden, then enter again",
+    Flag = "KLAutoDungeon",
+    Default = Config().AutoDungeon,
+    Seperator = true,
+    Callback = function(Value)
+        Config().AutoDungeon = Value
+        SaveConfiguration()
+        Sea.Said = nil
+        if Value then Sea.Start() end
+        Farm.Refresh()
+    end
+})
+
+for _, Each in ipairs({
+    { "Leave Dungeon For Bosses", "DungeonLeaveForBoss", "When a picked Jack o lantern, sea event, sea boss, galleon or rare boss spawns: fight it, then come back" },
+    { "Hop When Dungeon Busy", "DungeonHopBusy", "Another run is in progress with more than 2 minutes left: hop to a quieter server" },
+    { "Stop On Death", "DungeonStopOnDeath", "Turn Auto Dungeon off after dying in the dungeon (off = count the death and enter again)" },
+}) do
+    DungeonSection:Toggle({
+        Name = Each[1],
+        Description = Each[3],
+        Flag = "KL" .. Each[2],
+        Default = Config()[Each[2]],
+        Seperator = false,
+        Callback = function(Value)
+            Config()[Each[2]] = Value
+            SaveConfiguration()
+            Sea.Said = nil
+        end
+    })
+end
+
+DungeonSection:Button({
+    Name = "Travel To Door",
+    Callback = function()
+        local Wanted = Dungeon.SelectedSea()
+        if Sea.Current() ~= Wanted then
+            Library:Notify("Valkyrie Hub", "Traveling to " .. Sea.Names[Wanted], 4)
+            Sea.Teleport(Wanted)
+            return
+        end
+        local Pad = Dungeon.Pad()
+        local _, Root = Game.Character()
+        if not (Pad and Root) then
+            Library:Notify("Valkyrie Hub", "Dungeon pad unavailable in " .. Sea.Names[Sea.Current()], 4)
+            return
+        end
+        Root.CFrame = CFrame.new(Pad.Position + Vector3.new(0, 3, 0))
+        Root.AssemblyLinearVelocity = Vector3.zero
+    end
+})
+
+local DungeonHealthSection = DungeonPage:Section({ Name = "Dungeon Health", Icon = "heart", Side = 2 })
+
+DungeonHealthSection:Toggle({
+    Name = "Dungeon Safe Mode",
+    Description = "Below Low Health: awaken Race V3 if ready, otherwise retreat until Resume Health (off = never retreat, fight on)",
+    Flag = "KLDungeonSafeMode",
+    Default = Config().DungeonSafeMode,
+    Seperator = true,
+    Callback = function(Value)
+        Config().DungeonSafeMode = Value
+        if not Value then
+            Dungeon.Safing, Dungeon.SafeSince, Dungeon.SafePosition = false, nil, nil
+            if Farm.Plan then Farm.Plan.SafePosition = nil end
+            Farm.HoldAt = nil
+        end
+        SaveConfiguration()
+    end
+})
+
+DungeonHealthSection:Slider({
+    Name = "Low Health",
+    Description = "Health % that triggers Race V3 or the retreat",
+    Flag = "KLDungeonLowHp",
+    Min = 5,
+    Max = 95,
+    Default = Config().DungeonLowHp,
+    Suffix = "%",
+    Callback = function(Value)
+        Config().DungeonLowHp = Value
+        SaveConfiguration()
+    end
+})
+
+DungeonHealthSection:Toggle({
+    Name = "Use Resume Health",
+    Description = "Off = go back to fighting as soon as health is 5% above Low Health",
+    Flag = "KLDungeonResumeOn",
+    Default = Config().DungeonResumeOn,
+    Seperator = false,
+    Callback = function(Value)
+        Config().DungeonResumeOn = Value
+        SaveConfiguration()
+    end
+})
+
+DungeonHealthSection:Slider({
+    Name = "Resume Health",
+    Description = "After retreating, go back to fighting at this health %",
+    Flag = "KLDungeonResume",
+    Min = 10,
+    Max = 100,
+    Default = Config().DungeonResume,
+    Suffix = "%",
+    Callback = function(Value)
+        Config().DungeonResume = Value
+        SaveConfiguration()
+    end
+})
+
+DungeonHealthSection:Toggle({
+    Name = "Race V3 At Low Health",
+    Description = "Awaken Race V3 (60s cooldown) at Low Health instead of retreating, if your race has V3",
+    Flag = "KLDungeonRaceV3",
+    Default = Config().DungeonRaceV3,
+    Seperator = false,
+    Callback = function(Value)
+        Config().DungeonRaceV3 = Value
+        SaveConfiguration()
+    end
+})
+
+---- Farm Mob ----
+
+local MobSection = MainPage:Section({ Name = "Farm Mob", Icon = "crosshair", Side = 2 })
+
+MobSection:Toggle({
+    Name = "Auto Farm Mob",
+    Description = "Kill the selected mobs without taking quests (Auto Farm Level goes first)",
+    Flag = "KLAutoFarmMob",
+    Default = Config().AutoFarmMob,
+    Seperator = true,
+    Callback = function(Value)
+        Config().AutoFarmMob = Value
+        SaveConfiguration()
+        Farm.Refresh()
+    end
+})
+
+local MobDropdown = MobSection:Dropdown({
+    Name = "Mobs",
+    Description = "Mobs and bosses to farm (nearest first, no quest)",
+    Flag = "KLFarmMobs",
+    Items = Game.MobNames(),
+    KeepOrder = true,
+    Default = Config().FarmMobs,
+    Multi = true,
+    Callback = function(Value)
+        Config().FarmMobs = Value
+        SaveConfiguration()
+    end
+})
+
+-- รายชื่อมอนอัปเดตเอง (บอสเกิดใหม่ / ตัวที่โหลดทีหลัง) - refresh เฉพาะตอนมีชื่อใหม่
+task.spawn(function()
+    local Count = #Game.MobNames()
+    while Alive() do
+        task.wait(10)
+        local Names = Game.MobNames()
+        if #Names ~= Count then
+            Count = #Names
+            pcall(function() MobDropdown:Refresh(Names, Config().FarmMobs) end)
+        end
+    end
+end)
+
+---- ============ หน้าต่างแยก (Popup แบบ AA: แถบข้าง + กล่องเนื้อหา) ============ ----
+
+local DC = {
+    Line = Color3.fromRGB(255, 255, 255),
+    Text = Color3.fromRGB(244, 244, 245),
+    Muted = Color3.fromRGB(161, 161, 170),
+    Dim = Color3.fromRGB(113, 113, 122),
+    Good = Color3.fromRGB(74, 222, 128),
+    Font = Font.new("rbxassetid://12187365364", Enum.FontWeight.SemiBold),
+    Bold = Font.new("rbxassetid://12187365364", Enum.FontWeight.Bold),
+}
+
+local RX = {
+    Bg = Color3.fromRGB(12, 12, 14), Row = Color3.fromRGB(16, 16, 18), Raised = Color3.fromRGB(25, 25, 28), Hover = Color3.fromRGB(32, 32, 36),
+    Lift = Color3.fromRGB(42, 42, 47), Text = Color3.fromRGB(235, 235, 235),
+}
+
+local Ui = { }
+
+function Ui.Elevated(Fn)
+    task.spawn(function()
+        pcall(function() setthreadidentity(8) end)
+        pcall(Fn)
+    end)
+end
+
+function Ui.ThaiFont(Object)
+    local Family = LibraryMilenium and LibraryMilenium.thai_font_family
+    if not Family then return end
+    local Own, Thai = Object.FontFace, Font.new(Family, Enum.FontWeight.SemiBold)
+    local function Sync()
+        local Face = string.find(Object.Text, "\224[\184\185]") and Thai or Own
+        if Object.FontFace ~= Face then Object.FontFace = Face end
+    end
+    Sync()
+    Object:GetPropertyChangedSignal("Text"):Connect(Sync)
+end
+
+function Ui.New(Class, Props, Children)
+    local Object = Instance.new(Class)
+    for Key, Value in pairs(Props or { }) do
+        if Key ~= "Parent" then Object[Key] = Value end
+    end
+    if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then Ui.ThaiFont(Object) end
+    for _, Child in ipairs(Children or { }) do Child.Parent = Object end
+    if Props and Props.Parent then Object.Parent = Props.Parent end
+    return Object
+end
+
+function Ui.Tween(Object, Goal, Time)
+    game:GetService("TweenService"):Create(Object, TweenInfo.new(Time or 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), Goal):Play()
+end
+
+function Ui.Round(Radius) return Ui.New("UICorner", { CornerRadius = UDim.new(0, Radius or 8) }) end
+
+function Ui.Border(Transparency)
+    return Ui.New("UIStroke", { Color = DC.Line, Transparency = Transparency or 0.92, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+function Ui.Label(Props)
+    Props.BackgroundTransparency = 1
+    Props.FontFace = Props.FontFace or DC.Font
+    Props.TextColor3 = Props.TextColor3 or DC.Text
+    Props.TextSize = Props.TextSize or 13
+    Props.Text = Library.Tr(Props.Text or "")
+    Props.TextXAlignment = Props.TextXAlignment or Enum.TextXAlignment.Left
+    return Ui.New("TextLabel", Props)
+end
+
+function Ui.PageHeader(Page, Description, Action, OnAction)
+    Ui.Label({ Parent = Page, Text = Description, TextSize = 12, TextColor3 = DC.Muted, TextWrapped = true, Size = UDim2.new(1, -90, 0, 24) })
+    if Action then
+        local Button = Ui.New("TextButton", {
+            Parent = Page, AutoButtonColor = false, Text = Library.Tr(Action), FontFace = DC.Font, TextSize = 12, TextColor3 = DC.Muted,
+            BackgroundColor3 = RX.Hover, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 0), Size = UDim2.new(0, 72, 0, 24),
+        }, { Ui.Round(6), Ui.Border() })
+        Button.MouseEnter:Connect(function() Ui.Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = DC.Text }) end)
+        Button.MouseLeave:Connect(function() Ui.Tween(Button, { BackgroundColor3 = RX.Hover, TextColor3 = DC.Muted }) end)
+        Button.MouseButton1Click:Connect(OnAction)
+    end
+end
+
+function Ui.Scroller(Page, Layout, Top)
+    Top = Top or 34
+    return Ui.New("ScrollingFrame", {
+        Parent = Page, BackgroundTransparency = 1, BorderSizePixel = 0,
+        Position = UDim2.new(0, 0, 0, Top), Size = UDim2.new(1, 0, 1, -Top),
+        ScrollBarThickness = 2, ScrollBarImageColor3 = DC.Dim, ScrollBarImageTransparency = 0.3,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
+    }, { Layout, Ui.New("UIPadding", { PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 1), PaddingTop = UDim.new(0, 1) }) })
+end
+
+-- แถวตั้งค่า (หัวข้อ + คำอธิบาย ซ้าย / ตัวควบคุมขวา)
+function Ui.Rows(Page, Top)
+    local List = Ui.New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, Top or 34), Size = UDim2.new(1, 0, 1, -(Top or 34)) },
+        { Ui.New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    return function(Order, Title, Description)
+        local Frame = Ui.New("Frame", { Parent = List, LayoutOrder = Order, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -6, 0, 58) }, { Ui.Round(10), Ui.Border() })
+        Ui.Label({ Parent = Frame, Text = Title, FontFace = DC.Bold, TextSize = 13, Position = UDim2.new(0, 14, 0, 10), Size = UDim2.new(1, -270, 0, 18) })
+        Ui.Label({ Parent = Frame, Text = Description, TextSize = 11, TextColor3 = DC.Dim, TextWrapped = true, Position = UDim2.new(0, 14, 0, 29), Size = UDim2.new(1, -270, 0, 24) })
+        return Frame
+    end
+end
+
+-- OnSet(Value) = ตั้งค่าเอง (เช่นยิง toggle ใน hub ให้ตรงกัน) / ไม่ส่ง = เขียน config ตรง ๆ - คืน Render ไว้ซิงก์สด
+function Ui.Switch(Frame, Key, OnSet)
+    local Track = Ui.New("TextButton", { Parent = Frame, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Lift, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.new(0, 32, 0, 18) }, { Ui.Round(9999) })
+    local Knob = Ui.New("Frame", { Parent = Track, BackgroundColor3 = RX.Text, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(0, 14, 0, 14), Position = UDim2.new(0, 2, 0.5, 0) }, { Ui.Round(9999) })
+    local function Render()
+        local On = Config()[Key] and true or false
+        Ui.Tween(Track, { BackgroundColor3 = On and RX.Text or RX.Lift })
+        Ui.Tween(Knob, { BackgroundColor3 = On and RX.Bg or RX.Text, Position = On and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0, 2, 0.5, 0) })
+    end
+    Track.MouseButton1Click:Connect(function()
+        local Value = not Config()[Key]
+        if OnSet then
+            OnSet(Value)
+        else
+            Config()[Key] = Value
+            SaveConfiguration()
+        end
+        Render()
+    end)
+    Render()
+    return Track, Render
+end
+
+-- ปุ่มเลือกแบบแถบเลื่อน (เลือกได้ค่าเดียว) - Store = { Get, Set } ใช้ค่าในหน้าต่าง (ไม่เซฟ) แทน config
+function Ui.Segment(Frame, Key, Options, Width, Store)
+    local Get = Store and Store.Get or function() return Config()[Key] end
+    local Count = #Options
+    local Segment = Ui.New("Frame", { Parent = Frame, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0, Width or 240, 0, 30) }, { Ui.Round(8), Ui.Border() })
+    local Knob = Ui.New("Frame", { Parent = Segment, BackgroundColor3 = RX.Text, Size = UDim2.new(1 / Count, -4, 1, -4), Position = UDim2.new(0, 2, 0, 2) }, { Ui.Round(6) })
+    local Buttons = { }
+    local function Render(Instant)
+        local Current = table.find(Options, Get()) or 1
+        local Goal = { Position = UDim2.new((Current - 1) / Count, 2, 0, 2) }
+        if Instant then Knob.Position = Goal.Position else Ui.Tween(Knob, Goal, 0.2) end
+        for Index, Button in ipairs(Buttons) do
+            Ui.Tween(Button, { TextColor3 = Index == Current and RX.Bg or DC.Dim })
+        end
+    end
+    for Index, Option in ipairs(Options) do
+        local Button = Ui.New("TextButton", {
+            Parent = Segment, AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 2, Text = Library.Tr(Option),
+            FontFace = DC.Bold, TextSize = 12, TextColor3 = DC.Dim, Position = UDim2.new((Index - 1) / Count, 0, 0, 0), Size = UDim2.new(1 / Count, 0, 1, 0),
+        })
+        Buttons[Index] = Button
+        Button.MouseButton1Click:Connect(function()
+            if Store then
+                Store.Set(Option)
+            else
+                Config()[Key] = Option
+                SaveConfiguration()
+            end
+            Render()
+        end)
+    end
+    Render(true)
+    return Segment
+end
+
+local Popup = { }
+
+function Popup.Sweep()
+    local Roots = { game:GetService("CoreGui") }
+    pcall(function() if gethui and gethui() ~= Roots[1] then table.insert(Roots, gethui()) end end)
+    for _, Root in ipairs(Roots) do
+        for _, Each in ipairs(Root:GetChildren()) do
+            if Each:IsA("ScreenGui") and Each:GetAttribute("ValkyriePopup") then pcall(function() Each:Destroy() end) end
+        end
+    end
+end
+pcall(Popup.Sweep)
+
+function Popup.Build(State)
+    local Tabs = State.MakeTabs()
+    if Tabs then Popup.BuildSide(State, Tabs) end
+end
+
+function Popup.BuildSide(State, Tabs)
+    local New, Tween, Round, Label = Ui.New, Ui.Tween, Ui.Round, Ui.Label
+    local Side = State.SideWidth or 170
+    local Gui = New("ScreenGui", { Name = "\0", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = State.DisplayOrder or 50, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+    Gui:SetAttribute("ValkyriePopup", true)
+    if not pcall(function() Gui.Parent = gethui and gethui() or game:GetService("CoreGui") end) or not Gui.Parent then
+        Gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+    State.Gui = Gui
+    State.Language = LibraryMilenium.language
+    local Shade = New("TextButton", { Parent = Gui, AutoButtonColor = false, Text = "", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0) })
+    State.Shade = Shade
+    local Root = New("TextButton", { Parent = Gui, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 760, 0, 460) },
+        { Round(12), New("UIStroke", { Color = RX.Raised, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+    State.Root = Root
+    Shade.MouseButton1Click:Connect(function()
+        local Mouse = game:GetService("UserInputService"):GetMouseLocation()
+        local Min, Max = Root.AbsolutePosition, Root.AbsolutePosition + Root.AbsoluteSize
+        if Mouse.X >= Min.X and Mouse.X <= Max.X and Mouse.Y >= Min.Y and Mouse.Y <= Max.Y then return end
+        Popup.Close(State)
+    end)
+    local Scale = New("UIScale", { Parent = Root })
+    State.Scale = Scale
+    -- ขนาดตามจอ: กว้าง 92% สูง 86% ของจอ (สูงสุด 1100 x 680) / จอเล็กกว่าขั้นต่ำ 560 x 320 = ย่อทั้งหน้าต่างแทน
+    local function Fit()
+        local View = workspace.CurrentCamera.ViewportSize
+        local W = math.clamp(math.floor(View.X * 0.92), 560, 1100)
+        local H = math.clamp(math.floor(View.Y * 0.86), 320, 680)
+        Root.Size = UDim2.new(0, W, 0, H)
+        State.Fit = math.min(1, View.X * 0.96 / W, View.Y * 0.92 / H)
+        Scale.Scale = State.Fit
+    end
+    Fit()
+    TrackConnection(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(Fit))
+
+    ---- แถบข้าง ----
+    local Sidebar = New("Frame", { Parent = Root, BackgroundColor3 = RX.Row, Size = UDim2.new(0, Side, 1, 0) }, { Round(12) })
+    New("Frame", { Parent = Sidebar, BorderSizePixel = 0, BackgroundColor3 = RX.Row, Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 12, 1, 0) })
+    New("Frame", { Parent = Sidebar, BorderSizePixel = 0, BackgroundColor3 = RX.Raised, Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 1, 1, 0) })
+    local Head = New("Frame", { Parent = Sidebar, BackgroundTransparency = 1, Active = true, Size = UDim2.new(1, 0, 0, 58) })
+    Label({ Parent = Head, Text = State.Title, FontFace = DC.Bold, TextSize = 18, TextColor3 = RX.Text, Position = UDim2.new(0, 14, 0, 14), Size = UDim2.new(1, -56, 0, 20) })
+    Label({ Parent = Sidebar, Text = State.Subtitle, TextSize = 12, TextColor3 = RX.Text, TextTransparency = 0.5, TextTruncate = Enum.TextTruncate.AtEnd,
+        TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 14, 0, 35), Size = UDim2.new(1, -28, 0, 14) })
+    local Close = New("TextButton", { Parent = Sidebar, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Row, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 11), Size = UDim2.new(0, 26, 0, 26), ZIndex = 2 }, { Round(7) })
+    for _, Angle in ipairs({ 45, -45 }) do
+        New("Frame", { Parent = Close, BorderSizePixel = 0, BackgroundColor3 = RX.Text, BackgroundTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 11, 0, 2), Rotation = Angle, ZIndex = 2 }, { Round(9999) })
+    end
+    Close.MouseEnter:Connect(function() Tween(Close, { BackgroundColor3 = RX.Hover }) end)
+    Close.MouseLeave:Connect(function() Tween(Close, { BackgroundColor3 = RX.Row }) end)
+    Close.MouseButton1Click:Connect(function() Popup.Close(State) end)
+    local Dragging, From, Start
+    Head.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+            Dragging, From, Start = true, Input.Position, Root.Position
+        end
+    end)
+    TrackConnection(game:GetService("UserInputService").InputChanged:Connect(function(Input)
+        if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
+            local Delta = Input.Position - From
+            Root.Position = Start + UDim2.new(0, Delta.X, 0, Delta.Y)
+        end
+    end))
+    TrackConnection(game:GetService("UserInputService").InputEnded:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then Dragging = false end
+    end))
+
+    local List = New("ScrollingFrame", { Parent = Sidebar, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 10, 0, 66), Size = UDim2.new(1, -20, 1, -76),
+        ScrollBarThickness = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() },
+        { New("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+    ---- กล่องเนื้อหา ----
+    local Panel = New("Frame", { Parent = Root, BackgroundColor3 = RX.Row, Position = UDim2.new(0, Side + 10, 0, 10), Size = UDim2.new(1, -Side - 20, 1, -20) }, { Round(9) })
+    local Body = New("Frame", { Parent = Panel, BackgroundTransparency = 1, Position = UDim2.new(0, 14, 0, 12), Size = UDim2.new(1, -22, 1, -24) })
+
+    State.Pages, State.Tabs, State.TabTitles, State.TabIcons = { }, { }, { }, { }
+    State.Tab = State.Tab or Tabs[1][1]
+    function State.PaintTab(Name, On)
+        local Row, Title = State.Tabs[Name], State.TabTitles[Name]
+        if not (Row and Title) then return end
+        Tween(Row, { BackgroundTransparency = On and 0 or 1 })
+        Tween(Title, { TextTransparency = On and 0 or 0.45 })
+        if State.TabIcons[Name] then Tween(State.TabIcons[Name], { ImageTransparency = On and 0 or 0.45 }) end
+    end
+    -- แถบข้างบอกสถานะ (Each[3] = function -> เปิดอยู่?, จำนวนที่เกิด): จุดเขียว = หมวดเปิด / ตัวเลขขวา = บอสเกิดอยู่
+    State.Statuses = { }
+    function State.SideRender()
+        for _, Info in ipairs(State.Statuses) do
+            local Ok, On, Count = pcall(Info.Get)
+            if Ok then
+                Info.Dot.BackgroundColor3 = On and DC.Good or RX.Lift
+                Info.Count.Text = (Count and Count > 0) and tostring(Count) or ""
+            end
+        end
+    end
+    for Order, Each in ipairs(Tabs) do
+        local Name, Build = Each[1], Each[2]
+        local Row = New("TextButton", { Parent = List, LayoutOrder = Order, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34) }, { Round(8) })
+        local Indent = Each[3] and 26 or 12
+        -- Each[4] = ไอคอน (asset id) หน้าชื่อแท็บ
+        if Each[4] then
+            State.TabIcons[Name] = New("ImageLabel", { Parent = Row, BackgroundTransparency = 1, Image = "rbxassetid://" .. tostring(Each[4]), ImageColor3 = RX.Text, ImageTransparency = 0.45,
+                AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, Indent, 0.5, 0), Size = UDim2.new(0, 16, 0, 16) })
+            Indent = Indent + 24
+        end
+        local Title = Label({ Parent = Row, Text = Name, TextSize = 13, TextColor3 = RX.Text, TextTransparency = 0.45, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, Indent, 0, 0), Size = UDim2.new(1, -Indent - 34, 1, 0) })
+        if Each[3] then
+            local Dot = New("Frame", { Parent = Row, BackgroundColor3 = RX.Lift, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.new(0, 7, 0, 7) }, { Round(9999) })
+            local Count = Label({ Parent = Row, Text = "", FontFace = DC.Bold, TextSize = 11, TextColor3 = DC.Good, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0, 28, 1, 0) })
+            table.insert(State.Statuses, { Get = Each[3], Dot = Dot, Count = Count })
+        end
+        Row.MouseEnter:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundTransparency = 0.5 }) end end)
+        Row.MouseLeave:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundTransparency = 1 }) end end)
+        Row.MouseButton1Click:Connect(function() Popup.Show(State, Name) end)
+        local Page = New("Frame", { Parent = Body, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), Visible = false })
+        State.Pages[Name] = { Page = Page, Build = Build, Built = false }
+        State.Tabs[Name], State.TabTitles[Name] = Row, Title
+    end
+    State.SideRender()
+    task.spawn(function()
+        while Alive() and Gui.Parent do
+            task.wait(1)
+            if Gui.Enabled then State.SideRender() end
+        end
+    end)
+end
+
+function Popup.Show(State, Name)
+    if not (State.Pages and State.Pages[Name]) then return end
+    State.Tab = Name
+    for Each, Info in pairs(State.Pages) do
+        local On = Each == Name
+        if On and not Info.Built then
+            Info.Built = true
+            local Ok, Err = pcall(Info.Build, Info.Page)
+            if not Ok then warn("[" .. tostring(State.Title) .. " Config]", Err) end
+        end
+        Info.Page.Visible = On
+        State.PaintTab(Each, On)
+    end
+end
+
+function Popup.Open(State, Tab)
+    if State.Gui and State.Language ~= LibraryMilenium.language then Popup.Destroy(State) end
+    if not (State.Gui and State.Gui.Parent) then Popup.Build(State) end
+    if not State.Gui then return end
+    State.Gui.Enabled = true
+    State.Shade.BackgroundTransparency = 1
+    State.Scale.Scale = (State.Fit or 1) * 0.96
+    Ui.Tween(State.Shade, { BackgroundTransparency = 0.45 }, 0.2)
+    Ui.Tween(State.Scale, { Scale = State.Fit or 1 }, 0.2)
+    if State.SideRender then State.SideRender() end
+    Popup.Show(State, Tab or State.Tab)
+end
+
+function Popup.Close(State)
+    if State.Gui then State.Gui.Enabled = false end
+end
+
+function Popup.Destroy(State)
+    local Gui = State.Gui
+    Popup.Close(State)
+    State.Gui = nil
+    if Gui then Ui.Elevated(function() Gui:Destroy() end) end
+end
+
+---- รูปบอสบนการ์ด ----
+--
+-- 1) หน้าบอสจริง: clone โมเดลตัวอย่างของเกม (Chest.Assets.Modules.EntityClient.Proxy) ใส่ ViewportFrame กล้องจับหน้า
+-- 2) ไม่มีโมเดล = รูป asset ของเกม (เข็มทิศ Sea King / Ghost Ship / Serpent, ไอคอน Galleon, ไอคอนดรอปบอสทะเล)
+-- 3) ไม่มีทั้งคู่ = ตัวย่อชื่อ
+local BossArt = { }
+BossArt.Images = {
+    ["Sea King"] = 7788782004, ["Hydra"] = 11518150703, ["Ghost Ship"] = 8620146789, ["Serpent"] = 88523269369843,
+    ["Abyssal Tyrant"] = 104776755060269, ["Chaos Kraken"] = 17583135281, ["Kraken Tentacle"] = 17583135281, ["Deepsea Crusher"] = 17583091055,
+    ["Depth King"] = 126016485634121, ["Drakenfyr the Inferno King"] = 16741887011, ["Dragon"] = 16741887011,
+    ["Galleon"] = 113328809359129, ["Ghost Galleon"] = 128263505627024, ["Kraken Galleon"] = 83482344472092,
+    ["Royal Galleon"] = 110180479021761, ["Shark Galleon"] = 97236799756912, ["Whale Galleon"] = 118219452269050,
+}
+
+function BossArt.Proxy(Name)
+    local Ok, Model = pcall(function()
+        return ReplicatedStorage.Chest.Assets.Modules.EntityClient.Proxy:FindFirstChild(Name)
+    end)
+    return Ok and Model and Model:IsA("Model") and Model or nil
+end
+
+function BossArt.Initials(Name)
+    local Out = ""
+    for Word in Boss.Display(Name):gmatch("%a+") do
+        if #Out < 2 and Word ~= "The" then Out = Out .. Word:sub(1, 1):upper() end
+    end
+    return Out
+end
+
+-- วาดรูปลงใน Holder (Frame สี่เหลี่ยม) - คืน true ถ้ามีรูป
+function BossArt.Draw(Holder, Name)
+    local Source = BossArt.Proxy(Name)
+    if Source then
+        local Ok = pcall(function()
+            local View = Ui.New("ViewportFrame", {
+                Parent = Holder, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0),
+                Ambient = Color3.fromRGB(190, 190, 195), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-0.6, -1, -0.8),
+            }, { Ui.Round(8) })
+            local Model = Source:Clone()
+            for _, Each in ipairs(Model:GetDescendants()) do
+                if Each:IsA("BaseScript") or Each:IsA("Sound") or Each:IsA("ParticleEmitter") then Each:Destroy() end
+            end
+            Model.Parent = View
+            local Head = Model:FindFirstChild("Head")
+            local Frame, Size = Model:GetBoundingBox()
+            local Camera = Instance.new("Camera")
+            Camera.FieldOfView = 30
+            Camera.Parent = View
+            View.CurrentCamera = Camera
+            local Target, Facing, Distance
+            if Head and Head:IsA("BasePart") then
+                Target = Head.Position + Vector3.new(0, Head.Size.Y * 0.12, 0)
+                Facing = Head.CFrame.LookVector
+                Distance = math.max(Head.Size.Y, Head.Size.X, 1) * 2.15
+            else
+                Target, Facing, Distance = Frame.Position, Frame.LookVector, Size.Magnitude * 1.4
+            end
+            Camera.CFrame = CFrame.new(Target + Facing * Distance + Vector3.new(0, Distance * 0.08, 0), Target)
+        end)
+        if Ok then return true end
+    end
+    local Id = BossArt.Images[Boss.Display(Name)] or BossArt.Images[Name]
+    if Id then
+        Ui.New("ImageLabel", { Parent = Holder, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Image = "rbxassetid://" .. Id, Size = UDim2.new(1, 0, 1, 0) }, { Ui.Round(8) })
+        return true
+    end
+    Ui.Label({ Parent = Holder, Text = BossArt.Initials(Name), FontFace = DC.Bold, TextSize = 15, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+    return false
+end
+
+---- Boss / Sea Event / Halloween popups ----
+--
+-- 3 หน้าต่างแยกตามแท็บใน hub:
+--   Boss      = Overview (เปิด/ปิด + ลำดับทุกหมวด) / Quest Boss / Rare Boss / Summon Boss / Rules
+--   Sea Event = Sea Event / Sea Boss / Galleon
+--   Halloween = Halloween (+ Candy / เรียก Skull King)
+-- หน้าหมวด: สวิตช์เปิดหมวด (ยิง toggle ใน hub ให้ตรงกัน) / แถบ Priority = บอสที่เลือกเรียงลำดับ (‹ › เลื่อน, × เอาออก)
+--   / ตัวกรอง All-Alive-Picked + ค้นหา / การ์ดบอส กด = เลือก/เอาออก / สถานะสดทุก 1 วิ ตอนหน้าต่างเปิด
+local BossUi = { }
+local BossConfig = { Title = "Boss", Subtitle = "Pick, order and rules" }
+local SeaConfig = { Title = "Sea Event", Subtitle = "Sea bosses to fight" }
+local HalloweenConfig = { Title = "Halloween", Subtitle = "Halloween bosses" }
+Systems.BossConfig = { Stop = function()
+    Popup.Destroy(BossConfig)
+    Popup.Destroy(SeaConfig)
+    Popup.Destroy(HalloweenConfig)
+end }
+
+-- ย้ายเซิร์ฟเมื่อหมวดที่เปิดไม่มีบอสสักตัว (ครบ Hop Wait)
+BossUi.Hop = Loop("BossHop", "BossHop", 5, function()
+    local _, Root = Game.Character()
+    if not (Boss.AnyOn() and Root) or Boss.Pick(Root.Position) then
+        Boss.NoneSince = nil
+        return
+    end
+    Boss.NoneSince = Boss.NoneSince or os.clock()
+    if os.clock() - Boss.NoneSince >= (tonumber(Config().BossHopWait) or 60) then
+        Boss.NoneSince = nil
+        Boss.Hop()
+    end
+end)
+-- Hop For Sea Event: แต่ละเซิร์ฟนับเวลาเกิดเอง (ReplicatedStorage attr SeaMonsterSpawnText / GhostShipSpawnText
+-- "hh:mm:ss", Hydra = true -> รอบหน้าเป็น Hydra) -> อีเวนต์ที่เลือกไม่อยู่ + จะเกิดช้ากว่า Spawn Within นาที = ย้ายเซิร์ฟ
+-- ทะเลที่ไม่มีตัวนับ (ทะเลแรก) = ไม่ย้าย / Auto Sea 3 รอ Sea King's Blood = นับ Sea King (ไม่ใช่ Hydra) ด้วย
+-- หีบหลังบอสทะเลตาย (workspace.Chest1..N: Model + RootPart + ChestAnim ไม่มี Prompt) -> ยืนทับ RootPart + touch
+-- เปิดเมื่อ Auto Sea Event เปิด หรือ Auto Sea 3 ยังขาด Sea King's Blood / ลองหีบละ 6 วิ ไม่หาย = ข้าม
+Boss.ChestTried = setmetatable({ }, { __mode = "k" })
+-- ผลการเปิดหีบ (ผู้ใช้ 2026-11-20: เช็คให้ชัดว่าเปิดแล้ว / ยังไม่เปิด)
+--   เปิดแล้ว = มีหลักฐาน: server ยืนยัน ChestOpen ถึงเรา / ของเข้ากระเป๋า (วัตถุดิบ ดาบ เครื่องประดับ เงิน เพชร
+--             เพิ่มภายใน 4 วิหลังเราแตะ) / อนิเมชันเปิดเล่นตอนเราติดหีบและเพิ่งแตะ
+--   ไม่มีหลักฐานครบเวลาลอง = ลองใหม่ (สูงสุด ChestMaxTries รอบ) แล้วบันทึกว่า "ยังไม่เปิด" (ไม่เดาว่าเปิดแล้ว)
+Boss.ChestTouchAt = setmetatable({ }, { __mode = "k" })
+Boss.ChestTries = setmetatable({ }, { __mode = "k" })
+Boss.ChestFailed = setmetatable({ }, { __mode = "k" })
+Boss.ChestSnap = setmetatable({ }, { __mode = "k" })
+Boss.ChestLog, Boss.ChestMaxTries = { }, 3
+
+function Boss.ChestName(Model)
+    return tostring(Model:GetAttribute("Name") or Model.Name)
+end
+
+-- ผลรวมของที่มี (ไว้เทียบก่อน/หลังแตะหีบ)
+function Boss.RewardSnapshot()
+    local Snap = { }
+    local Ok, Material = pcall(function() return HttpService:JSONDecode(Game.Stat("Material")) end)
+    for Name, Count in pairs(Ok and type(Material) == "table" and Material or { }) do Snap["M:" .. Name] = tonumber(Count) or 0 end
+    for _, Folder in ipairs({ LocalPlayer:FindFirstChild("Inventory"), LocalPlayer:FindFirstChild("Accessories") }) do
+        for _, Item in ipairs(Folder and Folder:GetChildren() or { }) do Snap["I:" .. Item.Name] = (Snap["I:" .. Item.Name] or 0) + 1 end
+    end
+    Snap["Gem"], Snap["beli"] = tonumber(Game.Stat("Gem")) or 0, tonumber(Game.Stat("beli")) or 0
+    return Snap
+end
+
+-- ของเพิ่มขึ้นสักอย่าง = ได้รางวัลจากหีบ (เงินจากฟาร์มอื่นที่วิ่งอยู่ไม่นับ: ระหว่างเปิดหีบฟาร์มหยุด)
+function Boss.RewardGained(Before, After)
+    if type(Before) ~= "table" or type(After) ~= "table" then return false end
+    for Key, Value in pairs(After) do
+        if Key ~= "beli" and Value > (Before[Key] or 0) then return true end
+    end
+    return false
+end
+
+function Boss.ChestResult(Model, Opened, Reason)
+    if Opened then
+        if Boss.ChestOpened[Model] then return end
+        Boss.ChestOpened[Model] = true
+        Boss.LastOpenAt = os.clock()
+    else
+        if Boss.ChestFailed[Model] then return end
+        Boss.ChestFailed[Model] = true
+    end
+    local Line = ("%s %s %s (%s, try %d)"):format(os.date("%H:%M:%S"), Boss.ChestName(Model), Opened and "opened" or "NOT opened",
+        Reason, Boss.ChestTries[Model] or 1)
+    table.insert(Boss.ChestLog, Line)
+    if #Boss.ChestLog > 20 then table.remove(Boss.ChestLog, 1) end
+    pcall(function() appendfile(FolderSettings .. "/KL_Chests.txt", Line .. "\n") end)
+    Library:Notify("Chest", (Opened and "Opened: " or "Not opened: ") .. Boss.ChestName(Model), 5)
+end
+
+-- เรียกทุกรอบที่ยังพยายามเปิดหีบนี้: ของเข้ากระเป๋า = เปิดแล้ว / ครบเวลา = ลองใหม่หรือยอมแพ้
+-- คืน true = ยังเปิดต่อได้ / false = เลิก (เปิดแล้วหรือยอมแพ้)
+function Boss.ChestAttempt(Model, Limit)
+    if Boss.ChestOpened[Model] or Boss.ChestFailed[Model] then return false end
+    local Snap = Boss.ChestSnap[Model]
+    if Snap and Boss.ChestTouchAt[Model] and Boss.RewardGained(Snap, Boss.RewardSnapshot()) then
+        Boss.ChestResult(Model, true, "reward")
+        return false
+    end
+    local Tried = Boss.ChestTried[Model]
+    if not Tried then
+        Boss.ChestTried[Model], Boss.ChestTries[Model] = os.clock(), 1
+        Boss.ChestSnap[Model] = Boss.RewardSnapshot()
+        return true
+    end
+    if os.clock() - Tried <= Limit then return true end
+    if (Boss.ChestTries[Model] or 1) >= Boss.ChestMaxTries then
+        Boss.ChestResult(Model, false, "no reward after " .. Boss.ChestMaxTries .. " tries")
+        return false
+    end
+    Boss.ChestTries[Model] = (Boss.ChestTries[Model] or 1) + 1
+    Boss.ChestTried[Model] = os.clock()
+    Boss.ChestSnap[Model] = Boss.RewardSnapshot()
+    return true
+end
+-- server ยืนยันเปิดแล้ว (NPCSkill_Effect ..., "ChestOpen" ส่งชื่อเรา + { Target = หีบ }) = ไปหีบถัดไปทันที ไม่รอหีบหาย
+Boss.ChestOpened = setmetatable({ }, { __mode = "k" })
+do
+    local Event = Game.Remote("Events", "NPCSkill_Effect")
+    if Event then
+        TrackConnection(Event.OnClientEvent:Connect(function(Who, _, Data, Kind)
+            if Kind ~= "ChestOpen" or type(Data) ~= "table" or typeof(Data.Target) ~= "Instance" then return end
+            if Who == LocalPlayer or Who == LocalPlayer.Name then
+                Boss.ChestResult(Data.Target, true, "server")
+            end
+        end))
+    end
+end
+function Boss.ChestWanted()
+    return Config().AutoSeaEvent or (Config().AutoSea3 and Boss.MaterialCount("Sea King's Blood") < 1)
+        or (Items.WantChest and os.clock() - Items.WantChest < 10)
+end
+
+-- เปิดได้เฉพาะหีบของบอสที่เราทำดาเมจ: server ติด IntValue ชื่อผู้เล่น (ค่า = ดาเมจรวม) ไว้ใต้ Humanoid ของมอน
+-- (วัดสด 2026-11-15: Joey Humanoid.hondaumoi22 = 906 = 90000 - 89094) / บอสทะเลบางตัวไม่มี Humanoid = ดูใต้โมเดลด้วย
+-- Boss.Hit[โมเดล] = ตำแหน่งล่าสุดตอนมีแท็กเรา -> โมเดลหาย/เลือดหมด = Boss.Credit { Pos, At } (บอสที่เราตีตาย)
+-- หีบนับเป็นของเรา = โผล่ใน workspace ไม่เกิน CreditWindow วิ หลังบอสที่เราตีตาย และห่างจุดตายไม่เกิน CreditRange
+-- หีบที่มีอยู่ก่อน hub โหลด / ของบอสที่เราไม่ได้ตี = ข้าม
+Boss.Hit = setmetatable({ }, { __mode = "k" })
+Boss.Credit = { }
+Boss.ChestSeen = setmetatable({ }, { __mode = "k" })
+Boss.CreditWindow, Boss.CreditRange = 90, 1000
+-- เก็บประวัติบอสที่ตีตายไว้ 7 นาที: หีบบนเกาะ Sea King อยู่ได้ ~5.5 นาทีหลังบอสตาย (นับถอยหลัง 5 นาที + ~30 วิ)
+Boss.CreditKeep = 420
+
+function Boss.IsChest(Model)
+    return Model:IsA("Model") and Model.Name:match("^Chest%d*$") ~= nil
+end
+
+function Boss.MyTag(Model)
+    local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+    local Tag = (Humanoid and Humanoid:FindFirstChild(LocalPlayer.Name)) or Model:FindFirstChild(LocalPlayer.Name)
+    return Tag and (Tag:IsA("IntValue") or Tag:IsA("NumberValue")) and Tag.Value > 0
+end
+
+-- นับเฉพาะบอสทะเล (Sea Event / Sea Boss / Galleon) - มอนธรรมดาที่ตีตายแถวนั้นไม่นับ
+Boss.ChestKinds = { SeaEvent = true, SeaBoss = true, Galleon = true }
+function Boss.DropsChest(Model)
+    local Key = Boss.KeyOf(Model)
+    return Boss.ChestKinds[Boss.KindOf[Key]] or Key:find("Galleon") ~= nil or Key:match("^Bandit Boss Tier %d+$") ~= nil
+end
+
+Boss.CampWait = { }
+function Boss.CampAlive(Tier)
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if (Model.Name == "Bandit Boss Tier " .. Tier or Model.Name == "Bandit Minion Tier " .. Tier) and Game.MobRoot(Model) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function Boss.CreditStep()
+    local Now = os.clock()
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Root = Boss.DropsChest(Model) and Game.MobRoot(Model)
+            if Root and Boss.MyTag(Model) then Boss.Hit[Model] = Root.Position end
+        end
+    end
+    -- แคมป์ Minion: หีบโผล่เมื่อทั้งแคมป์ตาย -> บอสตายแล้วรอลูกน้อง tier เดียวกันหมดก่อนค่อยนับ (ระหว่างนี้ไม่ลอยรอหีบ)
+    for Tier, Info in pairs(Boss.CampWait) do
+        if not Boss.CampAlive(Tier) or Now - Info.Since > 600 then
+            Boss.CampWait[Tier] = nil
+            table.insert(Boss.Credit, { Pos = Info.Pos, At = Now, Since = Info.Since })
+        end
+    end
+    for Model, Pos in pairs(Boss.Hit) do
+        local Humanoid = Model.Parent and Model:FindFirstChildOfClass("Humanoid")
+        local Tier = Model.Name:match("^Bandit Boss Tier (%d+)$")
+        if Tier and (not Model.Parent or (Humanoid and Humanoid.Health <= 0)) then
+            Boss.Hit[Model] = nil
+            Boss.CampWait[Tier] = { Pos = Pos, Since = Now }
+        elseif not Model.Parent or (Humanoid and Humanoid.Health <= 0) then
+            Boss.Hit[Model] = nil
+            table.insert(Boss.Credit, { Pos = Pos, At = Now, Area = Boss.SeaArea(Model.Name) })
+            -- อีเวนต์ที่รออยู่ตายแล้ว = ไม่ต้องอยู่รอ 5 นาทีต่อ (เปิดหีบเสร็จก็ย้ายเซิร์ฟได้เลย)
+            if Boss.KindOf[Boss.KeyOf(Model)] == "SeaEvent" then Boss.SeaSoonAt = nil end
+        end
+    end
+    for I = #Boss.Credit, 1, -1 do
+        if Now - Boss.Credit[I].At > Boss.CreditKeep then table.remove(Boss.Credit, I) end
+    end
+end
+
+function Boss.ChestMine(Model, Part)
+    local Seen = Boss.ChestSeen[Model]
+    if not Seen then return false end
+    for _, Each in ipairs(Boss.Credit) do
+        if Seen >= (Each.Since or Each.At) - 5 and Seen - Each.At <= Boss.CreditWindow
+            and ((Part.Position - Each.Pos).Magnitude <= Boss.CreditRange
+                or (Each.Area and (Part.Position - Each.Area).Magnitude <= 1500)) then
+            return true
+        end
+    end
+    return false
+end
+
+-- ตีบอสทะเลตายแล้ว = อย่าเพิ่งไปไหน (ไม่ไล่ตัวอื่น / ไม่ย้ายเซิร์ฟ) ลอยรอที่จุดตายจนหีบของเราเกิดแล้วเปิดครบ
+-- รอได้ไม่เกิน ChestHold วิ / เปิดได้แล้ว (server ยืนยัน ChestOpen) และไม่เหลือหีบของเรา = เลิกรอ
+Boss.ChestHold, Boss.LastOpenAt = 45, -1e9
+function Boss.ChestHoldPoint()
+    if not Boss.ChestWanted() then return nil end
+    local Last = Boss.Credit[#Boss.Credit]
+    if not Last or os.clock() - Last.At > Boss.ChestHold or Boss.LastOpenAt > Last.At then return nil end
+    return Last.Pos
+end
+
+TrackConnection(workspace.ChildAdded:Connect(function(Model)
+    if Boss.IsChest(Model) then Boss.ChestSeen[Model] = os.clock() end
+end))
+task.spawn(function()
+    while Alive() do
+        pcall(Boss.CreditStep)
+        task.wait(0.5)
+    end
+end)
+
+-- หีบบนเกาะของ Sea King (วัดสด 2026-11-15): ไม่ได้เกิดเป็น workspace.ChestN แต่เป็น
+-- workspace.Island["Legacy Island4"].ChestSpawner.EpicChest (tag ChestReward, attr Name = SK_EpicChest, มี RootPart)
+-- ห่างจุดตาย ~420 studs / ป้าย ClockTime นับถอยหลัง 5 นาที แล้วเกาะหายหลังถึง 0 ~30 วิ / เปิดแล้วหีบไม่หาย
+-- -> ของเรา = อยู่ในโซนของบอสที่เราตีตาย (Each.Area) หรือใกล้จุดตาย / ยืนทับ touch = ได้ของทันที (ผู้ใช้ยืนยันสด)
+--    แต่ server ไม่ส่ง ChestOpen กลับมาสำหรับหีบเกาะ -> touch ครบ IslandTouch วิ = ถือว่าเปิดแล้ว ไปต่อ
+-- เปิดได้ด้วยการ "เดินชน" เท่านั้น (วัดสด 2026-11-15: ยืนนิ่ง / วาร์ปทับ / firetouchinterest = ไม่เปิด, Humanoid:MoveTo
+-- จากห่าง 10 studs = เปิด) / ยืนยันด้วย RemoteEvent PeodizEvent("ChestOpen", { Target = หีบ }) ตามด้วย ChestAnim,
+-- OpeningAura, Coins จางเป็น 1 / ลองครบ IslandTouch วิแล้วไม่ยืนยัน = ถือว่าเปิดแล้ว ไปต่อ
+Boss.IslandTouch, Boss.WalkChest, Boss.Walk = 25, setmetatable({ }, { __mode = "k" }), nil
+do
+    local function Hook(Remote)
+        TrackConnection(Remote.OnClientEvent:Connect(function(Kind, Data)
+            if Kind ~= "ChestOpen" or type(Data) ~= "table" or typeof(Data.Target) ~= "Instance" then return end
+            local _, Root = Game.Character()
+            local Part = Data.Target:FindFirstChild("RootPart")
+            -- เอฟเฟกต์อาจยิงให้ทุกคนแถวนั้น -> นับเฉพาะตอนเราอยู่ติดหีบ
+            local Recent = Boss.ChestTouchAt[Data.Target] and os.clock() - Boss.ChestTouchAt[Data.Target] <= 3
+            if Root and Part and Recent and (Root.Position - Part.Position).Magnitude < 30 then
+                Boss.ChestResult(Data.Target, true, "server")
+            end
+        end))
+    end
+    for _, Each in ipairs(ReplicatedStorage:GetDescendants()) do
+        if Each:IsA("RemoteEvent") and Each.Name == "PeodizEvent" then Hook(Each) end
+    end
+end
+
+-- หีบเล่นอนิเมชันเปิด (ChestAnim - เกมเล่นตอนได้ ChestOpen) = นับว่าเปิดแล้วทันที (ผู้ใช้ 2026-11-15)
+-- ผูกเฉพาะหีบที่เรากำลังเปิด (ตอนเลือกเป็นเป้า) / Animator ยังไม่มี = ลองผูกใหม่รอบหน้า
+Boss.ChestWatched = setmetatable({ }, { __mode = "k" })
+function Boss.WatchChest(Model)
+    if Boss.ChestWatched[Model] then return end
+    local Anim = Model:FindFirstChild("ChestAnim")
+    local Controller = Model:FindFirstChildOfClass("AnimationController")
+    local Animator = Controller and Controller:FindFirstChildOfClass("Animator")
+    if not (Anim and Animator) then return end
+    Boss.ChestWatched[Model] = true
+    local function Check(Track)
+        local Played = Track.Animation
+        if Played and (Played == Anim or Played.AnimationId == Anim.AnimationId) then
+            -- คนอื่นเปิดหีบเดียวกันก็เล่นอนิเมชันนี้ (หีบไม่หาย เปิดได้ทุกคน) -> นับเฉพาะตอนเราอยู่ติดหีบ
+            -- และเพิ่งลองเปิดไม่เกิน 3 วิ
+            local _, Root = Game.Character()
+            local Part = Model:FindFirstChild("RootPart")
+            local Recent = Boss.ChestTouchAt[Model] and os.clock() - Boss.ChestTouchAt[Model] <= 3
+            if Root and Part and Recent and (Root.Position - Part.Position).Magnitude <= 15 then
+                Boss.ChestResult(Model, true, "animation")
+            end
+        end
+    end
+    for _, Track in ipairs(Animator:GetPlayingAnimationTracks()) do Check(Track) end
+    TrackConnection(Animator.AnimationPlayed:Connect(Check))
+end
+
+-- เดินชนหีบเกาะ: ทุก 2.5 วิ วาร์ปไปข้างหีบ 10 studs (วนรอบ 4 ทิศ) แล้ว MoveTo เข้าหา / ระหว่างนี้ Farm.Pin ไม่ตรึงตัว
+function Boss.IslandWalk(Character, Root, Part)
+    if not Boss.WalkChest[Part] then return false end
+    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+    if not Humanoid then return false end
+    local Walk = Boss.Walk
+    if not Walk or Walk.Part ~= Part then
+        Walk = { Part = Part, Phase = 0, At = 0 }
+        Boss.Walk = Walk
+    end
+    if os.clock() - Walk.At > 2.5 then
+        Walk.Phase, Walk.At = Walk.Phase + 1, os.clock()
+        local Angle = Walk.Phase * math.pi / 2
+        Root.CFrame = CFrame.new(Part.Position + Vector3.new(math.cos(Angle) * 10, 3, math.sin(Angle) * 10), Part.Position)
+        Root.AssemblyLinearVelocity = Vector3.zero
+    end
+    for _, Name in ipairs({ "HumanoidRootPart", "UpperTorso", "LowerTorso", "Torso" }) do
+        local Each = Character:FindFirstChild(Name)
+        if Each and Each:IsA("BasePart") then Each.CanCollide = true end
+    end
+    Humanoid:MoveTo(Part.Position)
+    if Part.Parent and (Root.Position - Part.Position).Magnitude <= 15 then Boss.ChestTouchAt[Part.Parent] = os.clock() end
+    return true
+end
+function Boss.IslandChestMine(Part)
+    local Now = os.clock()
+    for _, Each in ipairs(Boss.Credit) do
+        if Now - Each.At <= Boss.CreditKeep and ((Part.Position - Each.Pos).Magnitude <= Boss.CreditRange
+            or (Each.Area and (Part.Position - Each.Area).Magnitude <= 1500)) then
+            return true
+        end
+    end
+    return false
+end
+
+function Boss.IslandChest()
+    local Island = workspace:FindFirstChild("Island")
+    if #Boss.Credit == 0 then return nil end
+    for _, Model in ipairs(game:GetService("CollectionService"):GetTagged("ChestReward")) do
+        -- Sea King: Island["Legacy IslandN"].ChestSpawner.EpicChest / Hydra: Island["Sea King Thunder"].SeaBeastChest
+        -- หีบ Depth King (Name T1..T5) อาจไม่อยู่ใต้ Island -> รับ ChestReward ทุกที่ ยกเว้นหีบโชว์ของร้านกาชา
+        if Model:IsA("Model") and not Boss.ChestOpened[Model] and Model:IsDescendantOf(workspace)
+            and not (Island and Island:FindFirstChild("Gacha Background") and Model:IsDescendantOf(Island["Gacha Background"])) then
+            local Part = Model:FindFirstChild("RootPart")
+            if Part and not Boss.ChestFailed[Model] and Boss.IslandChestMine(Part) and Boss.ChestAttempt(Model, Boss.IslandTouch) then
+                Boss.WalkChest[Part] = true
+                Boss.WatchChest(Model)
+                return Part
+            end
+        end
+    end
+    return nil
+end
+
+function Boss.ChestTarget()
+    if not Boss.ChestWanted() then return nil end
+    local Island = Boss.IslandChest()
+    if Island then return Island end
+    for _, Model in ipairs(workspace:GetChildren()) do
+        if Boss.IsChest(Model) and Model:FindFirstChild("ChestAnim") then
+            local Part = Model:FindFirstChild("RootPart")
+            -- หีบ Minion (workspace.Chest ไม่มีเลข) = เดินชน (วัดสด 2026-11-15: MoveTo จากห่าง 6 studs -> ChestOpen)
+            local Walk = Model.Name == "Chest"
+            if Part and not Boss.ChestOpened[Model] and not Boss.ChestFailed[Model] and Boss.ChestMine(Model, Part)
+                and Boss.ChestAttempt(Model, Walk and 15 or 6) then
+                if Walk then Boss.WalkChest[Part] = true end
+                Boss.WatchChest(Model)
+                return Part
+            end
+        end
+    end
+    return nil
+end
+
+function Boss.OpenChest(Part)
+    local _, Root = Game.Character()
+    if Part.Parent and Root and (Root.Position - Part.Position).Magnitude <= 15 then Boss.ChestTouchAt[Part.Parent] = os.clock() end
+    if not (Root and firetouchinterest) or (Root.Position - Part.Position).Magnitude > 12 then return end
+    pcall(firetouchinterest, Root, Part, 0)
+    task.delay(0.1, function() pcall(firetouchinterest, Root, Part, 1) end)
+end
+
+function Boss.TimerSeconds(Text)
+    if type(Text) ~= "string" then return nil end
+    local H, M, S = Text:match("(%d+):(%d+):(%d+)")
+    if H then return tonumber(H) * 3600 + tonumber(M) * 60 + tonumber(S) end
+    M, S = Text:match("(%d+):(%d+)")
+    return M and tonumber(M) * 60 + tonumber(S) or nil
+end
+
+function Boss.SeaEventWanted()
+    local Wanted = { }
+    -- Hop For Sea Event เปิดเดี่ยว ๆ (Auto Sea Event ปิด) ก็หาตามที่เลือกไว้ - เดิม Wanted ว่าง = ไม่ย้ายเลย
+    if Config().AutoSeaEvent or Config().SeaEventHop then
+        local List = Config().SeaEventList or { }
+        if #List == 0 then List = Boss.ByKey.SeaEvent.Names end
+        for _, Name in ipairs(List) do Wanted[Name] = true end
+    end
+    if Config().AutoSea3 and Sea.WantBlood and os.clock() - Sea.WantBlood < 10 then Wanted.SeaKing = true end
+    for Key, At in pairs(Items.WantSea) do
+        if os.clock() - At < 10 then Wanted[Key] = true end
+    end
+    if Items.WantGhost and os.clock() - Items.WantGhost < 10 then Wanted["Ghost Ship"] = true end
+    return Wanted
+end
+
+function Boss.SeaEventHopStep()
+    if Sea.BusyAt and os.clock() - Sea.BusyAt < 15 then return end
+    local Wanted = Boss.SeaEventWanted()
+    if next(Wanted) == nil then return end
+    for _, Each in ipairs(Boss.Alive(Boss.ByKey.SeaEvent, true)) do
+        if Wanted[Each.Key] then return end
+    end
+    -- ตัวนับ SeaMonsterSpawnText ใช้ร่วม Sea King / Hydra (attr Hydra = รอบนี้เป็น Hydra) -> นับเฉพาะตัวที่เลือก
+    -- ตัวที่ไม่ได้เลือกกำลังจะเกิด / ออกแล้ว = ไม่อยู่รอ ย้ายเลย (ผู้ใช้ 2026-11-15)
+    local Hydra = ReplicatedStorage:GetAttribute("Hydra") == true
+    local KingKey = Hydra and "HydraSeaKing" or "SeaKing"
+    if Wanted[KingKey] and Boss.SeaSearchPoint() then return end
+    local Monster = Boss.TimerSeconds(ReplicatedStorage:GetAttribute("SeaMonsterSpawnText"))
+    local Ghost = Boss.TimerSeconds(ReplicatedStorage:GetAttribute("GhostShipSpawnText"))
+    if not (Monster or Ghost) then return end
+    local Soon, SoonKey = nil, nil
+    if Monster and Wanted[KingKey] then Soon, SoonKey = Monster, KingKey end
+    if Ghost and Wanted["Ghost Ship"] and (not Soon or Ghost < Soon) then Soon, SoonKey = Ghost, "Ghost Ship" end
+    -- ตัวนับถึง 0 แล้วรีเซ็ตเป็นรอบใหม่ก่อนตัวบอสโผล่ (วัดสด: hub ย้ายหนีตอนเหลือ 00:00:08) -> เคยใกล้เกิดภายใน
+    -- 5 นาทีที่ผ่านมา = อยู่ต่อ / หีบที่ยังไม่ได้เปิด = อยู่ต่อ
+    if Soon and Soon <= (tonumber(Config().SeaEventHopMinutes) or 5) * 60 then
+        Boss.SeaSoonAt, Boss.SeaSoonKey = os.clock(), SoonKey
+        return
+    end
+    -- เคยใกล้เกิดภายใน 5 นาที = อยู่ต่อ เฉพาะตัวที่ยังเลือกอยู่ และรอบ Sea King / Hydra ยังเป็นตัวเดิม
+    -- (นับถึง 0 แล้วรอบนี้กลายเป็น Hydra ที่ไม่ได้เลือก = ย้าย)
+    if Boss.SeaSoonAt and os.clock() - Boss.SeaSoonAt < 300 then
+        local Key = Boss.SeaSoonKey
+        local King = Key == "SeaKing" or Key == "HydraSeaKing"
+        if Wanted[Key] and not (King and Key ~= KingKey) then return end
+        Boss.SeaSoonAt = nil
+    end
+    if Boss.ChestTarget() or Boss.ChestHoldPoint() then return end
+    pcall(Boss.QueueSeaHop, Wanted, Config().SeaEventHopMinutes)
+    Boss.Hop("No sea event soon - hopping server")
+end
+BossUi.SeaHop = Loop("SeaEventHop", "SeaEventHop", 2, Boss.SeaEventHopStep)
+
+-- Items: ของที่เลือกเหลือแต่ "รอ" (บอสยังไม่เกิด / Hydra / Sea King / เรือผี) -> ย้ายเซิร์ฟ
+--   รออีเวนต์ทะเล = ใช้กติกาเดียวกับ Hop For Sea Event (ตัวนับใกล้เกิด / หีบยังไม่เปิด = อยู่ต่อ)
+--   รอบอสอื่น = รอครบ ItemHopMinutes นาทีแล้วย้าย
+function Items.HopStep()
+    if not (Items.AnyOn() and Items.WaitSince and Items.StepAt and os.clock() - Items.StepAt < 5) then return end
+    if Sea.BusyAt and os.clock() - Sea.BusyAt < 15 then return end
+    if Boss.ChestTarget() or Boss.ChestHoldPoint() then return end
+    for _, At in pairs(Items.WantSea) do
+        if os.clock() - At < 10 then return Boss.SeaEventHopStep() end
+    end
+    -- รอ Depth King: เซิร์ฟนี้ใกล้เกิด (ภายใน Spawn Within) / ออกแล้ว = อยู่ต่อ ไม่งั้นย้ายเลยไม่ต้องรอครบ ItemHopMinutes
+    if Items.WantDepth and os.clock() - Items.WantDepth < 10 then
+        if Items.DepthSoon() then return end
+        return Boss.Hop("Depth King not soon - hopping server")
+    end
+    if Items.WantSeaBoss and os.clock() - Items.WantSeaBoss < 10 then
+        if Items.SeaBossStay(Items.KioruKeys or { }) then return end
+        return Boss.Hop("Sea boss not soon - hopping server")
+    end
+    if os.clock() - Items.WaitSince < (tonumber(Config().ItemHopMinutes) or 3) * 60 then return end
+    Boss.Hop("Item boss not here - hopping server")
+end
+Items.Hop = Loop("ItemHop", "ItemHop", 10, Items.HopStep)
+
+BossUi.Summon = Loop("BossSummon", "AutoSummonBoss", 5, Boss.SummonStep)
+BossUi.Skull = Loop("SkullSummon", "SummonSkullKing", 10, Boss.SkullStep)
+BossUi.After = { AutoSummonBoss = BossUi.Summon.Start, SummonSkullKing = BossUi.Skull.Start }
+
+BossUi.Hints = {
+    Quest = "Quest bosses respawn in 30-40s",
+    Rare = "World bosses that show up rarely",
+    Summon = "Summoned with their item at the quest NPC (Second Sea), then fought",
+    SeaEvent = "Timed sea events (Second / Third Sea)",
+    SeaBoss = "Serpent shows up in every sea, the others in the Third Sea",
+    Galleon = "Galleons only sail in the Third Sea",
+    Halloween = "Skull King can be summoned with 200 Candy (Second Sea)",
+}
+
+-- เปิด/ปิดจากหน้าต่าง = ยิง toggle ใน hub (ปุ่มขยับตาม + callback) แล้วกันพลาดด้วยการเขียน config เอง
+function BossUi.SetToggle(Key, Value)
+    Value = Value and true or false
+    local Set = Library.SetFlags["KL" .. Key]
+    if Set then pcall(Set, Value) end
+    if Config()[Key] ~= Value then
+        Config()[Key] = Value
+        SaveConfiguration()
+        Farm.Refresh()
+    end
+    if Value and BossUi.After[Key] then BossUi.After[Key]() end
+end
+
+function BossUi.Status()
+    local Status = { }
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Root, Humanoid = Game.MobRoot(Model)
+            if Root then
+                local Key = Boss.KeyOf(Model)
+                local Percent = Humanoid and math.floor(Humanoid.Health / math.max(Humanoid.MaxHealth, 1) * 100 + 0.5) or 100
+                Status[Key] = math.max(Status[Key] or 0, Percent)
+            end
+        end
+    end
+    return Status
+end
+
+function BossUi.SeaParts()
+    local Monster, MonsterTime, GhostTime, ThirdTime = Boss.SeaTimers()
+    return {
+        { Monster, MonsterTime },
+        { "Ghost Ship", GhostTime },
+        { "Sea Monster", ThirdTime },
+    }
+end
+
+function BossUi.SeaLine()
+    local Parts = { }
+    for _, Each in ipairs(BossUi.SeaParts()) do
+        if Each[2] then table.insert(Parts, Library.Tr(Each[1]) .. " " .. tostring(Each[2])) end
+    end
+    if #Parts == 0 then return Library.Tr("No sea event timer in this sea") end
+    return Library.Tr("Next spawn") .. ": " .. table.concat(Parts, "  ·  ")
+end
+
+function BossUi.Button(Parent, Text, Props)
+    local Button = Ui.New("TextButton", {
+        Parent = Parent, AutoButtonColor = false, Text = Library.Tr(Text), FontFace = DC.Font, TextSize = 12, TextColor3 = DC.Muted,
+        BackgroundColor3 = RX.Hover, AnchorPoint = Props.AnchorPoint, Position = Props.Position, Size = Props.Size,
+    }, { Ui.Round(7), Ui.Border() })
+    Button.MouseEnter:Connect(function() Ui.Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = DC.Text }) end)
+    Button.MouseLeave:Connect(function() Ui.Tween(Button, { BackgroundColor3 = RX.Hover, TextColor3 = DC.Muted }) end)
+    return Button
+end
+
+-- หัวหน้า: ชื่อ + คำอธิบาย ซ้าย / สวิตช์ (ถ้ามี) ขวา
+function BossUi.Header(Page, Title, Hint, Toggle)
+    local Label = Ui.Label
+    local Room = Toggle and 150 or 6
+    Label({ Parent = Page, Text = Title, FontFace = DC.Bold, TextSize = 17, Size = UDim2.new(1, -Room, 0, 22) })
+    Label({ Parent = Page, Text = Hint or "", TextSize = 12, TextColor3 = DC.Muted, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 0, 0, 24), Size = UDim2.new(1, -Room, 0, 16) })
+    if not Toggle then return nil end
+    local Box = Ui.New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.new(0, 136, 0, 34) }, { Ui.Round(8), Ui.Border() })
+    Label({ Parent = Box, Text = "Enabled", TextSize = 12, Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(1, -60, 1, 0) })
+    local _, Render = Ui.Switch(Box, Toggle, function(Value) BossUi.SetToggle(Toggle, Value) end)
+    return Render
+end
+
+-- แถบข้อมูลใต้หัว (เวลาอีเวนต์ทะเล / Candy + เรียก Skull King)
+function BossUi.InfoBar(Page, Top, Kind)
+    local New, Label = Ui.New, Ui.Label
+    if Kind.Key ~= "SeaEvent" and Kind.Key ~= "Halloween" then return Top, nil end
+    local Bar = New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised, Position = UDim2.new(0, 0, 0, Top), Size = UDim2.new(1, -6, 0, 36) }, { Ui.Round(8), Ui.Border() })
+    local Text = Label({ Parent = Bar, Text = "", TextSize = 12, TextColor3 = DC.Good, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(1, -24, 1, 0) })
+    local Renders = { }
+    if Kind.Key == "SeaEvent" then
+        table.insert(Renders, function() Text.Text = BossUi.SeaLine() end)
+    else
+        Text.Size = UDim2.new(1, -240, 1, 0)
+        Label({ Parent = Bar, Text = "Summon Skull King (200 Candy)", TextSize = 12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 0), Size = UDim2.new(0, 190, 1, 0), TextXAlignment = Enum.TextXAlignment.Right })
+        local _, RenderSkull = Ui.Switch(Bar, "SummonSkullKing", function(Value) BossUi.SetToggle("SummonSkullKing", Value) end)
+        table.insert(Renders, RenderSkull)
+        table.insert(Renders, function()
+            Text.Text = Library.Tr("Candy") .. ": " .. tostring(tonumber(Game.Stat("Candy")) or 0)
+        end)
+    end
+    local function Render() for _, Each in ipairs(Renders) do pcall(Each) end end
+    Render()
+    return Top + 44, Render
+end
+
+function BossUi.BuildKind(State, Page, Kind)
+    local New, Tween, Label = Ui.New, Ui.Tween, Ui.Label
+    local Key = Kind.List
+    local Names = Boss.KindNames(Kind)
+    local View = { Filter = "All", Search = "" }
+    local Cards = { }
+    local function Picked() return Config()[Key] or { } end
+    local function Save(List)
+        Config()[Key] = List
+        SaveConfiguration()
+    end
+
+    local RenderSwitch = BossUi.Header(Page, Kind.Name, BossUi.Hints[Kind.Key], Kind.Toggle)
+    local Top, RenderInfo = BossUi.InfoBar(Page, 48, Kind)
+
+    ---- แถบ Priority: บอสที่เลือกตามลำดับ ----
+    local Strip = New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised, Position = UDim2.new(0, 0, 0, Top), Size = UDim2.new(1, -6, 0, 46) }, { Ui.Round(8), Ui.Border() })
+    Label({ Parent = Strip, Text = "Priority", FontFace = DC.Bold, TextSize = 12, Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(0, 70, 1, 0) })
+    local Chips = New("ScrollingFrame", {
+        Parent = Strip, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 84, 0, 0), Size = UDim2.new(1, -90, 1, 0),
+        ScrollBarThickness = 2, ScrollBarImageColor3 = DC.Dim, ScrollingDirection = Enum.ScrollingDirection.X,
+        AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(),
+    }, { New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local Empty = Label({ Parent = Strip, Text = "Nothing picked = fight every boss in this category (tap a card to pick)", TextSize = 12, TextColor3 = DC.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 84, 0, 0), Size = UDim2.new(1, -96, 1, 0) })
+    Top = Top + 54
+
+    ---- แถบเครื่องมือ: กรอง / ค้นหา / เลือกทั้งหมด / ล้าง ----
+    local Bar = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, Top), Size = UDim2.new(1, -6, 0, 30) })
+    local FilterBox = New("Frame", { Parent = Bar, BackgroundTransparency = 1, Size = UDim2.new(0, 226, 1, 0) })
+    local Search
+    if #Names > 8 then
+        Search = New("TextBox", {
+            Parent = Bar, BackgroundColor3 = RX.Raised, ClearTextOnFocus = false, Text = "", PlaceholderText = Library.Tr("Search"),
+            PlaceholderColor3 = DC.Dim, TextColor3 = DC.Text, FontFace = DC.Font, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+            Position = UDim2.new(0, 232, 0, 0), Size = UDim2.new(1, -232 - 164, 1, 0),
+        }, { Ui.Round(8), Ui.Border(), New("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) })
+    end
+    local AllButton = BossUi.Button(Bar, "Select All", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -80, 0, 0), Size = UDim2.new(0, 76, 1, 0) })
+    local ClearButton = BossUi.Button(Bar, "Clear", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 76, 1, 0) })
+    Top = Top + 38
+
+    ---- การ์ดบอส ----
+    local Grid = New("UIGridLayout", { CellSize = UDim2.new(0, 132, 0, 84), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+    local Scroll = Ui.Scroller(Page, Grid, Top)
+    local NoMatch = Label({ Parent = Page, Text = "No boss matches", TextSize = 12, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Position = UDim2.new(0, 0, 0, Top + 20), Size = UDim2.new(1, -6, 0, 18) })
+    local function Columns()
+        local Width = Scroll.AbsoluteSize.X / math.max(State.Scale and State.Scale.Scale or 1, 0.01) - 9
+        local Count = math.max(2, math.floor((Width + 8) / 208))
+        Grid.CellSize = UDim2.new(1 / Count, -math.ceil(8 * (Count - 1) / Count), 0, 84)
+    end
+    Scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(Columns)
+    -- canvas โตทีหลัง (AutomaticCanvasSize) -> ดึงกลับบนสุดหลังจัดวางเสร็จ / ตอนเปิดหน้านี้
+    local function ToTop()
+        Scroll.CanvasPosition = Vector2.zero
+        task.delay(0.1, function() Scroll.CanvasPosition = Vector2.zero end)
+    end
+    task.defer(function()
+        Columns()
+        task.wait()
+        ToTop()
+    end)
+    Page:GetPropertyChangedSignal("Visible"):Connect(function() if Page.Visible then ToTop() end end)
+
+    local RenderChips, RenderCards
+    local function Changed()
+        RenderChips()
+        RenderCards()
+    end
+
+    local function Move(Name, Step)
+        local List = table.clone(Picked())
+        local At = table.find(List, Name)
+        local To = At and math.clamp(At + Step, 1, #List)
+        if not At or To == At then return end
+        List[At], List[To] = List[To], List[At]
+        Save(List)
+        Changed()
+    end
+
+    function RenderChips()
+        for _, Child in ipairs(Chips:GetChildren()) do
+            if Child:IsA("GuiObject") then Child:Destroy() end
+        end
+        local List = Picked()
+        Empty.Visible = #List == 0
+        for Index, Name in ipairs(List) do
+            local Chip = New("Frame", { Parent = Chips, LayoutOrder = Index, BackgroundColor3 = RX.Bg, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 32) }, {
+                Ui.Round(8), Ui.Border(0.8),
+                New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+                New("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+            })
+            local Badge = New("Frame", { Parent = Chip, LayoutOrder = 1, BackgroundColor3 = RX.Text, Size = UDim2.new(0, 20, 0, 20) }, { Ui.Round(10) })
+            Label({ Parent = Badge, Text = tostring(Index), FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Bg, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+            Label({ Parent = Chip, LayoutOrder = 2, Text = Boss.Display(Name), TextSize = 12, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0) })
+            for Order, Each in ipairs({ { "‹", -1 }, { "›", 1 }, { "×", 0 } }) do
+                local Button = New("TextButton", { Parent = Chip, LayoutOrder = 2 + Order, AutoButtonColor = false, BackgroundColor3 = RX.Raised, Text = Each[1], FontFace = DC.Bold, TextSize = 14, TextColor3 = DC.Muted, Size = UDim2.new(0, 22, 0, 22) }, { Ui.Round(6) })
+                Button.MouseEnter:Connect(function() Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = RX.Text }) end)
+                Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = RX.Raised, TextColor3 = DC.Muted }) end)
+                Button.MouseButton1Click:Connect(function()
+                    if Each[2] ~= 0 then return Move(Name, Each[2]) end
+                    local Copy = table.clone(Picked())
+                    local At = table.find(Copy, Name)
+                    if At then table.remove(Copy, At) end
+                    Save(Copy)
+                    Changed()
+                end)
+            end
+        end
+    end
+
+    function RenderCards()
+        local Live, Shown = BossUi.Live or { }, 0
+        local Query = string.lower(View.Search)
+        for _, Card in ipairs(Cards) do
+            local At = table.find(Picked(), Card.Name)
+            local Percent = Live[Card.Name]
+            local Visible = (View.Filter == "All" or (View.Filter == "Alive" and Percent ~= nil) or (View.Filter == "Picked" and At ~= nil))
+                and (Query == "" or string.find(string.lower(Boss.Display(Card.Name)), Query, 1, true) ~= nil)
+            Card.Frame.Visible = Visible
+            if Visible then Shown = Shown + 1 end
+            Card.Render(At, Percent)
+        end
+        NoMatch.Visible = Shown == 0
+    end
+
+    for Index, Name in ipairs(Names) do
+        local Summon = Boss.Summons[Name]
+        local Card = New("TextButton", { Parent = Scroll, LayoutOrder = Index, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised }, { Ui.Round(10) })
+        local Edge = Ui.Border()
+        Edge.Parent = Card
+        -- รูปบอสซ้าย (หน้าจริงจากโมเดล / รูปของเกม / ตัวย่อ) - ข้อความขวา
+        local Portrait = New("Frame", { Parent = Card, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.new(0, 64, 0, 64) }, { Ui.Round(8), Ui.Border(0.94) })
+        BossArt.Draw(Portrait, Name)
+        Label({ Parent = Card, Text = Boss.Display(Name), FontFace = DC.Bold, TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 84, 0, 11), Size = UDim2.new(1, -116, 0, 30) })
+        local Level = Game.MobLevel(Name)
+        local Sub = Label({ Parent = Card, Text = Level > 0 and ("Lv. " .. Level) or Library.Tr(Kind.Name), TextSize = 11, TextColor3 = DC.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 84, 0, 43), Size = UDim2.new(1, -94, 0, 14) })
+        local Dot = New("Frame", { Parent = Card, BackgroundColor3 = DC.Dim, Position = UDim2.new(0, 84, 1, -18), Size = UDim2.new(0, 6, 0, 6) }, { Ui.Round(9999) })
+        local State2 = Label({ Parent = Card, Text = "", TextSize = 11, TextColor3 = DC.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 96, 1, -24), Size = UDim2.new(1, -104, 0, 18) })
+        local Badge = New("Frame", { Parent = Card, BackgroundColor3 = RX.Text, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 20, 0, 20), BackgroundTransparency = 1 }, { Ui.Round(10) })
+        local Mark = Label({ Parent = Badge, Text = "", FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Bg, TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+        local Plus = Label({ Parent = Card, Text = "+", FontFace = DC.Bold, TextSize = 16, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 20, 0, 20) })
+        local Hovered = false
+        local function Render(At, Percent)
+            local On = At ~= nil
+            Tween(Edge, { Transparency = On and 0.45 or 0.92 })
+            Tween(Card, { BackgroundColor3 = On and RX.Hover or (Hovered and RX.Lift or RX.Raised) })
+            Tween(Badge, { BackgroundTransparency = On and 0 or 1 })
+            Tween(Mark, { TextTransparency = On and 0 or 1 })
+            Plus.Visible = not On
+            if At then Mark.Text = tostring(At) end
+            Dot.BackgroundColor3 = Percent and DC.Good or DC.Dim
+            State2.Text = Percent and (Library.Tr("Alive") .. " · " .. Percent .. "%") or Library.Tr("Not spawned")
+            State2.TextColor3 = Percent and DC.Good or DC.Dim
+            if Summon then Sub.Text = Summon.Material .. " x" .. Boss.MaterialCount(Summon.Material) end
+        end
+        local function Refresh() Render(table.find(Picked(), Name), (BossUi.Live or { })[Name]) end
+        Card.MouseEnter:Connect(function() Hovered = true Refresh() end)
+        Card.MouseLeave:Connect(function() Hovered = false Refresh() end)
+        Card.MouseButton1Click:Connect(function()
+            local Copy = table.clone(Picked())
+            local At = table.find(Copy, Name)
+            if At then table.remove(Copy, At) else table.insert(Copy, Name) end
+            Save(Copy)
+            Changed()
+        end)
+        table.insert(Cards, { Name = Name, Frame = Card, Render = Render })
+    end
+
+    Ui.Segment(FilterBox, nil, { "All", "Alive", "Picked" }, 216, {
+        Get = function() return View.Filter end,
+        Set = function(Value)
+            View.Filter = Value
+            RenderCards()
+            ToTop()
+        end,
+    })
+    if Search then
+        Search:GetPropertyChangedSignal("Text"):Connect(function()
+            View.Search = Search.Text
+            RenderCards()
+        end)
+    end
+    AllButton.MouseButton1Click:Connect(function()
+        local Copy = table.clone(Picked())
+        for _, Name in ipairs(Names) do
+            if not table.find(Copy, Name) then table.insert(Copy, Name) end
+        end
+        Save(Copy)
+        Changed()
+    end)
+    ClearButton.MouseButton1Click:Connect(function()
+        Save({ })
+        Changed()
+    end)
+
+    BossUi.Live = BossUi.Status()
+    Changed()
+    task.spawn(function()
+        while Alive() and Page.Parent do
+            task.wait(1)
+            if State.Gui and State.Gui.Enabled and Page.Visible then
+                BossUi.Live = BossUi.Status()
+                RenderCards()
+                if RenderSwitch then RenderSwitch() end
+                if RenderInfo then RenderInfo() end
+            end
+        end
+    end)
+end
+
+-- Overview: ทุกหมวดในหน้าเดียว - เปิด/ปิด + ลำดับ (บนสุดตีก่อน) + เลือกกี่ตัว / เกิดอยู่กี่ตัว
+function BossUi.BuildOverview(State, Page)
+    local New, Tween, Label = Ui.New, Ui.Tween, Ui.Label
+    BossUi.Header(Page, "Overview", "Turn categories on and set which goes first when several have a boss up")
+    local Step = 60
+    local Scroll = Ui.Scroller(Page, New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }), 50)
+    local Holder = New("Frame", { Parent = Scroll, BackgroundTransparency = 1, Size = UDim2.new(1, -2, 0, #Boss.Kinds * Step) })
+    local Items = { }
+    local function Normalize()
+        local Keys = { }
+        for _, Kind in ipairs(Boss.Order()) do table.insert(Keys, Kind.Key) end
+        Config().BossKindOrder = Keys
+    end
+    local function Render(Instant)
+        Normalize()
+        local Live = BossUi.Status()
+        for Position, Key in ipairs(Config().BossKindOrder) do
+            local Item = Items[Key]
+            if Item then
+                local Kind = Boss.ByKey[Key]
+                local Goal = { Position = UDim2.new(0, 0, 0, (Position - 1) * Step) }
+                if Instant then Item.Frame.Position = Goal.Position else Tween(Item.Frame, Goal, 0.18) end
+                Item.Number.Text = tostring(Position)
+                local On = Config()[Kind.Toggle]
+                Item.Title.TextColor3 = On and DC.Text or DC.Muted
+                local Count = 0
+                for _, Name in ipairs(Boss.KindNames(Kind)) do
+                    if Live[Name] then Count = Count + 1 end
+                end
+                local PickCount = #(Config()[Kind.List] or { })
+                local Pick = PickCount > 0 and (PickCount .. " " .. Library.Tr("picked")) or Library.Tr("All bosses")
+                Item.Sub.Text = Pick .. "  ·  " .. Count .. " " .. Library.Tr("alive")
+                Item.Sub.TextColor3 = Count > 0 and DC.Good or DC.Dim
+                Item.Switch()
+            end
+        end
+    end
+    local function Move(Key, Delta)
+        Normalize()
+        local List = Config().BossKindOrder
+        local At = table.find(List, Key)
+        local To = At and math.clamp(At + Delta, 1, #List)
+        if not At or To == At then return end
+        List[At], List[To] = List[To], List[At]
+        SaveConfiguration()
+        Render()
+    end
+    for _, Kind in ipairs(Boss.Kinds) do
+        local Frame = New("Frame", { Parent = Holder, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -4, 0, Step - 8) }, { Ui.Round(10), Ui.Border() })
+        local Number = Label({ Parent = Frame, Text = "", FontFace = DC.Bold, TextSize = 14, TextColor3 = DC.Muted, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(0, 40, 1, 0) })
+        local Title = Label({ Parent = Frame, Text = Kind.Name, FontFace = DC.Bold, TextSize = 13, Position = UDim2.new(0, 40, 0, 8), Size = UDim2.new(1, -170, 0, 18) })
+        local Sub = Label({ Parent = Frame, Text = "", TextSize = 11, TextColor3 = DC.Dim, Position = UDim2.new(0, 40, 0, 27), Size = UDim2.new(1, -170, 0, 16) })
+        for Index, Each in ipairs({ { "▲", -1 }, { "▼", 1 } }) do
+            local Button = New("TextButton", { Parent = Frame, AutoButtonColor = false, BackgroundColor3 = RX.Hover, Text = Each[1], FontFace = DC.Bold, TextSize = 11, TextColor3 = DC.Muted,
+                AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10 - (2 - Index) * 34, 0.5, 0), Size = UDim2.new(0, 30, 0, 26) }, { Ui.Round(6) })
+            Button.MouseEnter:Connect(function() Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = RX.Text }) end)
+            Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = RX.Hover, TextColor3 = DC.Muted }) end)
+            Button.MouseButton1Click:Connect(function() Move(Kind.Key, Each[2]) end)
+        end
+        local SwitchBox = New("Frame", { Parent = Frame, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -82, 0.5, 0), Size = UDim2.new(0, 46, 0, 30) })
+        local _, Switch = Ui.Switch(SwitchBox, Kind.Toggle, function(Value)
+            BossUi.SetToggle(Kind.Toggle, Value)
+            Render()
+        end)
+        Items[Kind.Key] = { Frame = Frame, Number = Number, Title = Title, Sub = Sub, Switch = Switch }
+    end
+    Render(true)
+    task.spawn(function()
+        while Alive() and Page.Parent do
+            task.wait(1)
+            if State.Gui and State.Gui.Enabled and Page.Visible then Render() end
+        end
+    end)
+end
+
+function BossUi.BuildRules(State, Page)
+    local New, Label = Ui.New, Ui.Label
+    BossUi.Header(Page, "Rules", "How Auto Boss picks and when it may stop your other farms")
+    local Scroll = Ui.Scroller(Page, New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }), 50)
+    local function Row(Order, Title, Description)
+        local Frame = New("Frame", { Parent = Scroll, LayoutOrder = Order, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -2, 0, 58) }, { Ui.Round(10), Ui.Border() })
+        Label({ Parent = Frame, Text = Title, FontFace = DC.Bold, TextSize = 13, Position = UDim2.new(0, 14, 0, 10), Size = UDim2.new(1, -270, 0, 18) })
+        Label({ Parent = Frame, Text = Description, TextSize = 11, TextColor3 = DC.Dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 14, 0, 29), Size = UDim2.new(1, -270, 0, 24) })
+        return Frame
+    end
+    Ui.Segment(Row(1, "When Equal", "Several bosses of the same pick are up - which one goes first"), "BossTieRule", { "Most HP", "Least HP", "Nearest" })
+    Ui.Switch(Row(2, "Stop Farm For Boss", "Bosses interrupt Auto Farm Level / Mob - off = Auto Boss waits until those are off"), "BossInterrupt")
+end
+
+function BossUi.KindTab(State, Key)
+    local Kind = Boss.ByKey[Key]
+    return { Kind.Name, function(Page) BossUi.BuildKind(State, Page, Kind) end, function()
+        return Config()[Kind.Toggle], #Boss.Alive(Kind, true)
+    end }
+end
+
+function BossConfig.MakeTabs()
+    BossConfig.Count = #Boss.Names()
+    return {
+        { "Overview", function(Page) BossUi.BuildOverview(BossConfig, Page) end },
+        BossUi.KindTab(BossConfig, "Quest"),
+        BossUi.KindTab(BossConfig, "Rare"),
+        BossUi.KindTab(BossConfig, "Summon"),
+        { "Rules", function(Page) BossUi.BuildRules(BossConfig, Page) end },
+    }
+end
+
+function SeaConfig.MakeTabs()
+    return { BossUi.KindTab(SeaConfig, "SeaEvent"), BossUi.KindTab(SeaConfig, "SeaBoss"), BossUi.KindTab(SeaConfig, "Galleon") }
+end
+
+function HalloweenConfig.MakeTabs()
+    return { BossUi.KindTab(HalloweenConfig, "Halloween") }
+end
+
+-- บอสเควสที่รู้จักเพิ่ม (เกิดใหม่) = สร้างหน้าต่าง Boss ใหม่ตอนเปิดครั้งถัดไป
+function BossUi.Open(State, Tab)
+    if State == BossConfig and State.Gui and State.Count ~= #Boss.Names() then Popup.Destroy(State) end
+    Popup.Open(State, Tab)
+end
+
+local function BossToggle(Section, Name, Key, Description, Seperator)
+    Section:Toggle({
+        Name = Name,
+        Description = Description,
+        Flag = "KL" .. Key,
+        Default = Config()[Key],
+        Seperator = Seperator,
+        Callback = function(Value)
+            Config()[Key] = Value
+            SaveConfiguration()
+            Farm.Refresh()
+            if Value and BossUi.After[Key] then BossUi.After[Key]() end
+        end
+    })
+end
+
+---- ============ Auto Boss Tab ============ ----
+
+local BossPage = Window:Page({ Name = "Auto Boss", Icon = "skull", Columns = 2 })
+
+local BossSection = BossPage:Section({ Name = "Boss", Icon = "skull", Side = 1 })
+BossToggle(BossSection, "Auto Quest Boss", "AutoBoss", "Fight the picked quest bosses when they spawn, other farms wait meanwhile")
+BossToggle(BossSection, "Auto Rare Boss", "AutoRareBoss", "Fight rare world bosses (King Samurai, Expert Swordman, Ms. Mother, Dragon) when they show up")
+BossToggle(BossSection, "Auto Summon Boss", "AutoSummonBoss", "Summon the picked bosses with their item at the quest NPC, then fight them (Second Sea)", true)
+BossSection:Button({
+    Name = "Boss Config",
+    Callback = function() BossUi.Open(BossConfig) end
+})
+BossSection:Label("Pick bosses, their order and the category order", false)
+
+local HopSection = BossPage:Section({ Name = "Server Hop", Icon = "shuffle", Side = 2 })
+HopSection:Toggle({
+    Name = "Hop When No Boss",
+    Description = "Change server when no boss of the enabled categories (Boss, Sea Event, Halloween) is alive in this one",
+    Flag = "KLBossHop",
+    Default = Config().BossHop,
+    Seperator = true,
+    Callback = function(Value)
+        Config().BossHop = Value
+        SaveConfiguration()
+        if Value then BossUi.Hop.Start() end
+    end
+})
+HopSection:Slider({
+    Name = "Hop Wait",
+    Description = "Seconds to wait for a boss before changing server",
+    Flag = "KLBossHopWait",
+    Min = 10,
+    Max = 300,
+    Default = Config().BossHopWait,
+    Suffix = "s",
+    Seperator = false,
+    Callback = function(Value)
+        Config().BossHopWait = Value
+        SaveConfiguration()
+    end
+})
+
+---- ============ Sea Event Tab ============ ----
+
+local SeaEventPage = Window:Page({ Name = "Sea Event", Icon = "waves", Columns = 2 })
+
+local SeaEventSection = SeaEventPage:Section({ Name = "Sea Event", Icon = "waves", Side = 1 })
+BossToggle(SeaEventSection, "Auto Sea Event", "AutoSeaEvent", "Fight Sea King / Hydra / Ghost Ship when the sea event spawns")
+BossToggle(SeaEventSection, "Auto Sea Boss", "AutoSeaBoss", "Fight Serpent, Abyssal Tyrant, Chaos Kraken, Drakenfyr, Deepsea Crusher and Depth King")
+BossToggle(SeaEventSection, "Auto Galleon", "AutoGalleon", "Fight Galleon bosses (Third Sea)", true)
+SeaEventSection:Button({
+    Name = "Sea Config",
+    Callback = function() BossUi.Open(SeaConfig) end
+})
+SeaEventSection:Label("Pick sea bosses and their order", false)
+
+local SeaHopSection = SeaEventPage:Section({ Name = "Server Hop", Icon = "shuffle", Side = 2 })
+SeaHopSection:Toggle({
+    Name = "Hop For Sea Event",
+    Description = "Change server until one has the picked sea event up or spawning soon (also Sea King for Auto Sea 3)",
+    Flag = "KLSeaEventHop",
+    Default = Config().SeaEventHop,
+    Seperator = true,
+    Callback = function(Value)
+        Config().SeaEventHop = Value
+        SaveConfiguration()
+        if Value then BossUi.SeaHop.Start() end
+    end
+})
+SeaHopSection:Slider({
+    Name = "Spawn Within",
+    Description = "Stay when the sea event spawns within this many minutes",
+    Flag = "KLSeaEventHopMinutes",
+    Min = 1,
+    Max = 30,
+    Default = Config().SeaEventHopMinutes,
+    Suffix = "m",
+    Seperator = false,
+    Callback = function(Value)
+        Config().SeaEventHopMinutes = Value
+        SaveConfiguration()
+    end
+})
+
+local SeaSettingSection = SeaEventPage:Section({ Name = "Settings", Icon = "sliders-horizontal", Side = 2 })
+SeaSettingSection:Slider({
+    Name = "Sea Boss Height",
+    Description = "Studs above Sea Event / Sea Boss / Galleon targets while attacking",
+    Flag = "KLSeaBossHeight",
+    Min = 5,
+    Max = 80,
+    Default = Config().SeaBossHeight,
+    Seperator = false,
+    Callback = function(Value)
+        Config().SeaBossHeight = Value
+        SaveConfiguration()
+    end
+})
+
+---- ============ Halloween Tab ============ ----
+
+local HalloweenPage = Window:Page({ Name = "Halloween", Icon = "ghost", Columns = 2 })
+
+local HalloweenSection = HalloweenPage:Section({ Name = "Halloween", Icon = "ghost", Side = 1 })
+BossToggle(HalloweenSection, "Auto Halloween Boss", "AutoHalloweenBoss", "Fight Skull King and Jack o lantern when they are up")
+BossToggle(HalloweenSection, "Summon Skull King", "SummonSkullKing", "Summon Skull King with 200 Candy whenever it is not up (Second Sea)", true)
+HalloweenSection:Button({
+    Name = "Halloween Config",
+    Callback = function() BossUi.Open(HalloweenConfig) end
+})
+HalloweenSection:Label("Pick Halloween bosses and their order", false)
+
+---- ============ Items Tab ============ ----
+--
+-- หน้าต่าง Items (แบบ Boss Config): แท็บ ดาบ / หมัด / เครื่องประดับ / ฮาคิ / เผ่า - การ์ดมีรูป (SwordList / AccessoriesList
+-- .Image) + ระดับ + แหล่ง / กดการ์ด = เลือก-เอาออก (มีแล้ว = เลือกไม่ได้ + แจ้ง) / แถบ Priority = ลำดับที่ทำ (ทุกแท็บรวมกัน)
+-- สวิตช์ Enabled = Auto Get Items (จ่าย Gem / Beli / วัตถุดิบเอง)
+local ItemUi = { }
+local ItemConfig = { Title = "Items", Subtitle = "Pick what to get" }
+Systems.ItemConfig = { Stop = function() Popup.Destroy(ItemConfig) end }
+BossUi.After.ItemAuto = function() Sea.Start() end
+
+-- Icon = Lucide (swords / flame / shirt / eye / users)
+ItemUi.Groups = {
+    { Key = "Sword", Name = "Sword", Icon = 10734975692, Hint = "Sword quests plus every sword that drops or can be crafted" },
+    { Key = "Melee", Name = "Melee", Icon = 10723376114, Hint = "Buy fighting styles, then their V2 / V3 quests" },
+    { Key = "Accessory", Name = "Accessory", Icon = 10734952036, Hint = "Accessories from drops, sea chests and crafting" },
+    { Key = "Haki", Name = "Haki", Icon = 10723346959, Hint = "Haki upgrade quests (Second Sea)" },
+    { Key = "Race", Name = "Race", Icon = 10747373426, Hint = "Race V2 quests for your race (Second Sea)" },
+    { Key = "Other", Name = "Other", Icon = 10747376349, Hint = "Fruit skills like Gear 4" },
+}
+
+function ItemUi.List(Group)
+    Items.BuildFinder()
+    local Quests, Found = { }, { }
+    for _, Item in ipairs(Items.List) do
+        if Item.Group == Group then table.insert(Item.Finder and Found or Quests, Item) end
+    end
+    table.sort(Found, function(A, B)
+        local RankA, RankB = Items.Ranks[A.Tier] or 0, Items.Ranks[B.Tier] or 0
+        if RankA ~= RankB then return RankA > RankB end
+        return A.Name < B.Name
+    end)
+    for _, Item in ipairs(Found) do table.insert(Quests, Item) end
+    return Quests
+end
+
+function ItemUi.Draw(Holder, Item)
+    local Image = Item.Image or (Item.Art and Items.ImageOf(Item.Art))
+    if Image then
+        Ui.New("ImageLabel", { Parent = Holder, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Image = Image,
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, -8) })
+        return
+    end
+    local Out = ""
+    for Word in Item.Name:gmatch("%a+") do
+        if #Out < 2 then Out = Out .. Word:sub(1, 1):upper() end
+    end
+    Ui.Label({ Parent = Holder, Text = Out, FontFace = DC.Bold, TextSize = 15, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+end
+
+-- เรียกฟังก์ชันของเกม (_G.CheckAwakeClient ฯลฯ) แล้วเธรดหลุดสิทธิ์ -> แก้ UI ใน CoreGui ไม่ได้ / คืนสิทธิ์หลังเรียก
+function ItemUi.Safe(Fn, ...)
+    if not Fn then return nil end
+    local Ok, Result = pcall(Fn, ...)
+    pcall(setthreadidentity, 8)
+    return Ok and Result or nil
+end
+
+function ItemUi.TierColor(Tier)
+    local Colors = Game.Module("TierColor")
+    local Color = Colors and Colors[Tier]
+    return typeof(Color) == "Color3" and Color or DC.Dim
+end
+
+function ItemUi.Pick(Item, State, Changed)
+    if ItemUi.Safe(Item.Owned) then
+        Library:Notify("Valkyrie Hub", Library.Tr("You already have") .. " " .. Item.Name, 5)
+        return
+    end
+    local On = not Items.On(Item)
+    Items.Set(Item, On)
+    Items.Said[Item.Key] = nil
+    if On then
+        -- ของก่อนหน้ายังไม่มี = ถามว่าจะไปทำให้เลยไหม (ผู้ใช้ 2026-11-15)
+        local Missing = Items.Missing(Item)
+        if #Missing > 0 and State then return ItemUi.Ask(State, Item, Missing, Changed) end
+        local Blocked = ItemUi.Safe(Item.Check)
+        if Blocked then Library:Notify(Item.Name, Blocked, 6) end
+        if Config().ItemAuto then Sea.Start() end
+    end
+end
+
+-- หน้าต่างเตือนกลางหน้าต่าง Items: รายการของที่ขาด + [ไปทำให้เลย] / [เอาแค่ชิ้นนี้]
+function ItemUi.Ask(State, Item, Missing, Changed)
+    if not State.Root then return end
+    if State.Ask then State.Ask:Destroy() end
+    local New, Label, Tween = Ui.New, Ui.Label, Ui.Tween
+    local Shade = New("TextButton", { Parent = State.Root, AutoButtonColor = false, Text = "", BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), ZIndex = 50 }, { Ui.Round(12) })
+    State.Ask = Shade
+    local Card = New("Frame", { Parent = Shade, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.new(0, 400, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, {
+        Ui.Round(12), New("UIStroke", { Color = RX.Lift, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+        New("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 16) }),
+        New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+    })
+    local Warn = Color3.fromRGB(250, 204, 21)
+    local Order = 0
+    local function Line(Text, Props)
+        Order = Order + 1
+        Props = Props or { }
+        Props.Parent, Props.LayoutOrder, Props.Text = Card, Order, Text
+        Props.TextWrapped, Props.AutomaticSize, Props.Size = true, Enum.AutomaticSize.Y, UDim2.new(1, 0, 0, 0)
+        return Label(Props)
+    end
+    Line("⚠ " .. Library.Tr("Missing requirements"), { FontFace = DC.Bold, TextSize = 16, TextColor3 = Warn })
+    Line(Item.Name .. " " .. Library.Tr("needs these first:"), { TextSize = 13, TextColor3 = DC.Muted })
+    local Manual = false
+    for Index, Each in ipairs(Missing) do
+        local Text = ("%d. %s"):format(Index, Each.Name)
+        if not Each.Item then
+            Manual = true
+            Text = Text .. "  (" .. Library.Tr("do it by hand") .. ")"
+        end
+        Line(Text, { TextSize = 13, TextColor3 = Each.Item and DC.Text or DC.Dim })
+    end
+    Line(Manual and "Hub does the rest in this order, then this item. Go now?" or "Hub does them in this order, then this item. Go now?",
+        { TextSize = 12, TextColor3 = DC.Dim })
+    Order = Order + 1
+    local Row = New("Frame", { Parent = Card, LayoutOrder = Order, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32) })
+    local Go = New("TextButton", { Parent = Row, AutoButtonColor = false, Text = Library.Tr("Go do it now"), FontFace = DC.Bold, TextSize = 13,
+        TextColor3 = RX.Bg, BackgroundColor3 = RX.Text, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0.5, -4, 1, 0) }, { Ui.Round(8) })
+    local Only = BossUi.Button(Row, "Only this item", { Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(0.5, -4, 1, 0) })
+    Tween(Shade, { BackgroundTransparency = 0.35 }, 0.15)
+    local function Done()
+        if State.Ask == Shade then State.Ask = nil end
+        Shade:Destroy()
+        if Changed then Changed() end
+    end
+    Go.MouseButton1Click:Connect(function()
+        Items.AddNeeds(Item, Missing)
+        BossUi.SetToggle("ItemAuto", true)
+        Sea.Start()
+        Library:Notify(Item.Name, Library.Tr("Doing the missing items first"), 5)
+        Done()
+    end)
+    Only.MouseButton1Click:Connect(function()
+        local Blocked = ItemUi.Safe(Item.Check)
+        if Blocked then Library:Notify(Item.Name, Blocked, 6) end
+        if Config().ItemAuto then Sea.Start() end
+        Done()
+    end)
+end
+
+function ItemUi.BuildGroup(State, Page, Group)
+    local New, Tween, Label = Ui.New, Ui.Tween, Ui.Label
+    local List = ItemUi.List(Group.Key)
+    local View = { Filter = "All", Search = "" }
+    local Cards = { }
+
+    local RenderSwitch = BossUi.Header(Page, Group.Name, Group.Hint, "ItemAuto")
+    local Top = 48
+
+    ---- แถบ Priority: ของที่เลือกทุกแท็บ ตามลำดับที่ทำ ----
+    local Strip = New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised, Position = UDim2.new(0, 0, 0, Top), Size = UDim2.new(1, -6, 0, 46) }, { Ui.Round(8), Ui.Border() })
+    Label({ Parent = Strip, Text = "Priority", FontFace = DC.Bold, TextSize = 12, Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(0, 70, 1, 0) })
+    local Chips = New("ScrollingFrame", {
+        Parent = Strip, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 84, 0, 0), Size = UDim2.new(1, -90, 1, 0),
+        ScrollBarThickness = 2, ScrollBarImageColor3 = DC.Dim, ScrollingDirection = Enum.ScrollingDirection.X,
+        AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(),
+    }, { New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local Empty = Label({ Parent = Strip, Text = "Nothing picked yet (tap a card to pick)", TextSize = 12, TextColor3 = DC.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 84, 0, 0), Size = UDim2.new(1, -96, 1, 0) })
+    Top = Top + 54
+
+    ---- แถบเครื่องมือ: กรอง / ค้นหา / เลือกทั้งหมด / ล้าง ----
+    local Bar = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, Top), Size = UDim2.new(1, -6, 0, 30) })
+    local FilterBox = New("Frame", { Parent = Bar, BackgroundTransparency = 1, Size = UDim2.new(0, 226, 1, 0) })
+    local Search
+    if #List > 8 then
+        Search = New("TextBox", {
+            Parent = Bar, BackgroundColor3 = RX.Raised, ClearTextOnFocus = false, Text = "", PlaceholderText = Library.Tr("Search"),
+            PlaceholderColor3 = DC.Dim, TextColor3 = DC.Text, FontFace = DC.Font, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+            Position = UDim2.new(0, 232, 0, 0), Size = UDim2.new(1, -232 - 164, 1, 0),
+        }, { Ui.Round(8), Ui.Border(), New("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) })
+    end
+    local AllButton = BossUi.Button(Bar, "Select All", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -80, 0, 0), Size = UDim2.new(0, 76, 1, 0) })
+    local ClearButton = BossUi.Button(Bar, "Clear", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 76, 1, 0) })
+    Top = Top + 38
+
+    ---- การ์ด ----
+    local Grid = New("UIGridLayout", { CellSize = UDim2.new(0, 132, 0, 84), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+    local Scroll = Ui.Scroller(Page, Grid, Top)
+    local NoMatch = Label({ Parent = Page, Text = "Nothing matches", TextSize = 12, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Position = UDim2.new(0, 0, 0, Top + 20), Size = UDim2.new(1, -6, 0, 18) })
+    local function Columns()
+        local Width = Scroll.AbsoluteSize.X / math.max(State.Scale and State.Scale.Scale or 1, 0.01) - 9
+        local Count = math.max(2, math.floor((Width + 8) / 208))
+        Grid.CellSize = UDim2.new(1 / Count, -math.ceil(8 * (Count - 1) / Count), 0, 84)
+    end
+    Scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(Columns)
+    local function ToTop()
+        Scroll.CanvasPosition = Vector2.zero
+        task.delay(0.1, function() Scroll.CanvasPosition = Vector2.zero end)
+    end
+    task.defer(function()
+        Columns()
+        task.wait()
+        ToTop()
+    end)
+    Page:GetPropertyChangedSignal("Visible"):Connect(function() if Page.Visible then ToTop() end end)
+
+    local RenderChips, RenderCards
+    local function Changed()
+        RenderChips()
+        RenderCards()
+    end
+
+    local function Move(Key, Step)
+        local Picks = Items.Picks()
+        local At = table.find(Picks, Key)
+        local To = At and math.clamp(At + Step, 1, #Picks)
+        if not At or To == At then return end
+        Picks[At], Picks[To] = Picks[To], Picks[At]
+        SaveConfiguration()
+        Changed()
+    end
+
+    function RenderChips()
+        for _, Child in ipairs(Chips:GetChildren()) do
+            if Child:IsA("GuiObject") then Child:Destroy() end
+        end
+        local Picks = Items.Picks()
+        Empty.Visible = #Picks == 0
+        for Index, Key in ipairs(Picks) do
+            local Item = Items.ByKey[Key]
+            local Chip = New("Frame", { Parent = Chips, LayoutOrder = Index, BackgroundColor3 = RX.Bg, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 32) }, {
+                Ui.Round(8), Ui.Border(0.8),
+                New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+                New("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+            })
+            local Badge = New("Frame", { Parent = Chip, LayoutOrder = 1, BackgroundColor3 = RX.Text, Size = UDim2.new(0, 20, 0, 20) }, { Ui.Round(10) })
+            Label({ Parent = Badge, Text = tostring(Index), FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Bg, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+            Label({ Parent = Chip, LayoutOrder = 2, Text = Item and Item.Name or Key, TextSize = 12, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0) })
+            for Order, Each in ipairs({ { "‹", -1 }, { "›", 1 }, { "×", 0 } }) do
+                local Button = New("TextButton", { Parent = Chip, LayoutOrder = 2 + Order, AutoButtonColor = false, BackgroundColor3 = RX.Raised, Text = Each[1], FontFace = DC.Bold, TextSize = 14, TextColor3 = DC.Muted, Size = UDim2.new(0, 22, 0, 22) }, { Ui.Round(6) })
+                Button.MouseEnter:Connect(function() Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = RX.Text }) end)
+                Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = RX.Raised, TextColor3 = DC.Muted }) end)
+                Button.MouseButton1Click:Connect(function()
+                    if Each[2] ~= 0 then return Move(Key, Each[2]) end
+                    Items.Set({ Key = Key }, false)
+                    Changed()
+                end)
+            end
+        end
+    end
+
+    function RenderCards()
+        local Shown = 0
+        local Query = string.lower(View.Search)
+        for _, Card in ipairs(Cards) do
+            local Owned = ItemUi.Safe(Card.Item.Owned)
+            local At = table.find(Items.Picks(), Card.Item.Key)
+            local Visible = (View.Filter == "All" or (View.Filter == "Missing" and not Owned) or (View.Filter == "Picked" and At ~= nil))
+                and (Query == "" or string.find(string.lower(Card.Item.Name), Query, 1, true) ~= nil)
+            Card.Frame.Visible = Visible
+            if Visible then
+                Shown = Shown + 1
+                Card.Render(At, Owned)
+            end
+        end
+        NoMatch.Visible = Shown == 0
+    end
+
+    for Index, Item in ipairs(List) do
+        local Card = New("TextButton", { Parent = Scroll, LayoutOrder = Index, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised }, { Ui.Round(10) })
+        local Edge = Ui.Border()
+        Edge.Parent = Card
+        local Portrait = New("Frame", { Parent = Card, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.new(0, 64, 0, 64) }, { Ui.Round(8), Ui.Border(0.94) })
+        ItemUi.Draw(Portrait, Item)
+        Label({ Parent = Card, Text = Item.Name, FontFace = DC.Bold, TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 84, 0, 11), Size = UDim2.new(1, -116, 0, 30) })
+        local Tier = Item.Tier or (Item.Art and Items.TierOf(Item.Art))
+        local SubText = (Tier and Item.Finder) and (Library.Tr(Tier) .. " · " .. tostring(Item.Source or "")) or Library.Tr(Item.Source or "Quest")
+        Label({ Parent = Card, Text = SubText, TextSize = 11, TextColor3 = (Tier and Item.Finder) and ItemUi.TierColor(Tier) or DC.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 84, 0, 43), Size = UDim2.new(1, -94, 0, 14) })
+        local Dot = New("Frame", { Parent = Card, BackgroundColor3 = DC.Dim, Position = UDim2.new(0, 84, 1, -18), Size = UDim2.new(0, 6, 0, 6) }, { Ui.Round(9999) })
+        local Status = Label({ Parent = Card, Text = "", TextSize = 11, TextColor3 = DC.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 96, 1, -24), Size = UDim2.new(1, -104, 0, 18) })
+        local Badge = New("Frame", { Parent = Card, BackgroundColor3 = RX.Text, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 20, 0, 20), BackgroundTransparency = 1 }, { Ui.Round(10) })
+        local Mark = Label({ Parent = Badge, Text = "", FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Bg, TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+        local Plus = Label({ Parent = Card, Text = "+", FontFace = DC.Bold, TextSize = 16, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 20, 0, 20) })
+        local Hovered = false
+        local function Render(At, Owned)
+            local On = At ~= nil
+            Tween(Edge, { Transparency = On and 0.45 or 0.92 })
+            Tween(Card, { BackgroundColor3 = On and RX.Hover or (Hovered and not Owned and RX.Lift or RX.Raised) })
+            Tween(Badge, { BackgroundTransparency = On and 0 or 1 })
+            Tween(Mark, { TextTransparency = On and 0 or 1 })
+            Plus.Visible = not On and not Owned
+            if At then Mark.Text = tostring(At) end
+            local Blocked = not Owned and ItemUi.Safe(Item.Check) or nil
+            if Owned then
+                Status.Text, Status.TextColor3, Dot.BackgroundColor3 = "✓ " .. Library.Tr("Owned"), DC.Good, DC.Good
+            elseif Blocked then
+                Status.Text, Status.TextColor3, Dot.BackgroundColor3 = Library.Tr(Blocked), DC.Muted, DC.Muted
+            else
+                Status.Text, Status.TextColor3, Dot.BackgroundColor3 = Library.Tr(On and "Picked" or "Ready"), On and DC.Text or DC.Dim, On and DC.Text or DC.Dim
+            end
+        end
+        local function Refresh() Render(table.find(Items.Picks(), Item.Key), ItemUi.Safe(Item.Owned)) end
+        Card.MouseEnter:Connect(function() Hovered = true Refresh() end)
+        Card.MouseLeave:Connect(function() Hovered = false Refresh() end)
+        Card.MouseButton1Click:Connect(function()
+            ItemUi.Pick(Item, State, Changed)
+            Changed()
+        end)
+        table.insert(Cards, { Item = Item, Frame = Card, Render = Render })
+    end
+
+    Ui.Segment(FilterBox, nil, { "All", "Missing", "Picked" }, 216, {
+        Get = function() return View.Filter end,
+        Set = function(Value)
+            View.Filter = Value
+            RenderCards()
+            ToTop()
+        end,
+    })
+    if Search then
+        Search:GetPropertyChangedSignal("Text"):Connect(function()
+            View.Search = Search.Text
+            RenderCards()
+        end)
+    end
+    AllButton.MouseButton1Click:Connect(function()
+        for _, Card in ipairs(Cards) do
+            if Card.Frame.Visible and not ItemUi.Safe(Card.Item.Owned) and not Items.On(Card.Item) then Items.Set(Card.Item, true) end
+        end
+        if Config().ItemAuto then Sea.Start() end
+        Changed()
+    end)
+    ClearButton.MouseButton1Click:Connect(function()
+        for _, Card in ipairs(Cards) do Items.Set(Card.Item, false) end
+        Changed()
+    end)
+
+    Changed()
+    task.spawn(function()
+        while Alive() and Page.Parent do
+            task.wait(1)
+            if State.Gui and State.Gui.Enabled and Page.Visible then
+                RenderChips()
+                RenderCards()
+                if RenderSwitch then RenderSwitch() end
+            end
+        end
+    end)
+end
+
+function ItemConfig.MakeTabs()
+    local Tabs = { }
+    for _, Group in ipairs(ItemUi.Groups) do
+        table.insert(Tabs, { Group.Name, function(Page) ItemUi.BuildGroup(ItemConfig, Page, Group) end, function()
+            local Count = 0
+            for _, Key in ipairs(Items.Picks()) do
+                local Item = Items.ByKey[Key]
+                if Item and Item.Group == Group.Key then Count = Count + 1 end
+            end
+            return Config().ItemAuto, Count
+        end, Group.Icon })
+    end
+    return Tabs
+end
+
+local ItemsPage = Window:Page({ Name = "Items", Icon = "diamond-plus", Columns = 2 })
+local ItemSection = ItemsPage:Section({ Name = "Items", Icon = "gem", Side = 1 })
+ItemSection:Toggle({
+    Name = "Auto Get Items",
+    Description = "Gets the picked items in order - pays Gems, Beli and materials itself",
+    Flag = "KLItemAuto",
+    Default = Config().ItemAuto,
+    Seperator = true,
+    Callback = function(Value)
+        if Config().ItemAuto ~= Value then
+            Config().ItemAuto = Value
+            SaveConfiguration()
+        end
+        if Value then
+            Items.BuildFinder()
+            if #Items.Picks() == 0 then Library:Notify("Valkyrie Hub", "Pick items in Item Config first", 5) end
+            Sea.Start()
+        end
+    end
+})
+ItemSection:Toggle({
+    Name = "Hop Server",
+    Description = "Change server when the picked items only wait for a boss (Hydra, Sea King, Ghost Ship, rare bosses)",
+    Flag = "KLItemHop",
+    Default = Config().ItemHop,
+    Callback = function(Value)
+        Config().ItemHop = Value
+        SaveConfiguration()
+        if Value then Items.Hop.Start() end
+    end
+})
+ItemSection:Slider({
+    Name = "Hop Wait",
+    Description = "Minutes to wait for a rare boss before hopping (sea events use Spawn Within)",
+    Flag = "KLItemHopMinutes",
+    Min = 1,
+    Max = 15,
+    Default = Config().ItemHopMinutes,
+    Suffix = "m",
+    Seperator = true,
+    Callback = function(Value)
+        Config().ItemHopMinutes = Value
+        SaveConfiguration()
+    end
+})
+ItemSection:Button({
+    Name = "Item Config",
+    Callback = function() Popup.Open(ItemConfig) end
+})
+ItemSection:Label("Pick swords, melee, accessories, haki and race", false)
+ItemSection:Label("Quest steps that cost Beli / gems / materials wait until these are on", true)
+ItemSection:Toggle({ Name = "Pay Beli For Quests", Flag = "KLQuestPayBeli", Default = Config().QuestPayBeli,
+    Callback = function(Value) Config().QuestPayBeli = Value SaveConfiguration() end })
+ItemSection:Toggle({ Name = "Pay Gems For Quests", Flag = "KLQuestPayGems", Default = Config().QuestPayGems,
+    Callback = function(Value) Config().QuestPayGems = Value SaveConfiguration() end })
+ItemSection:Toggle({ Name = "Hand In Materials", Flag = "KLQuestHandIn", Default = Config().QuestHandIn,
+    Callback = function(Value) Config().QuestHandIn = Value SaveConfiguration() end })
+
+---- ============ Farm Settings Tab ============ ----
+
+local SettingsPage = Window:Page({ Name = "Farm Settings", Icon = "sliders-horizontal", Columns = 2 })
+
+-- จัดแบบ Anime Zero: Toggle ทั้งหมด -> Dropdown ทั้งหมด -> Slider ทั้งหมด (เส้นคั่นใต้ตัวสุดท้ายของแต่ละกลุ่ม)
+local function Setting(Key)
+    return function(Value)
+        Config()[Key] = Value
+        SaveConfiguration()
+    end
+end
+
+local SkillSection = SettingsPage:Section({ Name = "Skill", Icon = "zap", Side = 1 })
+
+-- Toggle
+SkillSection:Toggle({
+    Name = "Auto Skill",
+    Description = "Use the selected skills of your farm weapon on the target whenever they are off cooldown",
+    Flag = "KLAutoSkill",
+    Default = Config().AutoSkill,
+    Callback = Setting("AutoSkill")
+})
+
+SkillSection:Toggle({
+    Name = "Auto Transform",
+    Description = "Transform with your fruit (Dragon, Buddha, Leopard...) while fighting and stay transformed - Auto Skill never uses the transform key",
+    Flag = "KLAutoTransform",
+    Default = Config().AutoTransform,
+    Callback = Setting("AutoTransform")
+})
+
+SkillSection:Toggle({
+    Name = "Auto Dodge",
+    Description = "Retreat when a boss finishes its combo or releases a skill; in the dungeon (hits land from any distance) open Observation Haki when a boss attacks or health is low",
+    Flag = "KLAutoDodge",
+    Default = Config().AutoDodge,
+    Callback = Setting("AutoDodge")
+})
+
+SkillSection:Toggle({
+    Name = "Silent Aim",
+    Description = "Skills aim at the farm target (raycast hit point on the mob) instead of your mouse",
+    Flag = "KLSilentAim",
+    Default = Config().SilentAim,
+    Seperator = true,
+    Callback = function(Value)
+        Config().SilentAim = Value
+        SaveConfiguration()
+        if Value and Farm.Running then
+            Aim.Hook()
+        elseif not Value then
+            if not Config().PlayerAim then Aim.Unhook() end
+            Aim.Point = nil
+        end
+    end
+})
+
+-- Dropdown
+SkillSection:Dropdown({
+    Name = "Skills",
+    Description = "Which skill keys Auto Skill presses (locked skills are skipped)",
+    Flag = "KLSkillKeys",
+    Items = { "Z", "X", "C", "V", "B", "E" },
+    KeepOrder = true,
+    Multi = true,
+    Default = Config().SkillKeys,
+    Seperator = true,
+    Callback = Setting("SkillKeys")
+})
+
+-- Slider
+SkillSection:Slider({
+    Name = "Hold Time",
+    Description = "Seconds each skill key is held before release (charge skills)",
+    Flag = "KLSkillHold",
+    Min = 0,
+    Max = 3,
+    Decimals = 0.05,
+    Default = Config().SkillHold,
+    Suffix = "s",
+    Seperator = false,
+    Callback = Setting("SkillHold")
+})
+
+---- Haki ----
+
+local Buso = Loop("Buso", "AutoBuso", 2, function()
+    local Character = Game.Character()
+    local Services = Character and Character:FindFirstChild("Services")
+    local Haki = Services and Services:FindFirstChild("Haki")
+    if not Haki or Haki.Value ~= 0 then return end
+    if Game.Stat("BusoShopValue") ~= "BusoHaki" then return end
+    local Remote = Game.Remote("Events", "Armament")
+    if Remote then Remote:FireServer() end
+end)
+
+local HakiSection = SettingsPage:Section({ Name = "Haki", Icon = "shield", Side = 1 })
+
+HakiSection:Toggle({
+    Name = "Auto Armament Haki",
+    Description = "Keep Armament (Buso) Haki on",
+    Flag = "KLAutoBuso",
+    Default = Config().AutoBuso,
+    Callback = function(Value)
+        Config().AutoBuso = Value
+        SaveConfiguration()
+        if Value then Buso.Start() end
+    end
+})
+
+HakiSection:Toggle({
+    Name = "Auto Observation Haki",
+    Description = "Keep Observation (Ken) Haki on (in the dungeon Auto Dodge controls it)",
+    Flag = "KLAutoKen",
+    Default = Config().AutoKen,
+    Callback = function(Value)
+        Config().AutoKen = Value
+        SaveConfiguration()
+        if Value and Systems.Ken then Systems.Ken.Start() end
+    end
+})
+
+local AttackSection = SettingsPage:Section({ Name = "Attack", Icon = "swords", Side = 2 })
+
+local function AttackSlider(Name, Key, Min, Max, Description, Suffix, Decimals)
+    AttackSection:Slider({
+        Name = Name,
+        Description = Description,
+        Flag = "KL" .. Key,
+        Min = Min,
+        Max = Max,
+        Decimals = Decimals,
+        Default = Config()[Key],
+        Suffix = Suffix,
+        Seperator = false,
+        Callback = Setting(Key)
+    })
+end
+
+-- Dropdown
+AttackSection:Dropdown({
+    Name = "Weapon",
+    Description = "Weapon used to attack (Auto = the type with your highest stat)",
+    Flag = "KLFarmWeapon",
+    Seperator = false,
+    Items = { "Auto", "Fruit", "Melee", "Sword" },
+    KeepOrder = true,
+    Default = Config().FarmWeapon,
+    Callback = function(Value)
+        if type(Value) ~= "string" or Value == "" then return end
+        Config().FarmWeapon = Value
+        SaveConfiguration()
+    end
+})
+
+AttackSection:Dropdown({
+    Name = "Attack Position",
+    Description = "Above / Below = hover over or under the target, Orbit = circle above its head",
+    Flag = "KLAttackPosition",
+    Seperator = true,
+    Items = { "Above", "Below", "Orbit" },
+    KeepOrder = true,
+    Default = Config().AttackPosition,
+    Callback = function(Value)
+        if type(Value) ~= "string" or Value == "" then return end
+        Config().AttackPosition = Value
+        SaveConfiguration()
+    end
+})
+
+-- Slider
+AttackSlider("Height Offset", "PositionHeight", 0, 20, "Studs above / below the target (Above, Below, Orbit)", " studs")
+AttackSlider("Orbit Radius", "OrbitRadius", 2, 15, "How far from the target you circle (Orbit)", " studs")
+AttackSlider("Orbit Speed", "OrbitSpeed", 1, 10, "How fast you circle the target (Orbit)", "")
+AttackSlider("Attack Delay", "AttackDelay", 0.05, 1, "Seconds between attacks", "s", 0.05)
+
+
+local StatsSection = SettingsPage:Section({ Name = "Stats", Icon = "activity", Side = 2 })
+
+StatsSection:Toggle({
+    Name = "Auto Stats",
+    Description = "Spend free stat points as soon as you get them, filling each stat to the max before the next",
+    Flag = "KLAutoStats",
+    Default = Config().AutoStats,
+    Callback = function(Value)
+        Config().AutoStats = Value
+        SaveConfiguration()
+        if Value and Systems.Stats then Systems.Stats.Start() end
+    end
+})
+
+StatsSection:Dropdown({
+    Name = "Stats Mode",
+    Description = "Smart = your farm weapon stat, then Defense, then the rest / Custom = the order below",
+    Flag = "KLStatsMode",
+    Items = { "Smart", "Custom" },
+    KeepOrder = true,
+    Default = Config().StatsMode,
+    Callback = function(Value)
+        if type(Value) == "string" and Value ~= "" then
+            Config().StatsMode = Value
+            SaveConfiguration()
+        end
+    end
+})
+
+StatsSection:Dropdown({
+    Name = "Custom Order",
+    Description = "Stats filled in this order (Custom mode)",
+    Flag = "KLStatsOrder",
+    Items = { "Fruit", "Sword", "Melee", "Defense" },
+    KeepOrder = true,
+    Multi = true,
+    Default = Config().StatsOrder,
+    Seperator = false,
+    Callback = function(Value)
+        Config().StatsOrder = Value
+        SaveConfiguration()
+    end
+})
+
+---- ============ PvP / ESP / Stats ============ ----
+--
+-- วัดสด 2026-11-17:
+-- PvP: PlayerStats.PVP (bool) / เปิด = MainGui.StarterFrame.Setting_Frame.LocalScript.Remote:InvokeServer("PVPON")
+--      (เกมปิดให้เองเท่านั้น: AutoPvpOff = 40 นาทีหลังตาย) / ผู้เล่นอื่นอ่านได้หมด: PlayerStats.lvl / PVP / Crew / DF,
+--      leaderstats.Bounty, Character attr InDungeon
+-- ทีมงาน: กลุ่มเจ้าของเกม 5348890 - rank 1 Member/Adventurer, 2 Cool guys, 5 Companion, 10 Moderator Tester,
+--      200 Contributor, 245+ Developers / Co-Owner / Owner -> rank >= 5 = ทีมงาน
+-- สเตตัส: StatsFrame.RemoteEvent:FireServer("Melee"|"Defense"|"Sword"|"Fruit", จำนวน) / แต้มว่าง PlayerStats.Points /
+--      ค่าปัจจุบัน Melee, Defense, sword, DF / เพดาน _G.LevelMaxClient (5450)
+-- ผลไม้บนแมพ: workspace.AllspawnDF (เกิดเอง) + workspace.AllDroppedFruit (มีคนทิ้ง)
+
+Pvp = { Skip = { }, Kills = 0, Earned = 0 }
+Systems.Pvp = { Stop = function() Pvp.Target, Pvp.AimPoint, Pvp.AimPart = nil, nil, nil end }
+
+Pvp.StaffGroup = 5348890
+Pvp.StaffRank = 5
+
+function Pvp.IsStaff(Rank)
+    return (tonumber(Rank) or 0) >= Pvp.StaffRank
+end
+
+-- Info = { Name, Level, Bounty, Pvp, Friend, Crew, Alive, Distance, InDungeon } / Me = { Level, Crew }
+function Pvp.Eligible(Info, Me, C)
+    if not Info.Alive then return false, "dead" end
+    if not Info.Pvp then return false, "pvp off" end
+    if Info.InDungeon then return false, "in dungeon" end
+    if C.SkipFriends ~= false and Info.Friend then return false, "friend" end
+    if Info.Crew and Info.Crew ~= "" and Info.Crew == Me.Crew then return false, "crew" end
+    if C.Ignore and C.Ignore[Info.Name] then return false, "ignored" end
+    if Info.Level < (tonumber(C.MinLevel) or 0) then return false, "low level" end
+    local Gap = tonumber(C.LevelGap)
+    if Gap and Gap > 0 and Info.Level - Me.Level > Gap then return false, "too strong" end
+    if Info.Bounty < (tonumber(C.MinBounty) or 0) then return false, "low bounty" end
+    if C.Range and Info.Distance > C.Range then return false, "too far" end
+    return true
+end
+
+-- เรียงเป้า: Highest Bounty / Nearest / Lowest Health (เท่ากัน = ใกล้กว่า)
+function Pvp.Sort(List, Mode)
+    table.sort(List, function(A, B)
+        if Mode == "Nearest" then return A.Distance < B.Distance end
+        if Mode == "Lowest Health" then
+            if A.Health ~= B.Health then return A.Health < B.Health end
+            return A.Distance < B.Distance
+        end
+        if A.Bounty ~= B.Bounty then return A.Bounty > B.Bounty end
+        return A.Distance < B.Distance
+    end)
+    return List
+end
+
+-- เล็งดักหน้า: ตำแหน่ง + ความเร็ว x เวลา (แนวตั้งครึ่งเดียว กระโดดแล้วไม่เล็งทะลุฟ้า)
+function Pvp.Predict(Position, Velocity, Lead)
+    Lead = tonumber(Lead) or 0
+    if Lead <= 0 or not Velocity then return Position end
+    return Position + Vector3.new(Velocity.X * Lead, Velocity.Y * Lead * 0.5, Velocity.Z * Lead)
+end
+
+-- เลือกเป้าเล็ง: Candidates = { { Screen = Vector2, OnScreen, Distance, ... } }
+-- Mode "Mouse" = ใกล้เมาส์สุดในวง FOV / "Character" = ใกล้ตัวสุด (ยังต้องอยู่ในวงถ้าเปิด Use FOV)
+function Pvp.AimPick(Candidates, Opts)
+    local Best, Score
+    for _, Each in ipairs(Candidates) do
+        local Within = Each.Distance <= (Opts.Range or math.huge)
+        local Gap = Each.OnScreen and (Each.Screen - Opts.Center).Magnitude or math.huge
+        if Opts.UseFov ~= false and Gap > (Opts.Fov or 0) then Within = false end
+        if Within then
+            local Value = Opts.Mode == "Character" and Each.Distance or Gap
+            if not Score or Value < Score then Best, Score = Each, Value end
+        end
+    end
+    return Best
+end
+
+function Pvp.Info(Player, From)
+    local Stats = Player:FindFirstChild("PlayerStats")
+    local Board = Player:FindFirstChild("leaderstats")
+    local Character = Player.Character
+    local Root, Humanoid = Character and Game.MobRoot(Character)
+    local function Stat(Name)
+        local Value = Stats and Stats:FindFirstChild(Name)
+        return Value and Value.Value
+    end
+    local Bounty = Board and Board:FindFirstChild("Bounty")
+    local Friend = Pvp.FriendOf(Player)
+    return {
+        Player = Player, Name = Player.Name, Character = Character, Root = Root,
+        Level = tonumber(Stat("lvl")) or 0, Bounty = tonumber(Bounty and Bounty.Value) or 0,
+        Pvp = Stat("PVP") == true, Crew = tostring(Stat("Crew") or ""), Friend = Friend,
+        Alive = Root ~= nil, InDungeon = Character and Character:GetAttribute("InDungeon") == true or false,
+        Health = Humanoid and Humanoid.Health / math.max(Humanoid.MaxHealth, 1) or 0,
+        Distance = (Root and From) and (Root.Position - From).Magnitude or math.huge,
+    }
+end
+
+-- IsFriendsWith ถามเว็บครั้งแรก (yield) -> ถามเบื้องหลังครั้งเดียวต่อคน แล้วจำไว้ (ระหว่างรอ = ไม่ใช่เพื่อน)
+Pvp.Friends = { }
+function Pvp.FriendOf(Player)
+    local Known = Pvp.Friends[Player.UserId]
+    if Known == nil then
+        Pvp.Friends[Player.UserId] = false
+        task.spawn(function()
+            local Ok, Value = pcall(function() return LocalPlayer:IsFriendsWith(Player.UserId) end)
+            Pvp.Friends[Player.UserId] = Ok and Value == true
+        end)
+        return false
+    end
+    return Known
+end
+
+function Pvp.Me()
+    return { Level = Game.Level(), Crew = tostring(Game.Stat("Crew") or "") }
+end
+
+function Pvp.Others(From)
+    local List = { }
+    for _, Player in ipairs(Players:GetPlayers()) do
+        if Player ~= LocalPlayer then table.insert(List, Pvp.Info(Player, From)) end
+    end
+    return List
+end
+
+-- เปิด PvP ค้าง (ปุ่มเกมเปิดได้อย่างเดียว / server ตอบช้า -> ยิงซ้ำทุก 5 วิ)
+function Pvp.EnsureOn()
+    if Game.Stat("PVP") == true then return true end
+    if os.clock() - (Pvp.OnAt or -1e9) < 5 then return false end
+    Pvp.OnAt = os.clock()
+    local Remote
+    pcall(function() Remote = LocalPlayer.PlayerGui.MainGui.StarterFrame.Setting_Frame.LocalScript.Remote end)
+    if Remote then task.spawn(function() pcall(function() Remote:InvokeServer("PVPON") end) end) end
+    return false
+end
+
+local PvpLoop = Loop("PvpOn", "KeepPvp", 3, function() Pvp.EnsureOn() end)
+
+-- ล่าค่าหัว: เป้าตามเงื่อนไข -> Farm ตีแบบมอน (Plan.Target) / ตีครบ Give Up วิยังไม่ตาย = ข้าม 15 นาที /
+-- ไม่มีเป้านาน Hop Wait วิ = ย้ายเซิร์ฟ
+function Pvp.Config()
+    local C = Config()
+    return {
+        MinLevel = C.BountyMinLevel, LevelGap = C.BountyLevelGap, MinBounty = C.BountyMin,
+        SkipFriends = C.BountySkipFriends, Ignore = Pvp.IgnoreSet(C.BountyIgnore),
+    }
+end
+
+function Pvp.IgnoreSet(Text)
+    local Set = { }
+    for Name in tostring(Text or ""):gmatch("[^,%s]+") do Set[Name] = true end
+    return Set
+end
+
+function Pvp.Pick(From)
+    local Me, C = Pvp.Me(), Pvp.Config()
+    local List = { }
+    for _, Info in ipairs(Pvp.Others(From)) do
+        local Skipped = Pvp.Skip[Info.Name] and os.clock() < Pvp.Skip[Info.Name]
+        if not Skipped and Pvp.Eligible(Info, Me, C) then table.insert(List, Info) end
+    end
+    return Pvp.Sort(List, Config().BountyOrder)[1]
+end
+
+function Pvp.Step()
+    if not Config().AutoBounty then
+        Pvp.Target = nil
+        return nil
+    end
+    local _, Root = Game.Character()
+    if not Root then return { } end
+    Pvp.EnsureOn()
+    if Game.Stat("PVP") ~= true then
+        Sea.Say("Auto Bounty: turning PvP on")
+        return { }
+    end
+    local Current = Pvp.Target and Pvp.Target.Player.Parent and Pvp.Info(Pvp.Target.Player, Root.Position)
+    if Pvp.Target and not Current then
+        Pvp.Target = nil
+    elseif Current and not Current.Alive and Pvp.Target.Hit then
+        Pvp.Kills = Pvp.Kills + 1
+        local Board = LocalPlayer:FindFirstChild("leaderstats")
+        local Now = tonumber(Board and Board:FindFirstChild("Bounty") and Board.Bounty.Value) or 0
+        Pvp.Earned = Pvp.Earned + math.max(Now - (Pvp.Target.StartBounty or Now), 0)
+        Library:Notify("Valkyrie Hub", ("Auto Bounty: defeated %s"):format(Current.Name), 4)
+        Pvp.Target = nil
+    elseif Current and (not Current.Alive or not Current.Pvp or Current.InDungeon) then
+        Pvp.Target = nil
+    elseif Current and os.clock() - Pvp.Target.Since > (tonumber(Config().BountyGiveUp) or 60) then
+        Pvp.Skip[Current.Name] = os.clock() + 900
+        Sea.Say(("Auto Bounty: %s did not die in time - skipping for 15 minutes"):format(Current.Name))
+        Pvp.Target = nil
+    end
+    if not Pvp.Target then
+        local Pick = Pvp.Pick(Root.Position)
+        if Pick then
+            local Board = LocalPlayer:FindFirstChild("leaderstats")
+            Pvp.Target = { Player = Pick.Player, Since = os.clock(),
+                StartBounty = tonumber(Board and Board:FindFirstChild("Bounty") and Board.Bounty.Value) or 0 }
+            Pvp.IdleSince = nil
+        end
+    end
+    if not Pvp.Target then
+        Pvp.IdleSince = Pvp.IdleSince or os.clock()
+        local Wait = tonumber(Config().BountyHopWait) or 30
+        if Config().BountyHop and os.clock() - Pvp.IdleSince >= Wait then
+            pcall(Boss.Hop, "No bounty target here - hopping server")
+        end
+        Sea.Say(("Auto Bounty: no target (%ds)"):format(math.floor(os.clock() - Pvp.IdleSince)))
+        return nil
+    end
+    local Info = Pvp.Info(Pvp.Target.Player, Root.Position)
+    if Info.Distance < 60 then Pvp.Target.Hit = true end
+    Sea.Say(("Auto Bounty: %s [Lv. %d] bounty %d - %d%%"):format(Info.Name, Info.Level, Info.Bounty, math.floor(Info.Health * 100)))
+    return { Target = Info.Character }
+end
+
+-- หลบผู้เล่น: มีคนอื่นอยู่ใกล้ (แนวราบ) ระหว่างฟาร์ม = ลอยสูงรอจนเขาไป (ไม่ใช้ตอนล่าค่าหัว / ในดัน)
+function Pvp.Threat(From, Others, Radius, Me, C)
+    for _, Info in ipairs(Others) do
+        if Info.Alive and Info.Root then
+            local Flat = Vector3.new(Info.Root.Position.X - From.X, 0, Info.Root.Position.Z - From.Z).Magnitude
+            local Friendly = (C.SkipFriends ~= false and Info.Friend) or (Info.Crew ~= "" and Info.Crew == Me.Crew)
+            if Flat <= Radius and not Friendly then return Info end
+        end
+    end
+    return nil
+end
+
+function Pvp.AvoidPoint(From)
+    if not Config().AvoidPlayers or Config().AutoBounty then return nil end
+    local Character = LocalPlayer.Character
+    if Character and Character:GetAttribute("InDungeon") then return nil end
+    local Radius = tonumber(Config().AvoidRadius) or 150
+    local Threat = Pvp.Threat(From, Pvp.Others(From), Radius, Pvp.Me(), Pvp.Config())
+    if not Threat then
+        Pvp.AvoidBase = nil
+        return nil
+    end
+    Pvp.AvoidBase = Pvp.AvoidBase or From
+    Sea.Say(("Avoid Players: %s is nearby - waiting in the sky"):format(Threat.Name))
+    return Pvp.AvoidBase + Vector3.new(0, 250, 0)
+end
+
+-- ทีมงานเข้าเซิร์ฟ = ปิดฟาร์ม + ย้ายเซิร์ฟ (เช็คตอนเริ่ม + ทุกครั้งที่มีคนเข้า)
+function Pvp.StaffCheck(Player)
+    if not Config().StaffHop or Player == LocalPlayer then return end
+    task.spawn(function()
+        local Ok, Rank = pcall(function() return Player:GetRankInGroup(Pvp.StaffGroup) end)
+        if not (Ok and Pvp.IsStaff(Rank)) then return end
+        for _, Key in ipairs({ "AutoFarmLevel", "AutoFarmMob", "AutoDungeon", "AutoBounty" }) do
+            local Set = Library.SetFlags and Library.SetFlags["KL" .. Key]
+            if Config()[Key] and Set then pcall(Set, false) end
+        end
+        Library:Notify("Valkyrie Hub", ("Staff joined (%s, rank %d) - farms off, hopping server"):format(Player.Name, Rank), 8)
+        Boss.HoppedAt = 0
+        pcall(Boss.Hop, "Staff in server - hopping")
+    end)
+end
+
+function Pvp.WatchStaff()
+    if Pvp.StaffConnection then return end
+    Pvp.StaffConnection = TrackConnection(Players.PlayerAdded:Connect(Pvp.StaffCheck))
+    for _, Player in ipairs(Players:GetPlayers()) do Pvp.StaffCheck(Player) end
+end
+
+---- Skill Aimbot (ผู้เล่น) ----
+-- สกิลที่กดเองพุ่งไปหาผู้เล่นแทนเมาส์ (ใช้ hook เดียวกับ Silent Aim: _G.MouseHit + GetMouse / GetMTarget)
+
+function Pvp.AimStep()
+    local Camera = workspace.CurrentCamera
+    local _, Root = Game.Character()
+    if not (Camera and Root) then
+        Pvp.AimPoint, Pvp.AimPart = nil, nil
+        return
+    end
+    local Mouse = game:GetService("UserInputService"):GetMouseLocation()
+    local Candidates = { }
+    local Me, C = Pvp.Me(), Pvp.Config()
+    C.MinLevel, C.LevelGap, C.MinBounty = 0, nil, 0
+    for _, Info in ipairs(Pvp.Others(Root.Position)) do
+        if Info.Root and Pvp.Eligible(Info, Me, C) then
+            local Point, OnScreen = Camera:WorldToViewportPoint(Info.Root.Position)
+            Info.Screen, Info.OnScreen = Vector2.new(Point.X, Point.Y), OnScreen and Point.Z > 0
+            table.insert(Candidates, Info)
+        end
+    end
+    local Pick = Pvp.AimPick(Candidates, {
+        Center = Mouse, Fov = tonumber(Config().AimFov) or 160, UseFov = Config().AimUseFov,
+        Range = tonumber(Config().AimRange) or 300, Mode = Config().AimMode,
+    })
+    if not Pick then
+        Pvp.AimPoint, Pvp.AimPart, Pvp.AimName = nil, nil, nil
+        return
+    end
+    local Position = Pvp.Predict(Pick.Root.Position, Pick.Root.AssemblyLinearVelocity, Config().AimLead)
+    Pvp.AimPoint, Pvp.AimPart, Pvp.AimName = CFrame.new(Position), Pick.Root, Pick.Name
+    if Config().AimFace then
+        local Flat = Vector3.new(Position.X, Root.Position.Y, Position.Z)
+        if (Flat - Root.Position).Magnitude > 1 then Root.CFrame = CFrame.lookAt(Root.Position, Flat) end
+    end
+end
+
+function Pvp.AimCircle()
+    if Pvp.Circle and Pvp.Circle.Parent then return Pvp.Circle end
+    local Gui = Instance.new("ScreenGui")
+    Gui.Name = "\0"
+    Gui.IgnoreGuiInset = true
+    Gui.ResetOnSpawn = false
+    local Ring = Instance.new("Frame")
+    Ring.AnchorPoint = Vector2.new(0.5, 0.5)
+    Ring.BackgroundTransparency = 1
+    Ring.Parent = Gui
+    Instance.new("UICorner", Ring).CornerRadius = UDim.new(1, 0)
+    local Stroke = Instance.new("UIStroke", Ring)
+    Stroke.Color = Color3.fromRGB(150, 120, 255)
+    Stroke.Thickness = 1.5
+    Stroke.Transparency = 0.2
+    if not pcall(function() Gui.Parent = gethui and gethui() or game:GetService("CoreGui") end) then return nil end
+    table.insert(getgenv().ValkyrieGuis, Gui)
+    Pvp.Circle, Pvp.Ring = Gui, Ring
+    return Gui
+end
+
+function Pvp.AimStart()
+    if Pvp.AimConnection then return end
+    pcall(Aim.Hook)
+    Pvp.AimConnection = TrackConnection(RunService.RenderStepped:Connect(function()
+        if not Config().PlayerAim then return end
+        pcall(Pvp.AimStep)
+        local Show = Config().AimShowFov and Config().AimUseFov ~= false
+        if Show and Pvp.AimCircle() then
+            local Size = (tonumber(Config().AimFov) or 160) * 2
+            local Mouse = game:GetService("UserInputService"):GetMouseLocation()
+            Pvp.Ring.Size = UDim2.fromOffset(Size, Size)
+            Pvp.Ring.Position = UDim2.fromOffset(Mouse.X, Mouse.Y)
+            Pvp.Ring.UIStroke.Color = Pvp.AimPoint and Color3.fromRGB(110, 230, 140) or Color3.fromRGB(150, 120, 255)
+        end
+        if Pvp.Circle then Pvp.Circle.Enabled = Show and true or false end
+    end))
+end
+
+function Pvp.AimStop()
+    if Pvp.AimConnection then
+        pcall(function() Pvp.AimConnection:Disconnect() end)
+        Pvp.AimConnection = nil
+    end
+    Pvp.AimPoint, Pvp.AimPart = nil, nil
+    if Pvp.Circle then Pvp.Circle.Enabled = false end
+    if not (Config().SilentAim and Farm.Running) then Aim.Unhook() end
+end
+
+---- ESP ----
+
+Esp = { Cards = { } }
+Systems.Esp = { Stop = function() Esp.Clear() end }
+
+Esp.Kinds = {
+    { Key = "Players", Toggle = "EspPlayers", Color = Color3.fromRGB(255, 95, 95) },
+    { Key = "Bosses", Toggle = "EspBosses", Color = Color3.fromRGB(255, 190, 70) },
+    { Key = "Fruits", Toggle = "EspFruits", Color = Color3.fromRGB(120, 220, 255) },
+    { Key = "Chests", Toggle = "EspChests", Color = Color3.fromRGB(255, 225, 120) },
+    { Key = "Mobs", Toggle = "EspMobs", Color = Color3.fromRGB(255, 110, 90) },
+    { Key = "NPCs", Toggle = "EspNpcs", Color = Color3.fromRGB(190, 150, 255) },
+    { Key = "Islands", Toggle = "EspIslands", Color = Color3.fromRGB(255, 204, 170) },
+}
+Esp.Friendly = Color3.fromRGB(110, 230, 140)
+
+function Esp.Meters(Distance)
+    return ("%dm"):format(math.floor((Distance or 0) + 0.5))
+end
+
+function Esp.Text(Kind, Info)
+    if Kind == "Players" then
+        return ("%s [Lv. %d]\n%d%% · %s · %s"):format(Info.Name, Info.Level or 0, math.floor((Info.Health or 0) * 100 + 0.5),
+            Esp.Short(Info.Bounty or 0), Esp.Meters(Info.Distance))
+    elseif Kind == "Bosses" or Kind == "Mobs" then
+        return ("%s\n%d%% · %s"):format(Info.Name, math.floor((Info.Health or 0) * 100 + 0.5), Esp.Meters(Info.Distance))
+    end
+    return ("%s\n%s"):format(Info.Name, Esp.Meters(Info.Distance))
+end
+
+function Esp.Short(Value)
+    Value = tonumber(Value) or 0
+    if Value >= 1e6 then return ("%.1fM"):format(Value / 1e6) end
+    if Value >= 1e3 then return ("%.1fK"):format(Value / 1e3) end
+    return tostring(math.floor(Value))
+end
+
+function Esp.Allowed(C, Kind, Distance)
+    if not C[Kind.Toggle] then return false end
+    return Distance <= (tonumber(C.EspRange) or 5000)
+end
+
+-- เป้าแต่ละประเภท: { Key, Part, Info } (Info.Distance คิดจากตัวเรา)
+function Esp.Gather(KindKey, From)
+    local List = { }
+    local function Add(Key, Part, Info)
+        if Part and Part:IsA("BasePart") then
+            Info.Distance = (Part.Position - From).Magnitude
+            table.insert(List, { Key = Key, Part = Part, Info = Info })
+        end
+    end
+    if KindKey == "Players" then
+        local Me = Pvp.Me()
+        for _, Info in ipairs(Pvp.Others(From)) do
+            if Info.Root then
+                Info.Friendly = Info.Friend or (Info.Crew ~= "" and Info.Crew == Me.Crew)
+                Add(Info.Player, Info.Root, Info)
+            end
+        end
+    elseif KindKey == "Bosses" then
+        local Folders = { }
+        local Monster = workspace:FindFirstChild("Monster")
+        if Monster and Monster:FindFirstChild("Boss") then table.insert(Folders, Monster.Boss) end
+        for _, Name in ipairs({ "SeaMonster", "GhostMonster" }) do
+            if workspace:FindFirstChild(Name) then table.insert(Folders, workspace[Name]) end
+        end
+        for _, Folder in ipairs(Folders) do
+            for _, Model in ipairs(Folder:GetChildren()) do
+                local Root, Humanoid = Game.MobRoot(Model)
+                if Root then
+                    Add(Model, Root, { Name = Boss.Display(Model.Name),
+                        Health = Humanoid and Humanoid.Health / math.max(Humanoid.MaxHealth, 1) or 1 })
+                end
+            end
+        end
+    elseif KindKey == "Fruits" then
+        for _, Name in ipairs({ "AllspawnDF", "AllDroppedFruit" }) do
+            local Folder = workspace:FindFirstChild(Name)
+            for _, Item in ipairs(Folder and Folder:GetChildren() or { }) do
+                local Part = Item:IsA("BasePart") and Item or Item:FindFirstChild("Handle", true) or Item:FindFirstChildWhichIsA("BasePart", true)
+                Add(Item, Part, { Name = Item.Name })
+            end
+        end
+    elseif KindKey == "Mobs" then
+        local Monster = workspace:FindFirstChild("Monster")
+        local Folder = Monster and Monster:FindFirstChild("Mon")
+        for _, Model in ipairs(Folder and Folder:GetChildren() or { }) do
+            local Root, Humanoid = Game.MobRoot(Model)
+            if Root and (Root.Position - From).Magnitude <= 1500 then
+                Add(Model, Root, { Name = Model.Name, Health = Humanoid and Humanoid.Health / math.max(Humanoid.MaxHealth, 1) or 1 })
+            end
+        end
+    elseif KindKey == "NPCs" then
+        local Folder = workspace:FindFirstChild("AllNPC")
+        for _, Part in ipairs(Folder and Folder:GetChildren() or { }) do
+            if Part:IsA("BasePart") and Part.Name:sub(1, 5) ~= "Lore " then Add(Part, Part, { Name = Part.Name }) end
+        end
+    elseif KindKey == "Islands" then
+        local Folder = workspace:FindFirstChild("Areas")
+        for _, Part in ipairs(Folder and Folder:GetChildren() or { }) do
+            if Part:IsA("BasePart") then Add(Part, Part, { Name = Part.Name }) end
+        end
+    elseif KindKey == "Chests" then
+        local Seen = { }
+        for _, Part in ipairs(game:GetService("CollectionService"):GetTagged("ChestReward")) do
+            local Root = Part:IsA("BasePart") and Part or Part:FindFirstChild("RootPart") or Part:FindFirstChildWhichIsA("BasePart", true)
+            if Root and not Seen[Root] then
+                Seen[Root] = true
+                Add(Part, Root, { Name = tostring(Part:GetAttribute("Name") or Part.Name) })
+            end
+        end
+        for _, Model in ipairs(workspace:GetChildren()) do
+            if Boss.IsChest(Model) then
+                local Root = Model:FindFirstChild("RootPart") or Model:FindFirstChildWhichIsA("BasePart", true)
+                if Root and not Seen[Root] then
+                    Seen[Root] = true
+                    Add(Model, Root, { Name = Model.Name })
+                end
+            end
+        end
+    end
+    return List
+end
+
+function Esp.Holder()
+    if Esp.Gui and Esp.Gui.Parent then return Esp.Gui end
+    local Gui = Instance.new("Folder")
+    Gui.Name = "\0"
+    if not pcall(function() Gui.Parent = gethui and gethui() or game:GetService("CoreGui") end) then return nil end
+    table.insert(getgenv().ValkyrieGuis, Gui)
+    Esp.Gui = Gui
+    return Gui
+end
+
+function Esp.Card(Key, Color)
+    local Card = Esp.Cards[Key]
+    if Card and Card.Gui.Parent then return Card end
+    local Gui = Instance.new("BillboardGui")
+    Gui.Name = "\0"
+    Gui.AlwaysOnTop = true
+    Gui.Size = UDim2.fromOffset(200, 44)
+    Gui.StudsOffset = Vector3.new(0, 3, 0)
+    Gui.LightInfluence = 0
+    local Label = Instance.new("TextLabel")
+    Label.BackgroundTransparency = 1
+    Label.Size = UDim2.fromScale(1, 1)
+    Label.Font = Enum.Font.GothamBold
+    Label.TextSize = tonumber(Config().EspTextSize) or 13
+    Label.TextStrokeTransparency = 0.4
+    Label.TextColor3 = Color
+    Label.Parent = Gui
+    Gui.Parent = Esp.Holder()
+    Card = { Gui = Gui, Label = Label }
+    Esp.Cards[Key] = Card
+    return Card
+end
+
+function Esp.Step()
+    local _, Root = Game.Character()
+    local Camera = workspace.CurrentCamera
+    local From = (Root and Root.Position) or (Camera and Camera.CFrame.Position)
+    if not From or not Esp.Holder() then return end
+    local C, Used = Config(), { }
+    for _, Kind in ipairs(Esp.Kinds) do
+        if C[Kind.Toggle] then
+            for _, Each in ipairs(Esp.Gather(Kind.Key, From)) do
+                if Esp.Allowed(C, Kind, Each.Info.Distance) then
+                    local Color = Each.Info.Friendly and Esp.Friendly or Kind.Color
+                    local Card = Esp.Card(Each.Key, Color)
+                    Card.Gui.Adornee = Each.Part
+                    Card.Label.TextColor3 = Color
+                    Card.Label.TextSize = tonumber(C.EspTextSize) or 13
+                    Card.Label.Text = Esp.Text(Kind.Key, Each.Info)
+                    Used[Each.Key] = true
+                end
+            end
+        end
+    end
+    for Key, Card in pairs(Esp.Cards) do
+        if not Used[Key] then
+            pcall(function() Card.Gui:Destroy() end)
+            Esp.Cards[Key] = nil
+        end
+    end
+end
+
+function Esp.Clear()
+    for Key, Card in pairs(Esp.Cards) do
+        pcall(function() Card.Gui:Destroy() end)
+        Esp.Cards[Key] = nil
+    end
+end
+
+function Esp.AnyOn()
+    for _, Kind in ipairs(Esp.Kinds) do
+        if Config()[Kind.Toggle] then return true end
+    end
+    return false
+end
+
+function Esp.Start()
+    if Esp.Running then return end
+    Esp.Running = true
+    task.spawn(function()
+        while Alive() and Esp.AnyOn() do
+            local Ok, Err = pcall(Esp.Step)
+            if not Ok then warn("[ValkyrieHub] ESP: " .. tostring(Err)) end
+            task.wait(0.3)
+        end
+        Esp.Clear()
+        Esp.Running = false
+    end)
+end
+
+---- Auto Stats ----
+
+Stats = { }
+Stats.Names = { "Melee", "Defense", "Sword", "Fruit" }
+Stats.Current = { Melee = "Melee", Defense = "Defense", Sword = "sword", Fruit = "DF" }
+
+-- Smart = สเตตัสอาวุธที่ฟาร์ม -> Defense -> ที่เหลือ (Auto = ประเภทที่สเตตัสสูงสุดตอนนี้)
+function Stats.SmartOrder(Weapon, Current)
+    local First = Weapon
+    if not (First == "Melee" or First == "Sword" or First == "Fruit") then
+        First = "Fruit"
+        for _, Name in ipairs({ "Fruit", "Sword", "Melee" }) do
+            if (Current[Name] or 0) > (Current[First] or 0) then First = Name end
+        end
+    end
+    local Order = { First, "Defense" }
+    for _, Name in ipairs(Stats.Names) do
+        if not table.find(Order, Name) then table.insert(Order, Name) end
+    end
+    return Order
+end
+
+-- แต้มว่างลงตามลำดับ แต่ละช่องจนเต็มเพดานแล้วค่อยช่องถัดไป -> { { Stat, Amount } }
+function Stats.Plan(Points, Current, Order, Cap)
+    local Steps = { }
+    Points = math.max(math.floor(tonumber(Points) or 0), 0)
+    for _, Name in ipairs(Order) do
+        if Points <= 0 then break end
+        local Room = math.max(Cap - (Current[Name] or 0), 0)
+        local Amount = math.min(Room, Points)
+        if Amount > 0 then
+            table.insert(Steps, { Name, Amount })
+            Points = Points - Amount
+        end
+    end
+    return Steps
+end
+
+function Stats.Read()
+    local Current = { }
+    for Name, Key in pairs(Stats.Current) do Current[Name] = tonumber(Game.Stat(Key)) or 0 end
+    return Current
+end
+
+function Stats.Cap()
+    local Env = getrenv and getrenv()._G
+    return tonumber(Env and Env.LevelMaxClient) or 5450
+end
+
+local StatsLoop = Loop("Stats", "AutoStats", 3, function()
+    local Points = tonumber(Game.Stat("Points")) or 0
+    if Points <= 0 then return end
+    local Current = Stats.Read()
+    local Order = Config().StatsMode == "Custom" and Config().StatsOrder or Stats.SmartOrder(Config().FarmWeapon, Current)
+    local Steps = Stats.Plan(Points, Current, Order, Stats.Cap())
+    local Remote
+    pcall(function() Remote = LocalPlayer.PlayerGui.MainGui.StarterFrame.StatsFrame.RemoteEvent end)
+    if not Remote then return end
+    for _, Step in ipairs(Steps) do
+        Remote:FireServer(Step[1], Step[2])
+        task.wait(0.3)
+    end
+end)
+
+---- Observation Haki ----
+-- Functions.KenEvent:InvokeServer() สลับเปิด/ปิด / Character.Services.KenOpen = สถานะ (ในดัน Auto Dodge คุมเอง)
+local KenLoop = Loop("Ken", "AutoKen", 2, function()
+    local Character = Game.Character()
+    local Services = Character and Character:FindFirstChild("Services")
+    local Open = Services and Services:FindFirstChild("KenOpen")
+    if not Open or Open.Value == true then return end
+    if Character:GetAttribute("InDungeon") and Config().AutoDodge then return end
+    local Remote = Game.Remote("Functions", "KenEvent")
+    if Remote then task.spawn(function() pcall(function() Remote:InvokeServer() end) end) end
+end)
+
+---- Stop At Level ----
+function Farm.LevelReached(Level, C)
+    return C.StopAtLevel == true and (tonumber(Level) or 0) >= (tonumber(C.StopLevel) or math.huge)
+end
+
+task.spawn(function()
+    while Alive() do
+        if Config().AutoFarmLevel and Farm.LevelReached(Game.Level(), Config()) then
+            local Set = Library.SetFlags and Library.SetFlags["KLAutoFarmLevel"]
+            if Set then pcall(Set, false) else Config().AutoFarmLevel = false end
+            SaveConfiguration()
+            Library:Notify("Valkyrie Hub", ("Reached level %d - Auto Farm Level off"):format(Game.Level()), 8)
+        end
+        task.wait(5)
+    end
+end)
+
+---- ============ PvP Tab ============ ----
+
+Window:Category("Player")
+
+local PvpPage = Window:Page({ Name = "PvP", Icon = "crosshair", Columns = 2 })
+
+local AimSection = PvpPage:Section({ Name = "Skill Aimbot", Icon = "crosshair", Side = 1 })
+
+AimSection:Toggle({
+    Name = "Skill Aimbot",
+    Description = "Skills you use yourself fly at the nearest player instead of your mouse (farm targets still use Silent Aim)",
+    Flag = "KLPlayerAim",
+    Default = Config().PlayerAim,
+    Callback = function(Value)
+        Config().PlayerAim = Value
+        SaveConfiguration()
+        if Value then Pvp.AimStart() else Pvp.AimStop() end
+    end
+})
+
+for _, Each in ipairs({
+    { "Use FOV", "AimUseFov", "Only pick players inside the FOV circle around your mouse" },
+    { "Show FOV", "AimShowFov", "Draw the FOV circle on your screen (only you see it)" },
+    { "Face Target", "AimFace", "Turn your character toward the target so skills go the same way" },
+}) do
+    AimSection:Toggle({ Name = Each[1], Description = Each[3], Flag = "KL" .. Each[2], Default = Config()[Each[2]],
+        Callback = Setting(Each[2]) })
+end
+
+AimSection:Dropdown({
+    Name = "Aim Mode",
+    Description = "Mouse = closest to your mouse, Character = closest to you",
+    Flag = "KLAimMode",
+    Items = { "Mouse", "Character" },
+    KeepOrder = true,
+    Default = Config().AimMode,
+    Callback = function(Value)
+        if type(Value) == "string" and Value ~= "" then Setting("AimMode")(Value) end
+    end
+})
+
+AimSection:Slider({ Name = "FOV Size", Description = "Radius of the FOV circle", Flag = "KLAimFov", Min = 40, Max = 600,
+    Default = Config().AimFov, Suffix = " px", Callback = Setting("AimFov") })
+AimSection:Slider({ Name = "Aim Range", Description = "Players farther than this are never picked", Flag = "KLAimRange",
+    Min = 50, Max = 1500, Default = Config().AimRange, Suffix = " studs", Callback = Setting("AimRange") })
+AimSection:Slider({ Name = "Prediction", Description = "Lead moving targets by this many seconds", Flag = "KLAimLead",
+    Min = 0, Max = 0.5, Decimals = 0.01, Default = Config().AimLead, Suffix = "s", Seperator = false, Callback = Setting("AimLead") })
+
+local BountySection = PvpPage:Section({ Name = "Bounty Hunt", Icon = "skull", Side = 2 })
+
+BountySection:Toggle({
+    Name = "Auto Bounty Hunt",
+    Description = "Turn PvP on and hunt players with PvP on for their bounty (other players can report you)",
+    Flag = "KLAutoBounty",
+    Default = Config().AutoBounty,
+    Callback = function(Value)
+        Config().AutoBounty = Value
+        SaveConfiguration()
+        Pvp.Target, Pvp.IdleSince = nil, nil
+        Sea.Said = nil
+        if Value then Sea.Start() end
+        Farm.Refresh()
+    end
+})
+
+for _, Each in ipairs({
+    { "Hop When No Target", "BountyHop", "Change server after Hop Wait seconds with no target" },
+    { "Skip Friends", "BountySkipFriends", "Never target your Roblox friends (crew members are always skipped)" },
+    { "Keep PvP On", "KeepPvp", "Turn PvP back on whenever the game turns it off" },
+}) do
+    BountySection:Toggle({ Name = Each[1], Description = Each[3], Flag = "KL" .. Each[2], Default = Config()[Each[2]],
+        Callback = function(Value)
+            Config()[Each[2]] = Value
+            SaveConfiguration()
+            if Each[2] == "KeepPvp" and Value then PvpLoop.Start() end
+        end })
+end
+
+BountySection:Dropdown({
+    Name = "Target Order",
+    Description = "Which player to hunt first",
+    Flag = "KLBountyOrder",
+    Items = { "Highest Bounty", "Nearest", "Lowest Health" },
+    KeepOrder = true,
+    Default = Config().BountyOrder,
+    Callback = function(Value)
+        if type(Value) == "string" and Value ~= "" then Setting("BountyOrder")(Value) end
+    end
+})
+
+BountySection:Textbox({
+    Name = "Ignore Players",
+    Placeholder = "name1, name2",
+    Default = Config().BountyIgnore,
+    Flag = "KLBountyIgnore",
+    Callback = Setting("BountyIgnore")
+})
+
+BountySection:Slider({ Name = "Min Bounty", Description = "Skip players with less bounty", Flag = "KLBountyMin",
+    Min = 0, Max = 1000000, Decimals = 1000, Default = Config().BountyMin, Callback = Setting("BountyMin") })
+BountySection:Slider({ Name = "Min Level", Description = "Skip players below this level", Flag = "KLBountyMinLevel",
+    Min = 0, Max = 5450, Default = Config().BountyMinLevel, Callback = Setting("BountyMinLevel") })
+BountySection:Slider({ Name = "Level Gap", Description = "Skip players this many levels above you (0 = no limit)", Flag = "KLBountyLevelGap",
+    Min = 0, Max = 3000, Decimals = 50, Default = Config().BountyLevelGap, Callback = Setting("BountyLevelGap") })
+BountySection:Slider({ Name = "Give Up After", Description = "Seconds of fighting one player before skipping them for 15 minutes", Flag = "KLBountyGiveUp",
+    Min = 15, Max = 300, Default = Config().BountyGiveUp, Suffix = "s", Callback = Setting("BountyGiveUp") })
+BountySection:Slider({ Name = "Hop Wait", Description = "Seconds without a target before hopping", Flag = "KLBountyHopWait",
+    Min = 10, Max = 300, Default = Config().BountyHopWait, Suffix = "s", Seperator = false, Callback = Setting("BountyHopWait") })
+
+local SafetySection = PvpPage:Section({ Name = "Safety", Icon = "shield", Side = 1 })
+
+SafetySection:Toggle({
+    Name = "Avoid Players",
+    Description = "While farming, wait in the sky when another player comes close (friends and crew ignored)",
+    Flag = "KLAvoidPlayers",
+    Default = Config().AvoidPlayers,
+    Callback = Setting("AvoidPlayers")
+})
+
+SafetySection:Toggle({
+    Name = "Hop On Staff",
+    Description = "When King Legacy staff join the server: turn the farms off and hop",
+    Flag = "KLStaffHop",
+    Default = Config().StaffHop,
+    Callback = function(Value)
+        Config().StaffHop = Value
+        SaveConfiguration()
+        if Value then Pvp.WatchStaff() end
+    end
+})
+
+SafetySection:Slider({ Name = "Avoid Distance", Description = "How close another player can get before you go up", Flag = "KLAvoidRadius",
+    Min = 30, Max = 600, Default = Config().AvoidRadius, Suffix = " studs", Seperator = false, Callback = Setting("AvoidRadius") })
+
+---- ============ ESP Tab ============ ----
+
+local EspPage = Window:Page({ Name = "ESP", Icon = "eye", Columns = 2 })
+local EspSection = EspPage:Section({ Name = "ESP", Icon = "eye", Side = 1 })
+
+for _, Each in ipairs({
+    { "Player ESP", "EspPlayers", "Name, level, health, bounty and distance over every player (friends / crew in green)" },
+    { "Boss ESP", "EspBosses", "Every boss, sea boss and sea event that is alive" },
+    { "Fruit ESP", "EspFruits", "Devil fruits spawned or dropped on the map" },
+    { "Chest ESP", "EspChests", "Boss, sea event and Legacy Island chests" },
+    { "Mob ESP", "EspMobs", "Every mob near you" },
+    { "NPC ESP", "EspNpcs", "Quest givers, shops and trainers" },
+    { "Island ESP", "EspIslands", "Every island of this sea" },
+}) do
+    EspSection:Toggle({ Name = Each[1], Description = Each[3], Flag = "KL" .. Each[2], Default = Config()[Each[2]],
+        Callback = function(Value)
+            Config()[Each[2]] = Value
+            SaveConfiguration()
+            if Value then Esp.Start() end
+        end })
+end
+
+EspSection:Slider({ Name = "ESP Range", Description = "Nothing farther than this gets a card", Flag = "KLEspRange",
+    Min = 200, Max = 30000, Decimals = 100, Default = Config().EspRange, Suffix = " studs", Callback = Setting("EspRange") })
+EspSection:Slider({ Name = "Text Size", Description = "Size of the ESP text", Flag = "KLEspTextSize",
+    Min = 8, Max = 24, Default = Config().EspTextSize, Seperator = false, Callback = Setting("EspTextSize") })
+
+
+---- ============ Travel ============ ----
+--
+-- วาร์ปด้วย CFrame ได้ทั้งแมพ (วัดสด 2026-11-14 ไม่เด้งกลับ) / เกาะ = workspace.Island.* (Model) /
+-- NPC = workspace.AllNPC.* (Part) / จุดลงเกาะ = ยิง ray ลงจากเหนือกลางเกาะ ชนเฉพาะเกาะนั้น
+
+Travel = { }
+
+-- ชื่อเรียง A-Z ไม่ซ้ำ ข้ามชื่อที่ขึ้นต้นด้วย "(" (โมเดลดันจำลอง) และชื่อว่าง
+function Travel.Names(Children, Accept)
+    local Seen, List = { }, { }
+    for _, Child in ipairs(Children) do
+        local Name = Child.Name
+        if Name ~= "" and Name:sub(1, 1) ~= "(" and not Seen[Name] and (not Accept or Accept(Child)) then
+            Seen[Name] = true
+            table.insert(List, Name)
+        end
+    end
+    table.sort(List, function(A, B) return A:lower() < B:lower() end)
+    return List
+end
+
+function Travel.Islands()
+    local Folder = workspace:FindFirstChild("Island")
+    return Travel.Names(Folder and Folder:GetChildren() or { }, function(Child) return Child:IsA("Model") end)
+end
+
+function Travel.Npcs()
+    local Folder = workspace:FindFirstChild("AllNPC")
+    return Travel.Names(Folder and Folder:GetChildren() or { }, function(Child) return Child:IsA("BasePart") end)
+end
+
+function Travel.IslandPoint(Model)
+    local Center, Size = Model:GetBoundingBox()
+    local Top = Center.Position + Vector3.new(0, Size.Y / 2 + 50, 0)
+    local Params = RaycastParams.new()
+    Params.FilterType = Enum.RaycastFilterType.Include
+    Params.FilterDescendantsInstances = { Model }
+    local Hit = workspace:Raycast(Top, Vector3.new(0, -(Size.Y + 100), 0), Params)
+    return (Hit and Hit.Position or Center.Position) + Vector3.new(0, 5, 0)
+end
+
+function Travel.To(Position)
+    local Character, Root = Game.Character()
+    if not Root then return false end
+    -- ฟาร์มที่เปิดอยู่จะดึงตัวกลับ -> แจ้ง
+    if Farm.Running then Library:Notify("Valkyrie Hub", "A farm is running and may pull you back", 4) end
+    Root.CFrame = CFrame.new(Position)
+    Root.AssemblyLinearVelocity = Vector3.zero
+    return true
+end
+
+---- ============ Codes ============ ----
+-- Functions.redeemcode:InvokeServer(โค้ด) -> (สำเร็จ, ข้อความ) / ที่ใช้แล้ว = PlayerStats.CodeUsed (JSON) /
+-- เกมไม่มีรายชื่อโค้ดฝั่ง client -> รายชื่อจาก wiki (2026-11-17)
+
+Codes = { }
+Codes.List = {
+    "DinoxLive", "Peodiz", "TRADE8SLOTS", "4BVISITS", "DragonColorRefund", "RainbowDragon", "<3LEEPUNGG",
+    "WELCOMETOKINGLEGACY", "SKGames", "LEGACYISLAND", "FREESTATSRESET", "2MFAV", "HALLOWEENRESET", "UPDATE11PART1",
+    "PITYSYSTEM", "MYTHICALDRAGON", "MOBILEFIXED",
+}
+
+-- โค้ดที่ยังไม่ใช้ (ไม่สนตัวพิมพ์เล็กใหญ่ ไม่ซ้ำ)
+function Codes.Pending(List, Used)
+    local Lower, Seen, Out = { }, { }, { }
+    for Name in pairs(Used or { }) do Lower[tostring(Name):lower()] = true end
+    for _, Code in ipairs(List) do
+        local Key = Code:lower()
+        if not Lower[Key] and not Seen[Key] then
+            Seen[Key] = true
+            table.insert(Out, Code)
+        end
+    end
+    return Out
+end
+
+function Codes.Used()
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("CodeUsed")) end)
+    return Ok and type(Data) == "table" and Data or { }
+end
+
+function Codes.RedeemAll()
+    if Codes.Busy then return end
+    local Remote = Game.Remote("Functions", "redeemcode")
+    if not Remote then return end
+    Codes.Busy = true
+    task.spawn(function()
+        local Done = 0
+        for _, Code in ipairs(Codes.Pending(Codes.List, Codes.Used())) do
+            if not Alive() then break end
+            local Ok, Success = pcall(function() return Remote:InvokeServer(Code) end)
+            if Ok and Success then Done = Done + 1 end
+            task.wait(1.5)
+        end
+        Codes.Busy = false
+        Library:Notify("Valkyrie Hub", ("Codes: redeemed %d new"):format(Done), 6)
+    end)
+end
+
+local TravelPage = Window:Page({ Name = "Travel", Icon = "map", Columns = 2 })
+local TravelSection = TravelPage:Section({ Name = "Travel", Icon = "map", Side = 1 })
+
+local IslandDropdown = TravelSection:Dropdown({
+    Name = "Island",
+    Description = "Islands of this sea",
+    Flag = "KLTravelIsland",
+    Items = Travel.Islands(),
+    KeepOrder = true,
+    Callback = function() end
+})
+TravelSection:Button({
+    Name = "Travel To Island",
+    Callback = function()
+        local Name = Library.Flags["KLTravelIsland"]
+        local Model = type(Name) == "string" and workspace:FindFirstChild("Island") and workspace.Island:FindFirstChild(Name)
+        if Model then Travel.To(Travel.IslandPoint(Model)) end
+    end
+})
+
+local NpcDropdown = TravelSection:Dropdown({
+    Name = "NPC",
+    Description = "Quest givers, shops and trainers of this sea",
+    Flag = "KLTravelNpc",
+    Items = Travel.Npcs(),
+    KeepOrder = true,
+    Callback = function() end
+})
+TravelSection:Button({
+    Name = "Travel To NPC",
+    Callback = function()
+        local Name = Library.Flags["KLTravelNpc"]
+        local Part = type(Name) == "string" and workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild(Name)
+        if Part then Travel.To(Part.Position + Vector3.new(0, 4, 6)) end
+    end
+})
+TravelSection:Button({
+    Name = "Refresh Lists",
+    Callback = function()
+        IslandDropdown:Refresh(Travel.Islands(), Library.Flags["KLTravelIsland"])
+        NpcDropdown:Refresh(Travel.Npcs(), Library.Flags["KLTravelNpc"])
+    end
+})
+
+local CodeSection = TravelPage:Section({ Name = "Codes", Icon = "gift", Side = 2 })
+CodeSection:Toggle({
+    Name = "Auto Redeem Codes",
+    Description = "Redeem every known code you have not used yet each time the hub loads",
+    Flag = "KLAutoCodes",
+    Default = Config().AutoCodes,
+    Callback = function(Value)
+        Config().AutoCodes = Value
+        SaveConfiguration()
+        if Value then Codes.RedeemAll() end
+    end
+})
+CodeSection:Button({ Name = "Redeem All Codes", Callback = function() Codes.RedeemAll() end })
+
+
+---- ============ Player / Rewards / Visuals / Server (Spectrum parity, วัดสด Third Sea 2026-11-20) ============ ----
+--
+-- source เกม decompile ไว้ที่ ~/Opiumware/workspace/kl_src (ทุก LocalScript / ModuleScript) + kl_npc3 (หน้าต่าง NPC ฝั่ง server)
+
+Library:AddLanguage("th", {
+    ["Player"] = "ผู้เล่น",
+    ["Movement"] = "การเคลื่อนที่",
+    ["Walk Speed"] = "ความเร็วเดิน",
+    ["Use Walk Speed"] = "ใช้ความเร็วเดิน",
+    ["Keep this walk speed (the game walks 16, runs 50). Stays off while the game freezes you"] = "เดินด้วยความเร็วนี้ (เกมเดิน 16 วิ่ง 50) ไม่แตะตอนเกมล็อกตัว",
+    ["Use Jump Power"] = "ใช้แรงกระโดด",
+    ["Jump Power"] = "แรงกระโดด",
+    ["Jump height from the ground"] = "แรงกระโดดจากพื้น",
+    ["Air Jump Power"] = "แรงกระโดดกลางอากาศ",
+    ["Upward push of each air jump (Geppo). 0 = game value"] = "แรงดันขึ้นของการกระโดดกลางอากาศแต่ละครั้ง (Geppo) 0 = ค่าของเกม",
+    ["Infinite Geppo"] = "Geppo ไม่จำกัด",
+    ["Refills air jumps, pauses before the game counts it as spam"] = "เติมกระโดดกลางอากาศ พักก่อนเกมจับว่ากดรัว",
+    ["No Stun"] = "ไม่สะเทือน",
+    ["Hits do not freeze you"] = "โดนตีแล้วไม่หยุดชะงัก",
+    ["Knockback Limit"] = "จำกัดแรงกระเด็น",
+    ["Cancel knockback stronger than the limit below"] = "ยกเลิกแรงผลักที่เกินค่าด้านล่าง",
+    ["Knockback Cap"] = "เพดานแรงกระเด็น",
+    ["Studs per second"] = "สตั๊ดต่อวินาที",
+    ["Dash During Skills"] = "แดชระหว่างใช้สกิล",
+    ["Dash even while a skill is still playing"] = "แดชได้แม้สกิลยังเล่นไม่จบ",
+    ["Dash Style"] = "ท่าแดช",
+    ["Every dash uses this weapon's dash animation (None = your own)"] = "ทุกแดชใช้ท่าแดชของอาวุธนี้ (None = ของเดิม)",
+    ["Rewards"] = "รางวัล",
+    ["Auto Claim Gifts"] = "รับของขวัญอัตโนมัติ",
+    ["Claim gifts other players sent you as soon as they arrive"] = "รับของขวัญที่ผู้เล่นอื่นส่งมาทันทีที่มาถึง",
+    ["Claim Gifts"] = "รับของขวัญ",
+    ["Auto Daily Reward"] = "รับรางวัลรายวันอัตโนมัติ",
+    ["Claim the daily login reward when it is ready"] = "รับรางวัลล็อกอินรายวันเมื่อพร้อม",
+    ["Auto Claim Battle Pass"] = "รับ Battle Pass อัตโนมัติ",
+    ["Claim every Battle Pass tier you reached"] = "รับรางวัล Battle Pass ทุกขั้นที่ถึงแล้ว",
+    ["Unlock Gold Pass With Gems"] = "ปลดล็อก Gold Pass ด้วยเพชร",
+    ["Spends gems like the gem button in the game (asks once)"] = "ใช้เพชรเหมือนกดปุ่มเพชรในเกม",
+    ["Auto Accept Ally"] = "รับพันธมิตรอัตโนมัติ",
+    ["Accept every ally invite sent to you"] = "ยอมรับคำเชิญพันธมิตรทุกคำเชิญที่ส่งมาหาคุณ",
+    ["Items"] = "ไอเทม",
+    ["Auto x2 EXP"] = "ใช้ x2 EXP อัตโนมัติ",
+    ["Use the shortest x2 EXP item whenever x2 EXP runs out"] = "ใช้ไอเทม x2 EXP ที่สั้นสุดเมื่อเวลา x2 EXP หมด",
+    ["Auto Open Reward Items"] = "เปิดไอเทมรางวัลอัตโนมัติ",
+    ["Opens money / gem packs and bundles. Never fruits, Refund Stats or rerolls"] = "เปิดแพ็กเงิน เพชร และบันเดิล ไม่แตะผลไม้ Refund Stats หรือของรีโรล",
+    ["Reset Stats"] = "รีเซ็ตสเตตัส",
+    ["Allow Paying Gems"] = "ยอมจ่ายเพชร",
+    ["Reset with 25 gems when no free reset is left"] = "รีเซ็ตด้วย 25 เพชรถ้าไม่มีแบบฟรี",
+    ["Look"] = "รูปลักษณ์",
+    ["Title"] = "ฉายา",
+    ["Titles you unlocked"] = "ฉายาที่คุณปลดล็อกแล้ว",
+    ["Equip Title"] = "ใส่ฉายา",
+    ["Title Color"] = "สีฉายา",
+    ["Equip Title Color"] = "ใส่สีฉายา",
+    ["Armament Color"] = "สีฮาคิเกราะ",
+    ["Armament colors you own"] = "สีฮาคิเกราะที่คุณมี",
+    ["Equip Armament Color"] = "ใส่สีฮาคิเกราะ",
+    ["Allow Paying Gems For Shade"] = "ยอมจ่ายเพชรสุ่มสีฮาคิ",
+    ["Roll Armament Shade"] = "สุ่มสีฮาคิเกราะ",
+    ["Pays 5 gems at Shroom for a random armament shade"] = "จ่าย 5 เพชรที่ Shroom สุ่มสีฮาคิเกราะ",
+    ["Visuals"] = "ภาพ",
+    ["Full Bright"] = "สว่างเต็มที่",
+    ["No Fog"] = "อากาศใส",
+    ["Remove fog from the horizon"] = "ลบหมอกออกจากขอบฟ้า",
+    ["No Shadows"] = "ไร้เงา",
+    ["Freeze Time"] = "หยุดเวลา",
+    ["Hour"] = "ชั่วโมง",
+    ["Field Of View"] = "มุมกล้อง",
+    ["Max Zoom"] = "ซูมไกล",
+    ["Hide Combat Effects"] = "ซ่อนเอฟเฟกต์การต่อสู้",
+    ["Uses the game's Hide All Effects setting"] = "ใช้การตั้งค่าซ่อนเอฟเฟกต์ทั้งหมดของเกม",
+    ["RTX Graphics"] = "กราฟิกแบบ RTX",
+    ["Warm sky, bloom and sharper colors (your screen only)"] = "ท้องฟ้าอุ่น แสงฟุ้ง สีคมขึ้น (เห็นแค่จอคุณ)",
+    ["Performance"] = "ประสิทธิภาพ",
+    ["AFK Screen"] = "หน้าจอ AFK",
+    ["Stops 3D rendering and shows a dark screen (huge FPS / heat saving)"] = "หยุดเรนเดอร์ 3D แล้วขึ้นจอมืด (ประหยัดเครื่องมาก)",
+    ["Background Saver"] = "ประหยัดตอนสลับจอ",
+    ["Lowers FPS while the Roblox window is not focused"] = "ลด FPS ตอนไม่ได้อยู่หน้าจอ Roblox",
+    ["Background FPS"] = "FPS ตอนสลับจอ",
+    ["Hide Other Players"] = "ซ่อนผู้เล่นคนอื่น",
+    ["Other characters become invisible on your screen"] = "ตัวละครคนอื่นหายจากจอคุณ",
+    ["Privacy"] = "ความเป็นส่วนตัว",
+    ["Incognito"] = "ไม่ระบุตัวตน",
+    ["Replace your name and user ID on your screen"] = "แทนชื่อและ user ID ของคุณบนจอ",
+    ["Alias"] = "ชื่อแฝง",
+    ["Hide Game UI"] = "ซ่อน UI เกม",
+    ["Server"] = "เซิร์ฟเวอร์",
+    ["Rejoin"] = "เข้าเซิร์ฟเดิมใหม่",
+    ["Hop Server"] = "ย้ายเซิร์ฟ",
+    ["Hop To Smallest Server"] = "ย้ายไปเซิร์ฟคนน้อยสุด",
+    ["Hop To Lowest Ping"] = "ย้ายไปเซิร์ฟปิงต่ำสุด",
+    ["Auto Hop Every"] = "ย้ายเซิร์ฟอัตโนมัติทุก",
+    ["Auto Hop"] = "ย้ายเซิร์ฟอัตโนมัติ",
+    ["Hop to another server on a timer"] = "ย้ายเซิร์ฟตามเวลาที่ตั้ง",
+    ["Copy Job ID"] = "คัดลอก Job ID",
+    ["Job ID"] = "Job ID",
+    ["Paste a Job ID from Copy Job ID"] = "วาง Job ID ที่ได้จากปุ่มคัดลอก",
+    ["Join Job ID"] = "เข้าเซิร์ฟตาม ID",
+    ["Unlock All Islands"] = "ปลดล็อกทุกเกาะ",
+    ["Visits every island of this sea you have not unlocked"] = "บินไปทุกเกาะในทะเลนี้ที่ยังไม่ปลดล็อก",
+    ["Boss"] = "บอส",
+    ["Travel To Boss"] = "เดินทางไปหาบอส",
+    ["Bosses alive in this server"] = "บอสที่เกิดอยู่ในเซิร์ฟนี้",
+    ["Mob ESP"] = "ESP มอน",
+    ["Every mob near you"] = "มอนทุกตัวใกล้คุณ",
+    ["NPC ESP"] = "ESP NPC",
+    ["Quest givers, shops and trainers"] = "NPC เควส ร้าน และครูฝึก",
+    ["Island ESP"] = "ESP เกาะ",
+    ["Every island of this sea"] = "ทุกเกาะในทะเลนี้",
+})
+
+local Move = { MaxJump = nil, Presses = { } }
+Systems.Move = { Stop = function() Move.Stop() end }
+
+-- ค่าเดิมของเกมก่อนเราแตะ (คืนตอนปิด)
+function Move.Apply(Humanoid, C)
+    if C.WalkSpeedOn and Humanoid.WalkSpeed > 0 and Humanoid.WalkSpeed ~= C.WalkSpeed then
+        Humanoid.WalkSpeed = tonumber(C.WalkSpeed) or 50
+    end
+    if C.JumpOn and (tonumber(C.JumpPower) or 0) > 0 then
+        Humanoid.UseJumpPower = true
+        if Humanoid.JumpPower ~= C.JumpPower then Humanoid.JumpPower = C.JumpPower end
+    end
+end
+
+-- Geppo: เกมนับกดรัว (ห่างกัน <=0.75 วิ) เกิน MaxJump + 5 = ลบหัว -> หยุดเติมเมื่อกดรัวถึง MaxJump + 3
+function Move.GeppoSafe(Presses, Now, Max)
+    local Chain = 0
+    for Index = #Presses, 1, -1 do
+        local Gap = (Index == #Presses) and (Now - Presses[Index]) or (Presses[Index + 1] - Presses[Index])
+        if Gap > 0.75 then break end
+        Chain = Chain + 1
+    end
+    return Chain < (Max or 0) + 3
+end
+
+-- จำกัดแรงกระเด็น: mover ที่ไม่ใช่ของเกมเอง (Geppo / Dash) และแรงเกินเพดาน = ยกเลิก
+Move.OwnMovers = { GeppoBV = true, DashBV = true }
+function Move.IsKnockback(Mover, Cap)
+    if Move.OwnMovers[Mover.Name] then return false end
+    local Velocity
+    if Mover:IsA("BodyVelocity") then Velocity = Mover.Velocity
+    elseif Mover:IsA("LinearVelocity") then Velocity = Mover.VectorVelocity
+    else return false end
+    return Velocity.Magnitude > (tonumber(Cap) or 80)
+end
+
+function Move.Bind(Character)
+    local C = Config()
+    local Root = Character:WaitForChild("HumanoidRootPart", 10)
+    if not Root then return end
+    TrackConnection(Character.ChildAdded:Connect(function(Child)
+        if Child.Name == "Stun" and Config().NoStun then task.defer(pcall, Child.Destroy, Child) end
+    end))
+    -- เกมตั้ง WalkSpeed / JumpPower ใหม่ถี่มาก (วัดสด: ตั้ง 80 แล้วกลับเป็น 16 ภายใน 0.5 วิ) -> ตั้งทับทันทีที่เกมเปลี่ยน
+    local Humanoid = Character:WaitForChild("Humanoid", 10)
+    if Humanoid then
+        for _, Property in ipairs({ "WalkSpeed", "JumpPower" }) do
+            TrackConnection(Humanoid:GetPropertyChangedSignal(Property):Connect(function()
+                if Move.Running then task.defer(pcall, Move.Apply, Humanoid, Config()) end
+            end))
+        end
+    end
+    TrackConnection(Root.ChildAdded:Connect(function(Child)
+        local Now = Config()
+        if Child.Name == "GeppoBV" and (tonumber(Now.AirJumpPower) or 0) > 0 then
+            task.defer(function()
+                pcall(function()
+                    local V = Child.Velocity
+                    Child.Velocity = Vector3.new(V.X, Now.AirJumpPower, V.Z)
+                end)
+            end)
+        elseif Now.KnockbackLimit and (Child:IsA("BodyVelocity") or Child:IsA("LinearVelocity")) then
+            task.defer(function()
+                if Child.Parent and Move.IsKnockback(Child, Now.KnockbackCap) then pcall(Child.Destroy, Child) end
+            end)
+        end
+    end))
+    local Services = Character:WaitForChild("Services", 10)
+    local Client = Services and Services:WaitForChild("Client", 10)
+    local Charges = Client and Client:WaitForChild("cds", 10)
+    if Charges then
+        local Last = Charges.Value
+        TrackConnection(Charges.Changed:Connect(function(Value)
+            local Now = os.clock()
+            if Value < Last then
+                table.insert(Move.Presses, Now)
+                if #Move.Presses > 30 then table.remove(Move.Presses, 1) end
+            end
+            Last = Value
+            if Config().InfiniteGeppo and Move.MaxJump and Value < Move.MaxJump
+                and Move.GeppoSafe(Move.Presses, Now, Move.MaxJump) then
+                task.delay(0.1, function()
+                    if Charges.Parent and Charges.Value < Move.MaxJump then Charges.Value = Move.MaxJump end
+                end)
+            end
+        end))
+    end
+    if Config().NoStun then
+        local Stun = Character:FindFirstChild("Stun")
+        if Stun then pcall(Stun.Destroy, Stun) end
+    end
+    if C.DashAnySkill then Character:SetAttribute("IgnoreDash", true) end
+end
+
+function Move.AnyOn()
+    local C = Config()
+    return C.WalkSpeedOn or C.JumpOn or C.InfiniteGeppo or C.NoStun or C.KnockbackLimit or (tonumber(C.AirJumpPower) or 0) > 0
+        or C.DashAnySkill or (C.DashStyle and C.DashStyle ~= "None")
+end
+
+function Move.Start()
+    if Move.Running then return end
+    Move.Running = true
+    if not Move.MaxJump then
+        task.spawn(function()
+            local Remote = Game.Remote("Functions", "GetMaxJump")
+            local Ok, Value = pcall(function() return Remote:InvokeServer() end)
+            Move.MaxJump = Ok and tonumber(Value) or 3
+        end)
+    end
+    if LocalPlayer.Character then task.spawn(Move.Bind, LocalPlayer.Character) end
+    Move.Added = LocalPlayer.CharacterAdded:Connect(function(Character) task.spawn(Move.Bind, Character) end)
+    TrackConnection(Move.Added)
+    task.spawn(function()
+        while Alive() and Move.AnyOn() do
+            local Character, _, Humanoid = Game.Character()
+            if Humanoid then
+                local C = Config()
+                pcall(Move.Apply, Humanoid, C)
+                Character:SetAttribute("IgnoreDash", C.DashAnySkill and true or nil)
+                if C.DashStyle and C.DashStyle ~= "None" then
+                    local Tool = Character:FindFirstChildOfClass("Tool")
+                    if Tool and Tool:GetAttribute("CustomDash") ~= C.DashStyle then Tool:SetAttribute("CustomDash", C.DashStyle) end
+                end
+            end
+            task.wait(0.2)
+        end
+        Move.Stop()
+    end)
+end
+
+function Move.Stop()
+    Move.Running = false
+    if Move.Added then pcall(function() Move.Added:Disconnect() end) Move.Added = nil end
+    local Character = LocalPlayer.Character
+    if Character then pcall(function() Character:SetAttribute("IgnoreDash", nil) end) end
+end
+
+-- ท่าแดชที่เกมมี (CustomWeaponAnims.<ชื่อ>.Dash)
+function Move.DashStyles()
+    local List = { "None" }
+    local Anim = Chest:FindFirstChild("Animation")
+    local Custom = Anim and Anim:FindFirstChild("CustomWeaponAnims")
+    for _, Folder in ipairs(Custom and Custom:GetChildren() or { }) do
+        if Folder:FindFirstChild("Dash") then table.insert(List, Folder.Name) end
+    end
+    table.sort(List, function(A, B) if A == "None" then return true elseif B == "None" then return false end return A < B end)
+    return List
+end
+
+---- Rewards ----
+-- ของขวัญ: Functions.Transactions("GetTransactions") -> { { GiftID, GiftItem, Sender } } / nil = ไม่มี
+--          ("ReceiveGift", { GiftID }) == "Success"
+-- ล็อกอินรายวัน: Functions.Reward:InvokeServer() (PlayerStats.LoginRewards { CurrentDay, OsTime })
+-- Battle Pass: Functions.ClaimAllBattlepass() / Gold = BuyBattlepass() (เพชร)
+-- พันธมิตร: Functions.Ally({ Action = "Get" }) -> { [ชื่อที่เชิญเรา] = true } / ({ Action = "Accept", Target = ชื่อ })
+local Reward = { }
+
+-- เรียก remote แบบมีเวลาจำกัด (GetRewards ไม่มี args เคยค้างไม่คืน)
+function Reward.Call(Timeout, Fn, ...)
+    local Args, Result, Done = table.pack(...), nil, false
+    task.spawn(function()
+        local Out = table.pack(pcall(Fn, table.unpack(Args, 1, Args.n)))
+        Result, Done = Out, true
+    end)
+    local Started = os.clock()
+    while not Done and os.clock() - Started < Timeout do task.wait(0.1) end
+    if not (Done and Result[1]) then return nil end
+    return table.unpack(Result, 2, Result.n)
+end
+
+-- ของขวัญที่ยังไม่รับ (ข้ามรายการเสีย)
+function Reward.GiftIds(List)
+    local Out = { }
+    for _, Gift in ipairs(type(List) == "table" and List or { }) do
+        if type(Gift) == "table" and Gift.GiftID ~= nil then table.insert(Out, Gift.GiftID) end
+    end
+    return Out
+end
+
+function Reward.ClaimGifts()
+    local Remote = Game.Remote("Functions", "Transactions")
+    if not Remote then return 0 end
+    local Done = 0
+    for _, Id in ipairs(Reward.GiftIds(Reward.Call(8, Remote.InvokeServer, Remote, "GetTransactions"))) do
+        if Reward.Call(8, Remote.InvokeServer, Remote, "ReceiveGift", { GiftID = Id }) == "Success" then Done = Done + 1 end
+        task.wait(0.5)
+    end
+    if Done > 0 then Library:Notify("Valkyrie Hub", ("Claimed %d gift(s)"):format(Done), 5) end
+    return Done
+end
+
+-- รายวันพร้อมรับ = ข้ามวัน UTC หรือครบ 24 ชม. จากครั้งล่าสุด (OsTime) - ไม่พร้อม server ตอบ false เอง
+function Reward.DailyReady(Login, Now)
+    if type(Login) ~= "table" then return true end
+    local Last = tonumber(Login.OsTime) or 0
+    return Now - Last >= 86400 or math.floor(Now / 86400) > math.floor(Last / 86400)
+end
+
+function Reward.Daily()
+    local Ok, Login = pcall(function() return HttpService:JSONDecode(Game.Stat("LoginRewards")) end)
+    if not Reward.DailyReady(Ok and Login or nil, os.time()) then return false end
+    if os.clock() - (Reward.DailyAt or -1e9) < 600 then return false end
+    Reward.DailyAt = os.clock()
+    local Remote = Game.Remote("Functions", "Reward")
+    local Claimed = Remote and Reward.Call(10, Remote.InvokeServer, Remote)
+    if Claimed then Library:Notify("Valkyrie Hub", "Daily login reward claimed", 5) end
+    return Claimed and true or false
+end
+
+-- ขั้นที่ยังไม่รับ: PlayerStats.Battlepass { FreeClaim = { ขั้น }, GoldClaim = { ขั้น } } / BattlepassLevel (สูงสุด 30)
+-- รับทีละขั้น = Functions.ClaimBattlepass("Free" | "Gold", ขั้น) (ClaimAllBattlepass ต้องมี Gold Pass - วัดสดคืน nil)
+function Reward.Unclaimed(Pass, Level, Track)
+    local Claimed = { }
+    for _, Tier in ipairs(type(Pass) == "table" and type(Pass[Track .. "Claim"]) == "table" and Pass[Track .. "Claim"] or { }) do
+        Claimed[tonumber(Tier) or -1] = true
+    end
+    local Out = { }
+    for Tier = 1, math.min(tonumber(Level) or 0, 30) do
+        if not Claimed[Tier] then table.insert(Out, Tier) end
+    end
+    return Out
+end
+
+function Reward.BattlePass()
+    if os.clock() - (Reward.PassAt or -1e9) < 120 then return end
+    Reward.PassAt = os.clock()
+    local Remote = Game.Remote("Functions", "ClaimBattlepass")
+    if not Remote then return end
+    local Ok, Pass = pcall(function() return HttpService:JSONDecode(Game.Stat("Battlepass")) end)
+    if not Ok then return end
+    Reward.GoldTried = Reward.GoldTried or { }
+    local Done = 0
+    for _, Track in ipairs({ "Free", "Gold" }) do
+        for _, Tier in ipairs(Reward.Unclaimed(Pass, Game.Stat("BattlepassLevel"), Track)) do
+            local Key = Track .. Tier
+            -- ลองขั้นละครั้งต่อ session (ขั้นที่สายนี้ไม่มีของ server ตอบ nil ทุกครั้ง - วัดสด Free ขั้น 2/4/5/7/11)
+            if not Reward.GoldTried[Key] then
+                Reward.GoldTried[Key] = true
+                if Reward.Call(8, Remote.InvokeServer, Remote, Track, Tier) then Done = Done + 1 end
+                task.wait(0.4)
+            end
+        end
+    end
+    if Done > 0 then Library:Notify("Valkyrie Hub", ("Battle Pass: claimed %d tier(s)"):format(Done), 5) end
+end
+
+function Reward.BuyGold()
+    local Remote = Game.Remote("Functions", "BuyBattlepass")
+    local Ok = Remote and Reward.Call(10, Remote.InvokeServer, Remote)
+    Library:Notify("Valkyrie Hub", Ok and "Gold Pass unlocked" or "Gold Pass not unlocked (gems / already owned)", 5)
+end
+
+function Reward.Allies()
+    local Remote = Game.Remote("Functions", "Ally")
+    local Pending = Remote and Reward.Call(8, Remote.InvokeServer, Remote, { Action = "Get" })
+    for Name in pairs(type(Pending) == "table" and Pending or { }) do
+        if Players:FindFirstChild(Name) then
+            Reward.Call(8, Remote.InvokeServer, Remote, { Action = "Accept", Target = Name })
+            task.wait(0.5)
+        end
+    end
+end
+
+---- Collectibles (PlayerStats.Collectible JSON { ชื่อ = จำนวน } / Events.UseCollectible:FireServer(ชื่อ)) ----
+Reward.Exp = { "x2 EXP 15 MINS", "x2 EXP 1 HOUR", "x2 EXP 4 HOURS", "x2 EXP 12 HOURS", "x2 EXP 24 HOURS" }
+-- เปิดได้: แพ็กเงิน / เพชร / บันเดิล (ไม่มีผลไม้ Refund Stats Race Rerolls ท่า หรือของปลดล็อกถาวร)
+function Reward.IsPack(Name)
+    return Name:match("^MoneyTier%d$") ~= nil or Name:match("^GemTier%d$") ~= nil
+        or Name:match(" Bundle$") ~= nil or Name:match(" Pack$") ~= nil
+end
+
+function Reward.Owned()
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("Collectible")) end)
+    return Ok and type(Data) == "table" and Data or { }
+end
+
+-- x2 EXP ที่จะใช้: หมดเวลาแล้ว + มีของ = อันที่สั้นสุด
+function Reward.NextExp(Owned, Left)
+    if (tonumber(Left) or 0) > 0 then return nil end
+    for _, Name in ipairs(Reward.Exp) do
+        if (tonumber(Owned[Name]) or 0) > 0 then return Name end
+    end
+    return nil
+end
+
+function Reward.Collectibles()
+    local C, Owned = Config(), Reward.Owned()
+    local Remote = Game.Remote("Events", "UseCollectible")
+    if not Remote then return end
+    if C.AutoX2Exp then
+        local Left = (tonumber(Game.Stat("X2ExpTime")) or 0) - os.time()
+        local Name = Reward.NextExp(Owned, Left)
+        if Name then pcall(Remote.FireServer, Remote, Name) task.wait(1) end
+    end
+    if C.AutoPacks then
+        for Name, Count in pairs(Owned) do
+            if Reward.IsPack(Name) and (tonumber(Count) or 0) > 0 then
+                pcall(Remote.FireServer, Remote, Name)
+                task.wait(1)
+            end
+        end
+    end
+end
+
+function Reward.AnyOn()
+    local C = Config()
+    return C.AutoGifts or C.AutoDaily or C.AutoBattlePass or C.AutoAlly or C.AutoX2Exp or C.AutoPacks
+end
+
+function Reward.Start()
+    if Reward.Running then return end
+    Reward.Running = true
+    task.spawn(function()
+        while Alive() and Reward.AnyOn() do
+            local C = Config()
+            if C.AutoGifts and os.clock() - (Reward.GiftAt or -1e9) > 60 then Reward.GiftAt = os.clock() pcall(Reward.ClaimGifts) end
+            if C.AutoDaily then pcall(Reward.Daily) end
+            if C.AutoBattlePass then pcall(Reward.BattlePass) end
+            if C.AutoAlly then pcall(Reward.Allies) end
+            if C.AutoX2Exp or C.AutoPacks then pcall(Reward.Collectibles) end
+            local Until = os.clock() + 10
+            while Alive() and os.clock() < Until do task.wait(0.5) end
+        end
+        Reward.Running = false
+    end)
+end
+
+---- Stats / Look ----
+-- รีเซ็ต: EtcFunction "ResetStats" (ฟรีเมื่อ PlayerStats.RestatsStock > 0 / ไม่งั้นเกมหัก 25 เพชร)
+-- ฉายา: PlayerStats.TitleStore (JSON) / Functions.EquipTitle(ชื่อ) / สี = EtcFunction "GetTitleColors" + "EquipTitleColor" { ColorName }
+-- สีฮาคิ: PlayerStats.ColorTable (JSON) / Functions.ArmamentColorEquip(ชื่อ)
+local Look = { }
+
+function Look.ResetStats()
+    local Free = (tonumber(Game.Stat("RestatsStock")) or 0) > 0
+    if not Free and not Config().ResetPayGems then
+        Library:Notify("Valkyrie Hub", "No free reset left - turn on Allow Paying Gems", 5)
+        return
+    end
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    local Ok = Remote and Reward.Call(10, Remote.InvokeServer, Remote, "ResetStats")
+    Library:Notify("Valkyrie Hub", Ok and "Stats reset" or "Stats not reset", 5)
+end
+
+-- รายชื่อจาก JSON: list ของชื่อ หรือ map ชื่อ -> true/จำนวน
+function Look.Names(Json)
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Json or "[]") end)
+    local Out = { }
+    if Ok and type(Data) == "table" then
+        for Key, Value in pairs(Data) do
+            if type(Key) == "number" and type(Value) == "string" then table.insert(Out, Value)
+            elseif type(Key) == "string" and Value then table.insert(Out, Key) end
+        end
+    end
+    table.sort(Out)
+    return Out
+end
+
+function Look.Titles() return Look.Names(Game.Stat("TitleStore")) end
+function Look.Armaments()
+    local List = Look.Names(Game.Stat("ColorTable"))
+    if not table.find(List, "White") then table.insert(List, 1, "White") end
+    return List
+end
+
+-- สีฉายา: TitleModule.TitleColorModule { ชื่อ = { Obtain = จำนวนฉายาที่ต้องมี } } / EtcFunction "GetTitleColors" = จำนวนฉายาที่มี
+function Look.ColorsFor(Module, Count)
+    local Out = { }
+    for Name, Data in pairs(type(Module) == "table" and Module or { }) do
+        if type(Data) == "table" and (tonumber(Data.Obtain) or 0) <= (tonumber(Count) or 0) then table.insert(Out, Name) end
+    end
+    table.sort(Out)
+    return Out
+end
+
+function Look.TitleColors()
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    local Count = Remote and Reward.Call(8, Remote.InvokeServer, Remote, "GetTitleColors")
+    local Titles = Chest.Modules:FindFirstChild("TitleModule")
+    return Look.ColorsFor(Game.Require(Titles and Titles:FindFirstChild("TitleColorModule")), Count)
+end
+
+-- กดปุ่มที่ server รอคลิก: GuiService.SelectedObject + Return (เหมือน Items.ClickAccept) / ไม่ติด = คลิกเมาส์ตรงปุ่ม
+function Look.Click(Button)
+    local Started = os.clock()
+    while Button.Parent and not (Button.Visible and Button.AbsoluteSize.Y > 5) and os.clock() - Started < 10 do task.wait(0.2) end
+    if not (Button.Parent and Button.Visible) then return false end
+    local VIM, GuiService = game:GetService("VirtualInputManager"), game:GetService("GuiService")
+    local Fired = false
+    local Connection = Button.Activated:Connect(function() Fired = true end)
+    local Previous = GuiService.SelectedObject
+    pcall(function()
+        Button.Selectable = true
+        GuiService.SelectedObject = Button
+        task.wait(0.1)
+        VIM:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+        task.wait(0.05)
+        VIM:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+    end)
+    local Waited = os.clock()
+    while not Fired and os.clock() - Waited < 0.6 do task.wait(0.05) end
+    pcall(function() if GuiService.SelectedObject == Button then GuiService.SelectedObject = Previous end end)
+    Connection:Disconnect()
+    if Fired then return true end
+    local Point = Button.AbsolutePosition + Button.AbsoluteSize / 2 + GuiService:GetGuiInset()
+    pcall(function()
+        VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, true, game, 0)
+        task.wait(0.05)
+        VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, false, game, 0)
+    end)
+    return true
+end
+
+-- NPC ฝั่ง server ที่ต้องคลิกปุ่มจริง (Accept / Gem): คุย -> รอหน้าต่าง -> กดปุ่มชื่อนี้
+function Look.NpcButton(NpcName, ButtonName)
+    local Part = workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild(NpcName)
+    local _, Root = Game.Character()
+    if not (Part and Root) then
+        Library:Notify("Valkyrie Hub", NpcName .. " is not in this sea", 5)
+        return false
+    end
+    Root.CFrame = CFrame.new(Part.Position + Vector3.new(0, 3, 6))
+    task.wait(0.5)
+    local Remote = Game.Remote("Functions", "CheckQuest")
+    task.spawn(pcall, Remote.InvokeServer, Remote, Part)
+    local Gui
+    local Started = os.clock()
+    while not Gui and os.clock() - Started < 5 do
+        task.wait(0.1)
+        Gui = LocalPlayer.PlayerGui:FindFirstChild(NpcName)
+    end
+    if not Gui then return false end
+    local Button = Gui:FindFirstChild(ButtonName, true)
+    if not (Button and Button:IsA("GuiButton")) then return false end
+    local Clicked = Look.Click(Button)
+    task.wait(1)
+    local Del = Gui:FindFirstChild("DelGui", true)
+    if Del and Del:IsA("RemoteEvent") then pcall(Del.FireServer, Del) end
+    return Clicked
+end
+
+function Look.RollShade()
+    if not Config().ShadePayGems then
+        Library:Notify("Valkyrie Hub", "Turn on Allow Paying Gems For Shade first", 5)
+        return
+    end
+    if (tonumber(Game.Stat("Gem")) or 0) < 5 then
+        Library:Notify("Valkyrie Hub", "Not enough gems (5)", 5)
+        return
+    end
+    local Before = Game.Stat("ArmamentColor")
+    Look.NpcButton("ARandomArmamentShade", "Gem")
+    task.wait(2)
+    Library:Notify("Valkyrie Hub", "Armament shade: " .. tostring(Game.Stat("ArmamentColor")) .. " (was " .. tostring(Before) .. ")", 6)
+end
+
+---- Visuals (เฉพาะจอเรา) ----
+local Visual = { Saved = nil }
+Systems.Visual = { Stop = function() Visual.Restore() end }
+
+function Visual.Save()
+    if Visual.Saved then return end
+    local L = game:GetService("Lighting")
+    Visual.Saved = { Brightness = L.Brightness, ClockTime = L.ClockTime, FogEnd = L.FogEnd, FogStart = L.FogStart,
+        GlobalShadows = L.GlobalShadows, Ambient = L.Ambient, OutdoorAmbient = L.OutdoorAmbient,
+        Fov = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70, Zoom = LocalPlayer.CameraMaxZoomDistance }
+end
+
+function Visual.Restore()
+    local S = Visual.Saved
+    if not S then return end
+    local L = game:GetService("Lighting")
+    pcall(function()
+        L.Brightness, L.ClockTime, L.FogEnd, L.FogStart, L.GlobalShadows = S.Brightness, S.ClockTime, S.FogEnd, S.FogStart, S.GlobalShadows
+        L.Ambient, L.OutdoorAmbient = S.Ambient, S.OutdoorAmbient
+        if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = S.Fov end
+        LocalPlayer.CameraMaxZoomDistance = S.Zoom
+    end)
+    for _, Effect in ipairs(Visual.Effects or { }) do pcall(Effect.Destroy, Effect) end
+    Visual.Effects, Visual.Saved = nil, nil
+end
+
+function Visual.AnyOn()
+    local C = Config()
+    return C.FullBright or C.NoFog or C.NoShadows or C.FreezeTime or C.CustomFov or C.MaxZoom or C.RtxGraphics
+end
+
+function Visual.Rtx(On)
+    if not On then
+        for _, Effect in ipairs(Visual.Effects or { }) do pcall(Effect.Destroy, Effect) end
+        Visual.Effects = nil
+        return
+    end
+    if Visual.Effects then return end
+    local L = game:GetService("Lighting")
+    local Bloom = Instance.new("BloomEffect") Bloom.Intensity, Bloom.Size, Bloom.Threshold = 0.6, 32, 1.4
+    local Color = Instance.new("ColorCorrectionEffect") Color.Saturation, Color.Contrast, Color.TintColor = 0.18, 0.12, Color3.fromRGB(255, 244, 228)
+    local Sun = Instance.new("SunRaysEffect") Sun.Intensity, Sun.Spread = 0.12, 0.8
+    Visual.Effects = { Bloom, Color, Sun }
+    for _, Effect in ipairs(Visual.Effects) do Effect.Name = "\0" Effect.Parent = L end
+end
+
+function Visual.Step()
+    local C, L = Config(), game:GetService("Lighting")
+    Visual.Save()
+    local S = Visual.Saved
+    if C.FullBright then
+        if L.Brightness ~= 2 then L.Brightness, L.Ambient, L.OutdoorAmbient = 2, Color3.fromRGB(178, 178, 178), Color3.fromRGB(178, 178, 178) end
+    elseif Visual.Bright then
+        L.Brightness, L.Ambient, L.OutdoorAmbient = S.Brightness, S.Ambient, S.OutdoorAmbient
+    end
+    Visual.Bright = C.FullBright
+    if C.NoFog and L.FogEnd ~= 1e6 then L.FogEnd, L.FogStart = 1e6, 1e6 - 1 end
+    if C.NoShadows and L.GlobalShadows then L.GlobalShadows = false end
+    local Hour = tonumber(C.FreezeHour) or 12
+    if C.FreezeTime and L.ClockTime ~= Hour then L.ClockTime = Hour end
+    local Camera = workspace.CurrentCamera
+    if Camera then Camera.FieldOfView = C.CustomFov and (tonumber(C.Fov) or 90) or S.Fov end
+    LocalPlayer.CameraMaxZoomDistance = C.MaxZoom and 2000 or S.Zoom
+    Visual.Rtx(C.RtxGraphics)
+end
+
+-- เกมตั้งเวลา / หมอกเองทุกเฟรม (วงจรกลางวันกลางคืน + หมอกตามโซน) -> ตั้งทับทันทีที่เกมเปลี่ยน
+function Visual.Watch()
+    if Visual.Watching then return end
+    Visual.Watching = true
+    local L = game:GetService("Lighting")
+    for _, Property in ipairs({ "ClockTime", "FogEnd", "FogStart", "Brightness", "GlobalShadows" }) do
+        TrackConnection(L:GetPropertyChangedSignal(Property):Connect(function()
+            if Visual.Running and not Visual.Setting then
+                Visual.Setting = true
+                pcall(Visual.Step)
+                Visual.Setting = false
+            end
+        end))
+    end
+end
+
+function Visual.Start()
+    if Visual.Running then return end
+    Visual.Running = true
+    Visual.Watch()
+    task.spawn(function()
+        while Alive() and Visual.AnyOn() do
+            pcall(Visual.Step)
+            task.wait(0.5)
+        end
+        Visual.Restore()
+        Visual.Running = false
+    end)
+end
+
+-- ตั้งค่าในเกมเอง (Setting_Frame: Remote:InvokeServer("Setting_<ชื่อ>_On/Off"))
+function Visual.GameSetting(Name, On)
+    local Frame = LocalPlayer.PlayerGui:FindFirstChild("MainGui")
+    local Setting = Frame and Frame:FindFirstChild("Setting_Frame", true)
+    local Script = Setting and Setting:FindFirstChild("LocalScript")
+    local Remote = Script and Script:FindFirstChild("Remote")
+    if Remote then pcall(Remote.InvokeServer, Remote, ("Setting_%s_%s"):format(Name, On and "On" or "Off")) end
+end
+
+---- Performance ----
+local Perf = { }
+Systems.Perf = { Stop = function() Perf.Screen(false) Perf.Others(false) end }
+
+function Perf.Screen(On)
+    pcall(function() game:GetService("RunService"):Set3dRenderingEnabled(not On) end)
+    if On then
+        if Perf.Gui and Perf.Gui.Parent then return end
+        local Gui = Instance.new("ScreenGui")
+        Gui.Name, Gui.IgnoreGuiInset, Gui.DisplayOrder = "\0", true, -1
+        local Frame = Instance.new("Frame")
+        Frame.Size, Frame.BackgroundColor3, Frame.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromRGB(10, 10, 12), 0
+        Frame.Parent = Gui
+        local Label = Instance.new("TextLabel")
+        Label.Size, Label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+        Label.Font, Label.TextSize, Label.TextColor3 = Enum.Font.GothamBold, 22, Color3.fromRGB(200, 200, 210)
+        Label.Text = "Valkyrie Hub - AFK"
+        Label.Parent = Frame
+        pcall(function() Gui.Parent = gethui and gethui() or game:GetService("CoreGui") end)
+        table.insert(getgenv().ValkyrieGuis, Gui)
+        Perf.Gui = Gui
+    elseif Perf.Gui then
+        pcall(Perf.Gui.Destroy, Perf.Gui)
+        Perf.Gui = nil
+    end
+end
+
+function Perf.Others(On)
+    for _, Player in ipairs(Players:GetPlayers()) do
+        if Player ~= LocalPlayer and Player.Character then
+            for _, Part in ipairs(Player.Character:GetDescendants()) do
+                if Part:IsA("BasePart") or Part:IsA("Decal") then
+                    pcall(function() Part.LocalTransparencyModifier = On and 1 or 0 end)
+                end
+            end
+        end
+    end
+end
+
+function Perf.Start()
+    if Perf.Running then return end
+    Perf.Running = true
+    local UIS = game:GetService("UserInputService")
+    TrackConnection(UIS.WindowFocused:Connect(function()
+        if Config().BackgroundSaver and setfpscap then pcall(setfpscap, Config().LockFPS and Config().FPSValue or 0) end
+    end))
+    TrackConnection(UIS.WindowFocusReleased:Connect(function()
+        if Config().BackgroundSaver and setfpscap then pcall(setfpscap, tonumber(Config().BackgroundFps) or 10) end
+    end))
+    task.spawn(function()
+        while Alive() and (Config().HideOthers or Config().BackgroundSaver) do
+            if Config().HideOthers then Perf.Others(true) end
+            task.wait(1)
+        end
+        Perf.Others(false)
+        Perf.Running = false
+    end)
+end
+
+---- Privacy ----
+local Privacy = { }
+Systems.Privacy = { Stop = function() Privacy.Restore() end }
+Privacy.Changed = { }
+
+-- แทนชื่อ / display name / user id ในข้อความ (ตัวเลขยาวต้องตรงทั้งคำ)
+function Privacy.Mask(Text, Names, Id, Alias)
+    if type(Text) ~= "string" or Text == "" then return Text end
+    local Out = Text
+    for _, Name in ipairs(Names) do
+        if Name ~= "" then
+            local Escaped = Name:gsub("%p", "%%%0")
+            Out = Out:gsub(Escaped, Alias)
+        end
+    end
+    if Id and Id ~= "" then Out = Out:gsub("%f[%d]" .. Id .. "%f[%D]", "0") end
+    return Out
+end
+
+function Privacy.Step()
+    local Alias = tostring(Config().IncognitoAlias or "Hidden")
+    local Names = { LocalPlayer.Name, LocalPlayer.DisplayName }
+    local Id = tostring(LocalPlayer.UserId)
+    local Roots = { LocalPlayer.PlayerGui, LocalPlayer.Character }
+    for _, Root in ipairs(Roots) do
+        for _, Label in ipairs(Root and Root:GetDescendants() or { }) do
+            if Label:IsA("TextLabel") or Label:IsA("TextButton") then
+                local Masked = Privacy.Mask(Label.Text, Names, Id, Alias)
+                if Masked ~= Label.Text then
+                    if not Privacy.Changed[Label] then Privacy.Changed[Label] = Label.Text end
+                    Label.Text = Masked
+                end
+            end
+        end
+    end
+end
+
+function Privacy.Restore()
+    for Label, Text in pairs(Privacy.Changed) do
+        if Label.Parent then pcall(function() Label.Text = Text end) end
+    end
+    table.clear(Privacy.Changed)
+    local Main = LocalPlayer.PlayerGui:FindFirstChild("MainGui")
+    if Main and Privacy.HidUi then Main.Enabled = true end
+    Privacy.HidUi = nil
+end
+
+function Privacy.Start()
+    if Privacy.Running then return end
+    Privacy.Running = true
+    task.spawn(function()
+        while Alive() and (Config().Incognito or Config().HideGameUi) do
+            if Config().Incognito then pcall(Privacy.Step) end
+            local Main = LocalPlayer.PlayerGui:FindFirstChild("MainGui")
+            if Main then
+                if Config().HideGameUi then Main.Enabled, Privacy.HidUi = false, true
+                elseif Privacy.HidUi then Main.Enabled, Privacy.HidUi = true, nil end
+            end
+            task.wait(1)
+        end
+        Privacy.Restore()
+        Privacy.Running = false
+    end)
+end
+
+---- Server ----
+local Server = { }
+
+-- เซิร์ฟที่ไปได้ (ไม่ใช่เซิร์ฟนี้ / ไม่เต็ม) เรียงตาม Mode: "Players" = คนน้อยสุด / "Ping" = ปิงต่ำสุด
+function Server.Pick(List, Mode, Current)
+    local Out = { }
+    for _, Each in ipairs(type(List) == "table" and List or { }) do
+        local Playing, Cap = tonumber(Each.playing), tonumber(Each.maxPlayers)
+        if type(Each.id) == "string" and Each.id ~= Current and Playing and Cap and Playing < Cap then
+            table.insert(Out, Each)
+        end
+    end
+    table.sort(Out, function(A, B)
+        if Mode == "Ping" then return (tonumber(A.ping) or 9999) < (tonumber(B.ping) or 9999) end
+        return (tonumber(A.playing) or 0) < (tonumber(B.playing) or 0)
+    end)
+    return Out[1] and Out[1].id or nil
+end
+
+function Server.List()
+    local Request = request or http_request or (syn and syn.request) or (http and http.request)
+    if not Request then return nil end
+    local Ok, Response = pcall(Request, { Method = "GET",
+        Url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId) })
+    if not (Ok and type(Response) == "table" and Response.Body) then return nil end
+    local Fine, Data = pcall(function() return HttpService:JSONDecode(Response.Body) end)
+    return Fine and type(Data) == "table" and Data.data or nil
+end
+
+function Server.Join(JobId)
+    if type(JobId) ~= "string" or JobId == "" then return end
+    pcall(QueueLoader)
+    pcall(function() game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, JobId, LocalPlayer) end)
+end
+
+function Server.Hop(Mode)
+    local Id = Server.Pick(Server.List(), Mode, game.JobId)
+    if not Id then
+        Library:Notify("Valkyrie Hub", "No other server found", 4)
+        return
+    end
+    Library:Notify("Valkyrie Hub", "Hopping server", 3)
+    Server.Join(Id)
+end
+
+function Server.Rejoin()
+    pcall(QueueLoader)
+    local TeleportService = game:GetService("TeleportService")
+    if #Players:GetPlayers() <= 1 then
+        pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+    else
+        pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
+    end
+end
+
+function Server.Start()
+    if Server.Running then return end
+    Server.Running = true
+    Server.Since = os.clock()
+    task.spawn(function()
+        while Alive() and Config().AutoHopTimer do
+            if os.clock() - Server.Since >= (tonumber(Config().AutoHopMinutes) or 30) * 60 then
+                Server.Since = os.clock()
+                Server.Hop("Players")
+            end
+            task.wait(5)
+        end
+        Server.Running = false
+    end)
+end
+
+-- ปลดล็อกเกาะ: เข้าโซน workspace.Areas.<ชื่อ> แล้ว Events.UnlockIsland:FireServer(ชื่อ) (Services.Client ยิงตอนเข้าโซน)
+function Server.LockedIslands()
+    local Unlocked = { }
+    for _, Name in ipairs(Look.Names(Game.Stat("IslandUnlock"))) do Unlocked[Name] = true end
+    local Out = { }
+    local Areas = workspace:FindFirstChild("Areas")
+    for _, Area in ipairs(Areas and Areas:GetChildren() or { }) do
+        if Area:IsA("BasePart") and not Unlocked[Area.Name] and not table.find(Out, Area) then table.insert(Out, Area) end
+    end
+    return Out
+end
+
+function Server.UnlockIslands()
+    if Server.Unlocking then return end
+    Server.Unlocking = true
+    task.spawn(function()
+        local Remote = Game.Remote("Events", "UnlockIsland")
+        local Done = 0
+        for _, Area in ipairs(Server.LockedIslands()) do
+            local _, Root = Game.Character()
+            if not (Alive() and Root and Remote) then break end
+            Root.CFrame = CFrame.new(Area.Position + Vector3.new(0, 20, 0))
+            Root.AssemblyLinearVelocity = Vector3.zero
+            task.wait(1.5)
+            pcall(Remote.FireServer, Remote, Area.Name)
+            task.wait(0.5)
+            Done = Done + 1
+        end
+        Server.Unlocking = false
+        Library:Notify("Valkyrie Hub", ("Visited %d island(s)"):format(Done), 5)
+    end)
+end
+
+function Server.BossFolders()
+    local List = { }
+    local Monster = workspace:FindFirstChild("Monster")
+    if Monster and Monster:FindFirstChild("Boss") then table.insert(List, Monster.Boss) end
+    for _, Name in ipairs({ "SeaMonster", "GhostMonster" }) do
+        if workspace:FindFirstChild(Name) then table.insert(List, workspace[Name]) end
+    end
+    return List
+end
+
+function Server.BossNames()
+    local Out = { }
+    for _, Folder in ipairs(Server.BossFolders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Game.MobRoot(Model) and not table.find(Out, Model.Name) then table.insert(Out, Model.Name) end
+        end
+    end
+    table.sort(Out)
+    return Out
+end
+
+function Server.TravelBoss(Name)
+    for _, Folder in ipairs(Server.BossFolders()) do
+        local Model = Folder:FindFirstChild(Name)
+        local Root = Model and Game.MobRoot(Model)
+        if Root then Travel.To(Root.Position + Vector3.new(0, 40, 0)) return end
+    end
+    Library:Notify("Valkyrie Hub", "That boss is gone", 4)
+end
+
+
+---- ============ Player Tab ============ ----
+
+local PlayerPage = Window:Page({ Name = "Player", Icon = "person-standing", Columns = 2 })
+local MoveSection = PlayerPage:Section({ Name = "Movement", Icon = "person-standing", Side = 1 })
+
+local function MoveToggle(Section, Name, Key, Description, Seperator)
+    return Section:Toggle({ Name = Name, Description = Description, Flag = "KL" .. Key, Default = Config()[Key], Seperator = Seperator,
+        Callback = function(Value)
+            Config()[Key] = Value
+            SaveConfiguration()
+            if Value then Move.Start() end
+        end })
+end
+
+MoveToggle(MoveSection, "Use Walk Speed", "WalkSpeedOn", "Keep this walk speed (the game walks 16, runs 50). Stays off while the game freezes you")
+MoveSection:Slider({ Name = "Walk Speed", Flag = "KLWalkSpeed", Min = 16, Max = 300, Default = Config().WalkSpeed, Callback = Setting("WalkSpeed") })
+MoveToggle(MoveSection, "Use Jump Power", "JumpOn", "Jump height from the ground")
+MoveSection:Slider({ Name = "Jump Power", Flag = "KLJumpPower", Min = 50, Max = 400, Default = Config().JumpPower, Callback = Setting("JumpPower") })
+MoveSection:Slider({ Name = "Air Jump Power", Description = "Upward push of each air jump (Geppo). 0 = game value", Flag = "KLAirJumpPower",
+    Min = 0, Max = 250, Default = Config().AirJumpPower, Callback = function(Value)
+        Config().AirJumpPower = Value
+        SaveConfiguration()
+        if Value > 0 then Move.Start() end
+    end })
+MoveToggle(MoveSection, "Infinite Geppo", "InfiniteGeppo", "Refills air jumps, pauses before the game counts it as spam")
+MoveToggle(MoveSection, "No Stun", "NoStun", "Hits do not freeze you")
+MoveToggle(MoveSection, "Knockback Limit", "KnockbackLimit", "Cancel knockback stronger than the limit below")
+MoveSection:Slider({ Name = "Knockback Cap", Description = "Studs per second", Flag = "KLKnockbackCap", Min = 20, Max = 300,
+    Default = Config().KnockbackCap, Seperator = false, Callback = Setting("KnockbackCap") })
+
+local DashSection = PlayerPage:Section({ Name = "Dash", Icon = "fast-forward", Side = 1 })
+MoveToggle(DashSection, "Dash During Skills", "DashAnySkill", "Dash even while a skill is still playing")
+DashSection:Dropdown({ Name = "Dash Style", Description = "Every dash uses this weapon's dash animation (None = your own)", Flag = "KLDashStyle",
+    Items = Move.DashStyles(), KeepOrder = true, Default = Config().DashStyle, Seperator = false, Callback = function(Value)
+        if type(Value) ~= "string" or Value == "" then return end
+        Config().DashStyle = Value
+        SaveConfiguration()
+        if Value ~= "None" then Move.Start() end
+    end })
+
+local LookSection = PlayerPage:Section({ Name = "Look", Icon = "palette", Side = 2 })
+local TitleDropdown = LookSection:Dropdown({ Name = "Title", Description = "Titles you unlocked", Flag = "KLLookTitle",
+    Items = Look.Titles(), Default = Game.Stat("Title"), Callback = function() end })
+LookSection:Button({ Name = "Equip Title", Callback = function()
+    local Name = Library.Flags["KLLookTitle"]
+    local Remote = Game.Remote("Functions", "EquipTitle")
+    if type(Name) == "string" and Remote then
+        local Ok = Reward.Call(8, Remote.InvokeServer, Remote, Name)
+        Library:Notify("Valkyrie Hub", Ok and ("Title: " .. Name) or "Title not equipped", 4)
+    end
+end })
+local TitleColorDropdown = LookSection:Dropdown({ Name = "Title Color", Flag = "KLLookTitleColor", Items = { }, Callback = function() end })
+LookSection:Button({ Name = "Equip Title Color", Callback = function()
+    local Name = Library.Flags["KLLookTitleColor"]
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    if type(Name) == "string" and Name ~= "" and Remote then
+        local Ok = Reward.Call(8, Remote.InvokeServer, Remote, "EquipTitleColor", { ColorName = Name })
+        Library:Notify("Valkyrie Hub", Ok and ("Title color: " .. Name) or "Color not equipped", 4)
+    end
+end })
+local ArmamentDropdown = LookSection:Dropdown({ Name = "Armament Color", Description = "Armament colors you own", Flag = "KLLookArmament",
+    Items = Look.Armaments(), Default = Game.Stat("ArmamentColor"), Callback = function() end })
+LookSection:Button({ Name = "Equip Armament Color", Callback = function()
+    local Name = Library.Flags["KLLookArmament"]
+    local Remote = Game.Remote("Functions", "ArmamentColorEquip")
+    if type(Name) == "string" and Remote then
+        local Ok = Reward.Call(8, Remote.InvokeServer, Remote, Name)
+        Library:Notify("Valkyrie Hub", Ok and ("Armament color: " .. Name) or "Color not equipped", 4)
+    end
+end })
+LookSection:Toggle({ Name = "Allow Paying Gems For Shade", Flag = "KLShadePayGems", Default = Config().ShadePayGems, Callback = Setting("ShadePayGems") })
+LookSection:Button({ Name = "Roll Armament Shade", Callback = function() task.spawn(Look.RollShade) end })
+LookSection:Button({ Name = "Refresh Lists", Callback = function()
+    TitleDropdown:Refresh(Look.Titles(), Game.Stat("Title"))
+    ArmamentDropdown:Refresh(Look.Armaments(), Game.Stat("ArmamentColor"))
+    task.spawn(function() TitleColorDropdown:Refresh(Look.TitleColors(), Game.Stat("TitleColor")) end)
+end })
+task.spawn(function() pcall(function() TitleColorDropdown:Refresh(Look.TitleColors(), Game.Stat("TitleColor")) end) end)
+
+local ResetSection = PlayerPage:Section({ Name = "Reset Stats", Icon = "refresh-cw", Side = 2 })
+ResetSection:Toggle({ Name = "Allow Paying Gems", Description = "Reset with 25 gems when no free reset is left", Flag = "KLResetPayGems",
+    Default = Config().ResetPayGems, Callback = Setting("ResetPayGems") })
+ResetSection:Button({ Name = "Reset Stats", Callback = function() task.spawn(Look.ResetStats) end })
+
+---- ============ Rewards Tab ============ ----
+
+local RewardPage = Window:Page({ Name = "Rewards", Icon = "gift", Columns = 2 })
+local RewardSection = RewardPage:Section({ Name = "Rewards", Icon = "gift", Side = 1 })
+local function RewardToggle(Section, Name, Key, Description)
+    return Section:Toggle({ Name = Name, Description = Description, Flag = "KL" .. Key, Default = Config()[Key],
+        Callback = function(Value)
+            Config()[Key] = Value
+            SaveConfiguration()
+            if Value then Reward.Start() end
+        end })
+end
+RewardToggle(RewardSection, "Auto Claim Gifts", "AutoGifts", "Claim gifts other players sent you as soon as they arrive")
+RewardSection:Button({ Name = "Claim Gifts", Callback = function()
+    task.spawn(function()
+        if Reward.ClaimGifts() == 0 then Library:Notify("Valkyrie Hub", "No gift waiting", 4) end
+    end)
+end })
+RewardToggle(RewardSection, "Auto Daily Reward", "AutoDaily", "Claim the daily login reward when it is ready")
+RewardToggle(RewardSection, "Auto Claim Battle Pass", "AutoBattlePass", "Claim every Battle Pass tier you reached")
+RewardSection:Button({ Name = "Unlock Gold Pass With Gems", Callback = function() task.spawn(Reward.BuyGold) end })
+RewardToggle(RewardSection, "Auto Accept Ally", "AutoAlly", "Accept every ally invite sent to you")
+
+local CollectSection = RewardPage:Section({ Name = "Items", Icon = "package", Side = 2 })
+RewardToggle(CollectSection, "Auto x2 EXP", "AutoX2Exp", "Use the shortest x2 EXP item whenever x2 EXP runs out")
+RewardToggle(CollectSection, "Auto Open Reward Items", "AutoPacks", "Opens money / gem packs and bundles. Never fruits, Refund Stats or rerolls")
+
+---- ============ Visuals Tab ============ ----
+
+local VisualPage = Window:Page({ Name = "Visuals", Icon = "sparkles", Columns = 2 })
+local VisualSection = VisualPage:Section({ Name = "Visuals", Icon = "eye", Side = 1 })
+local function VisualToggle(Section, Name, Key, Description)
+    return Section:Toggle({ Name = Name, Description = Description, Flag = "KL" .. Key, Default = Config()[Key],
+        Callback = function(Value)
+            Config()[Key] = Value
+            SaveConfiguration()
+            if Value then Visual.Start() end
+        end })
+end
+VisualToggle(VisualSection, "Full Bright", "FullBright")
+VisualToggle(VisualSection, "No Fog", "NoFog", "Remove fog from the horizon")
+VisualToggle(VisualSection, "No Shadows", "NoShadows")
+VisualToggle(VisualSection, "Freeze Time", "FreezeTime")
+VisualSection:Slider({ Name = "Hour", Flag = "KLFreezeHour", Min = 0, Max = 23, Default = Config().FreezeHour, Callback = Setting("FreezeHour") })
+VisualToggle(VisualSection, "Field Of View", "CustomFov")
+VisualSection:Slider({ Name = "Field Of View", Flag = "KLFov", Min = 40, Max = 120, Default = Config().Fov, Callback = Setting("Fov") })
+VisualToggle(VisualSection, "Max Zoom", "MaxZoom")
+VisualToggle(VisualSection, "RTX Graphics", "RtxGraphics", "Warm sky, bloom and sharper colors (your screen only)")
+VisualSection:Toggle({ Name = "Hide Combat Effects", Description = "Uses the game's Hide All Effects setting", Flag = "KLHideEffects",
+    Default = Config().HideEffects, Callback = function(Value)
+        Config().HideEffects = Value
+        SaveConfiguration()
+        task.spawn(Visual.GameSetting, "HideAllEffects", Value)
+    end })
+
+local PerfSection = VisualPage:Section({ Name = "Performance", Icon = "gauge", Side = 2 })
+PerfSection:Toggle({ Name = "AFK Screen", Description = "Stops 3D rendering and shows a dark screen (huge FPS / heat saving)", Flag = "KLAfkScreen",
+    Default = Config().AfkScreen, Callback = function(Value)
+        Config().AfkScreen = Value
+        SaveConfiguration()
+        Perf.Screen(Value)
+    end })
+PerfSection:Toggle({ Name = "Background Saver", Description = "Lowers FPS while the Roblox window is not focused", Flag = "KLBackgroundSaver",
+    Default = Config().BackgroundSaver, Callback = function(Value)
+        Config().BackgroundSaver = Value
+        SaveConfiguration()
+        if Value then Perf.Start() end
+    end })
+PerfSection:Slider({ Name = "Background FPS", Flag = "KLBackgroundFps", Min = 1, Max = 60, Default = Config().BackgroundFps, Callback = Setting("BackgroundFps") })
+PerfSection:Toggle({ Name = "Hide Other Players", Description = "Other characters become invisible on your screen", Flag = "KLHideOthers",
+    Default = Config().HideOthers, Callback = function(Value)
+        Config().HideOthers = Value
+        SaveConfiguration()
+        if Value then Perf.Start() else Perf.Others(false) end
+    end })
+
+local PrivacySection = VisualPage:Section({ Name = "Privacy", Icon = "eye-off", Side = 2 })
+PrivacySection:Toggle({ Name = "Incognito", Description = "Replace your name and user ID on your screen", Flag = "KLIncognito",
+    Default = Config().Incognito, Callback = function(Value)
+        Config().Incognito = Value
+        SaveConfiguration()
+        if Value then Privacy.Start() else Privacy.Restore() end
+    end })
+PrivacySection:Textbox({ Name = "Alias", Default = Config().IncognitoAlias, Placeholder = "Hidden", Flag = "KLIncognitoAlias",
+    Callback = function(Text)
+        Config().IncognitoAlias = (Text ~= "" and Text) or "Hidden"
+        SaveConfiguration()
+        Privacy.Restore()
+    end })
+PrivacySection:Toggle({ Name = "Hide Game UI", Flag = "KLHideGameUi", Default = Config().HideGameUi, Callback = function(Value)
+    Config().HideGameUi = Value
+    SaveConfiguration()
+    if Value then Privacy.Start() else Privacy.Restore() end
+end })
+
+---- ============ Server Tab ============ ----
+
+local ServerPage = Window:Page({ Name = "Server", Icon = "server", Columns = 2 })
+local ServerSection = ServerPage:Section({ Name = "Server", Icon = "server", Side = 1 })
+ServerSection:Button({ Name = "Rejoin", Callback = Server.Rejoin })
+ServerSection:Button({ Name = "Hop Server", Callback = function() task.spawn(Server.Hop, "Random") end })
+ServerSection:Button({ Name = "Hop To Smallest Server", Callback = function() task.spawn(Server.Hop, "Players") end })
+ServerSection:Button({ Name = "Hop To Lowest Ping", Callback = function() task.spawn(Server.Hop, "Ping") end })
+ServerSection:Toggle({ Name = "Auto Hop", Description = "Hop to another server on a timer", Flag = "KLAutoHopTimer", Default = Config().AutoHopTimer,
+    Callback = function(Value)
+        Config().AutoHopTimer = Value
+        SaveConfiguration()
+        if Value then Server.Start() end
+    end })
+ServerSection:Slider({ Name = "Auto Hop Every", Flag = "KLAutoHopMinutes", Min = 5, Max = 180, Default = Config().AutoHopMinutes, Suffix = "m",
+    Seperator = false, Callback = Setting("AutoHopMinutes") })
+
+local JobSection = ServerPage:Section({ Name = "Job ID", Icon = "server", Side = 2 })
+JobSection:Button({ Name = "Copy Job ID", Callback = function()
+    if setclipboard then pcall(setclipboard, game.JobId) end
+    Library:Notify("Valkyrie Hub", game.JobId, 5)
+end })
+JobSection:Textbox({ Name = "Job ID", Placeholder = "Paste a Job ID from Copy Job ID", Flag = "KLJoinJobId", Callback = function() end })
+JobSection:Button({ Name = "Join Job ID", Callback = function()
+    local Id = Library.Flags["KLJoinJobId"]
+    Server.Join(type(Id) == "string" and Id:gsub("%s", "") or "")
+end })
+
+-- Sea Event tab: ผลเปิดหีบล่าสุด (เปิดแล้ว / ยังไม่เปิด + เหตุผล) - บันทึกลงไฟล์ Valkyrie Hub/KingLegacy/KL_Chests.txt ด้วย
+Library:AddLanguage("th", { ["Chests: none yet"] = "หีบ: ยังไม่มี" })
+local ChestLogLabel = SeaSettingSection:Label("Chests: none yet")
+task.spawn(function()
+    local Shown = 0
+    while Alive() do
+        local Log = Boss.ChestLog
+        if #Log ~= Shown then
+            Shown = #Log
+            ChestLogLabel:SetText(table.concat(Log, "\n", math.max(1, #Log - 4), #Log))
+        end
+        task.wait(2)
+    end
+end)
+
+-- Travel tab: เกาะ + บอส
+TravelSection:Button({ Name = "Unlock All Islands", Callback = Server.UnlockIslands })
+local TravelBossDropdown = TravelSection:Dropdown({ Name = "Boss", Description = "Bosses alive in this server", Flag = "KLTravelBoss",
+    Items = Server.BossNames(), Callback = function() end })
+TravelSection:Button({ Name = "Travel To Boss", Callback = function()
+    local Name = Library.Flags["KLTravelBoss"]
+    if type(Name) == "string" and Name ~= "" then Server.TravelBoss(Name) end
+    TravelBossDropdown:Refresh(Server.BossNames(), Library.Flags["KLTravelBoss"])
+end })
+
+
+---- ============ Fishing / Shop / Upgrade (วัดสด Third Sea 2026-11-20) ============ ----
+--
+-- ตกปลา: เบ็ด = ดาบ (SwordList["Basic Rod"], คราฟที่ Mystic Bookkeeper Log 30 + Rusted Scrap 10)
+--   เหวี่ยง = SkillAction("SW_<เบ็ด>_M1", { Charge = 0-100, MouseHit = CFrame จุดน้ำ }) -> Character attr BeginFishing / Fishing
+--   server เรียก Functions.Response.OnClientInvoke("ThrowHook", ...) แล้ว ("Fishing", { Fish, BarSize, RodPower })
+--   -> client คืน true = ได้ปลา (มินิเกมของเกมคืน true เมื่อแถบเต็ม 100) / ปลา = วัตถุดิบ (MaterialList[ชื่อ].Fish)
+--   ขาย = EtcFunction("Fisher Frank", { SellType = "Sell Inventory Fish", Tier = ระดับ }) (ปุ่ม Confirm ในบทสนทนา)
+--   น้ำวน = workspace.Effects.SerpentWhirlpool (ตกตรงนั้นได้ WhirlpoolBeast = เรียก Serpent) / ติดตามน้ำวน = EtcFunction("Whirlseer")
+--   อัปเกรดเบ็ด = Functions.Upgrade() กับดาบหลักที่ถืออยู่ (SwordList[เบ็ด].Upgrade[แรงก์].MaterialNeed = ปลา)
+
+Library:AddLanguage("th", {
+    ["Fishing"] = "ตกปลา",
+    ["Auto Fishing"] = "ตกปลาอัตโนมัติ",
+    ["Holds your best rod, casts into the water and wins the catch every time"] = "ถือเบ็ดที่ดีที่สุด เหวี่ยงลงน้ำ แล้วชนะมินิเกมทุกครั้ง",
+    ["Crafts a Basic Rod at Mystic Bookkeeper first when you have none"] = "ไม่มีเบ็ด = คราฟ Basic Rod ที่ Mystic Bookkeeper ก่อน",
+    ["Use Saved Spot"] = "ใช้จุดที่บันทึกไว้",
+    ["Go to the saved spot before casting"] = "ไปจุดที่บันทึกไว้ก่อนเหวี่ยงเบ็ด",
+    ["Save This Spot"] = "บันทึกจุดนี้",
+    ["Fish At Whirlpool"] = "ตกที่น้ำวน",
+    ["Hover over the Serpent Whirlpool and fish there to call the Serpent"] = "ลอยเหนือ Serpent Whirlpool แล้วตกปลา เพื่อเรียก Serpent",
+    ["Hover Height"] = "ความสูงที่ลอย",
+    ["Buy Whirlpool Tracking"] = "รับการติดตามน้ำวน",
+    ["Trade Serpent Fin x7 + Serpent Heart x1 at Whirlseer for whirlpool marks on the map"] = "แลก Serpent Fin 7 + Serpent Heart 1 กับ Whirlseer รับมาร์กน้ำวนบนแมพ",
+    ["Auto Sell Fish"] = "ขายปลาอัตโนมัติ",
+    ["Sell the picked tiers to Fisher Frank on a timer"] = "ขายปลาระดับที่เลือกให้ Fisher Frank ตามรอบเวลา",
+    ["Tiers To Sell"] = "ระดับที่จะขาย",
+    ["Sell Every"] = "ขายทุก",
+    ["Sell Fish Now"] = "ขายปลาตอนนี้",
+    ["Auto Upgrade Rod"] = "อัปเกรดเบ็ดอัตโนมัติ",
+    ["Upgrade your rod at the Blacksmith when you have the fish"] = "อัปเกรดเบ็ดที่ Blacksmith เมื่อปลาครบ",
+    ["Shop"] = "ร้านค้า",
+    ["Material Dealer"] = "พ่อค้าวัตถุดิบ",
+    ["Materials To Buy"] = "วัตถุดิบที่จะซื้อ",
+    ["The dealer changes stock every few hours"] = "ร้านเปลี่ยนของทุกไม่กี่ชั่วโมง",
+    ["Pay Beli (Common / Uncommon)"] = "จ่ายเบลี (Common / Uncommon)",
+    ["Pay Gems (Rare / Epic / Legendary)"] = "จ่ายเพชร (Rare / Epic / Legendary)",
+    ["Auto Buy Materials"] = "ซื้อวัตถุดิบอัตโนมัติ",
+    ["Buys the picked materials while the dealer has them, from anywhere"] = "ซื้อวัตถุดิบที่เลือกตอนร้านมี จากทุกที่ในแมพ",
+    ["Keys"] = "กุญแจ",
+    ["Keys To Buy"] = "กุญแจที่จะซื้อ",
+    ["Copper 25,000 Beli, Iron 3 gems, Gold 15 gems"] = "Copper 25,000 เบลี, Iron 3 เพชร, Gold 15 เพชร",
+    ["Auto Buy Keys"] = "ซื้อกุญแจอัตโนมัติ",
+    ["Keys To Open"] = "กุญแจที่จะเปิด",
+    ["Auto Open Keys"] = "เปิดกุญแจอัตโนมัติ",
+    ["Opens ten at a time when there is room, otherwise one"] = "เปิดทีละสิบถ้ามีที่ ไม่งั้นทีละดอก",
+    ["Fruit Shop"] = "ร้านผลไม้",
+    ["Fruits To Buy"] = "ผลที่จะซื้อ",
+    ["Auto Buy Fruit"] = "ซื้อผลอัตโนมัติ",
+    ["Buys a picked fruit as soon as the shop stocks it"] = "ซื้อผลที่เลือกทันทีที่ร้านมีของ",
+    ["Show Stock"] = "แสดงของในร้าน",
+    ["Trainers"] = "ครูฝึก",
+    ["Abilities To Buy"] = "ความสามารถที่จะซื้อ",
+    ["Auto Buy Abilities"] = "ซื้อความสามารถอัตโนมัติ",
+    ["Goes to the trainer and buys the missing ones when you have the Beli"] = "ไปซื้อที่ครูฝึกเมื่อเบลีพอ",
+    ["Swords To Buy"] = "ดาบที่จะซื้อ",
+    ["Auto Buy Swords"] = "ซื้อดาบอัตโนมัติ",
+    ["Fighting Styles To Buy"] = "สไตล์ที่จะซื้อ",
+    ["Auto Buy Fighting Styles"] = "ซื้อสไตล์การต่อสู้อัตโนมัติ",
+    ["Upgrade"] = "อัปเกรด",
+    ["Auto Upgrade Sword"] = "อัปเกรดดาบอัตโนมัติ",
+    ["Ranks up the sword you hold at the Blacksmith when the materials are there"] = "อัปแรงก์ดาบที่ถืออยู่ที่ Blacksmith เมื่อวัตถุดิบครบ",
+    ["Auto Upgrade Accessory"] = "อัปเกรดเครื่องประดับอัตโนมัติ",
+    ["Ranks up the accessory you wear when the materials are there"] = "อัปแรงก์เครื่องประดับที่ใส่อยู่เมื่อวัตถุดิบครบ",
+    ["Stop At Rank"] = "หยุดที่แรงก์",
+})
+
+local Upgrade, Shop
+local Fish = { Item = { Key = "Fishing", Name = "Fishing" } }
+Systems.Fish = { Stop = function() Fish.Unhook() Fish.RestoreSecondary() end }
+
+function Fish.Rods()
+    local Out = { }
+    local Inventory = LocalPlayer:FindFirstChild("Inventory")
+    for _, Item in ipairs(Inventory and Inventory:GetChildren() or { }) do
+        if Item.Name:match("Rod$") then table.insert(Out, Item.Name) end
+    end
+    return Out
+end
+
+-- เบ็ดที่ดีที่สุด = แรงก์ความหายากสูงสุด (SwordList[ชื่อ].Tier)
+function Fish.BestRod(Names, List)
+    local Best, Rank = nil, -1
+    for _, Name in ipairs(Names) do
+        local Data = List and List[Name]
+        local Value = Items.Ranks[Data and Data.Tier or ""] or 0
+        if Value > Rank then Best, Rank = Name, Value end
+    end
+    return Best
+end
+
+-- ปลาที่จะขายตามระดับที่เลือก { ชื่อ = จำนวน } -> { ระดับ = จำนวนรวม }
+function Fish.SellTiers(Material, List, Tiers)
+    local Out = { }
+    for Name, Count in pairs(Material or { }) do
+        local Data = List and List[Name]
+        if type(Data) == "table" and Data.Fish and table.find(Tiers, Data.Tier) and (tonumber(Count) or 0) > 0 then
+            Out[Data.Tier] = (Out[Data.Tier] or 0) + Count
+        end
+    end
+    return Out
+end
+
+-- จุดน้ำใกล้ ๆ: ยิง ray ลงจากเหนือจุดรอบตัว ไม่โดนเกาะ (workspace.Island) = น้ำ (ThrowHook นับว่าลงน้ำเมื่อ Y < -3.35 และไม่มีเกาะใต้)
+function Fish.WaterPoint(From)
+    local Island = workspace:FindFirstChild("Island")
+    local Params = RaycastParams.new()
+    Params.FilterType = Enum.RaycastFilterType.Include
+    Params.FilterDescendantsInstances = { Island }
+    for _, Radius in ipairs({ 25, 40, 60, 90, 150, 250, 400, 600, 900, 1300, 1800, 2400, 3000 }) do
+        for Step = 0, 15 do
+            local Angle = Step / 16 * math.pi * 2
+            local Point = Vector3.new(From.X + math.cos(Angle) * Radius, 0, From.Z + math.sin(Angle) * Radius)
+            -- เกมเช็คแค่ 5 studs ใต้เบ็ดที่ Y < -3.35 (ก้นทะเลลึกกว่านั้นไม่นับ) -> ยิงจาก Y 300 ลงถึง -8.5 เท่านั้น
+            if not (Island and workspace:Raycast(Point + Vector3.new(0, 300, 0), Vector3.new(0, -308.5, 0), Params)) then
+                return Point
+            end
+        end
+    end
+    return nil
+end
+
+function Fish.Hook()
+    if Fish.Hooked then return end
+    local Remote = Game.Remote("Functions", "Response")
+    if not (Remote and getcallbackvalue) then return end
+    local Ok, Original = pcall(getcallbackvalue, Remote, "OnClientInvoke")
+    if not (Ok and type(Original) == "function") then return end
+    Fish.Original, Fish.Hooked = Original, true
+    Remote.OnClientInvoke = function(Kind, Data)
+        if Kind == "Fishing" and Fish.Active and Alive() then
+            -- รอเหมือนคนดึงจริง (มินิเกมของเกมเร็วสุด ~2 วิ) แล้วคืน true = ได้ปลา
+            task.wait(2.2 + math.random() * 1.5)
+            Fish.Caught = (Fish.Caught or 0) + 1
+            Fish.LastFish = type(Data) == "table" and tostring(Data.Fish) or "?"
+            return true
+        end
+        return Original(Kind, Data)
+    end
+end
+
+function Fish.Unhook()
+    local Remote = Game.Remote("Functions", "Response")
+    if Fish.Hooked and Remote and Fish.Original then Remote.OnClientInvoke = Fish.Original end
+    Fish.Hooked, Fish.Active = false, false
+end
+
+function Fish.Secondary()
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("EtcData")) end)
+    return Ok and type(Data) == "table" and Data.SecondaryWeapon or nil
+end
+
+function Fish.EquipSecondary(Name)
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    if Remote then return Reward.Call(8, Remote.InvokeServer, Remote, "EquipWeapon", { Type = "Secondary", WeaponName = Name }) end
+end
+
+-- อาวุธรองเดิมจำไว้ใน config (inject ใหม่ / รีจอยกลางทางก็คืนได้)
+function Fish.RestoreSecondary()
+    local Old = Config().FishOldSecondary
+    if type(Old) == "string" and Old ~= "" and Fish.Secondary() ~= Old then task.spawn(Fish.EquipSecondary, Old) end
+    Config().FishOldSecondary = ""
+    SaveConfiguration()
+end
+
+-- ขายตามรอบ: ไปยืนที่ Fisher Frank แล้วยิงขายทีละระดับ
+function Fish.SellStep(Now)
+    local C = Config()
+    local Due = Now or (os.clock() - (Fish.SoldAt or -1e9) >= (tonumber(C.FishSellMinutes) or 5) * 60)
+    if not Due then return nil end
+    local Ok, Material = pcall(function() return HttpService:JSONDecode(Game.Stat("Material")) end)
+    local Tiers = Fish.SellTiers(Ok and Material or { }, Game.Module("MaterialList"), C.FishSellTiers or { })
+    if next(Tiers) == nil then Fish.SoldAt = os.clock() return nil end
+    local Part = workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild("Fisher Frank")
+    if not Part then Fish.SoldAt = os.clock() return nil end
+    local _, Root = Game.Character()
+    if Root and (Root.Position - Part.Position).Magnitude < 15 then
+        Fish.SoldAt = os.clock()
+        local Remote = Game.Remote("Functions", "EtcFunction")
+        task.spawn(function()
+            for Tier, Count in pairs(Tiers) do
+                Reward.Call(8, Remote.InvokeServer, Remote, "Fisher Frank", { SellType = "Sell Inventory Fish", Tier = Tier })
+                Library:Notify("Fishing", ("Sold %d %s fish"):format(Count, Tier), 4)
+                task.wait(0.6)
+            end
+        end)
+        return nil
+    end
+    Items.Say(Fish.Item, "Going to Fisher Frank to sell")
+    return { Stand = Part.Position + Vector3.new(0, 0, 4) }
+end
+
+-- อัปเกรดเบ็ด / ดาบ: Functions.Upgrade() อัปดาบหลักที่ถือ (UpgradeData { ชื่อ = แรงก์ })
+function Fish.Rank(Name)
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("UpgradeData")) end)
+    return Ok and type(Data) == "table" and tonumber(Data[Name]) or 0
+end
+
+function Fish.MissingFor(Need, Material)
+    for Name, Count in pairs(Need or { }) do
+        if (tonumber((Material or { })[Name]) or 0) < Count then return Name end
+    end
+    return nil
+end
+
+function Fish.Step()
+    local C = Config()
+    if not C.AutoFish then Fish.Active = false return nil end
+    local Character, Root = Game.Character()
+    if not Character then return nil end
+    local Swords = Game.Module("SwordList") or { }
+    local Rod = Fish.BestRod(Fish.Rods(), Swords)
+    if not Rod then
+        local Recipe = Swords["Basic Rod"] and Swords["Basic Rod"].CraftList
+        if not Recipe then Items.Say(Fish.Item, "No rod and no recipe") return nil end
+        return Items.Craft(Fish.Item, "Basic Rod", Recipe, "Sword", true)
+    end
+    local Sell = C.AutoSellFish and Fish.SellStep(false)
+    if Sell then Fish.Active = false return Sell end
+
+    -- เบ็ดไว้ช่องอาวุธรอง (ไม่แตะดาบหลักที่ใช้ฟาร์ม) แล้วถือไว้
+    local Tool = Character:FindFirstChild(Rod)
+    if not Tool then
+        if Fish.Secondary() ~= Rod and os.clock() - (Fish.EquipAt or -1e9) > 5 then
+            Fish.EquipAt = os.clock()
+            local Old = Fish.Secondary()
+            if (Config().FishOldSecondary or "") == "" and Old and not tostring(Old):match("Rod$") then
+                Config().FishOldSecondary = Old
+                SaveConfiguration()
+            end
+            task.spawn(Fish.EquipSecondary, Rod)
+        end
+        Game.Equip(Rod)
+    end
+    Fish.Hook()
+    Fish.Active = true
+
+    local Whirl = C.FishWhirlpool and workspace:FindFirstChild("Effects") and workspace.Effects:FindFirstChild("SerpentWhirlpool")
+    local Stand, Water
+    if Whirl then
+        local Center = Whirl:GetPivot().Position
+        Water = Vector3.new(Center.X, 0, Center.Z)
+        Stand = Water + Vector3.new(-12, tonumber(C.FishHoverHeight) or 6, 0)
+    else
+        -- จุดที่บันทึก = ยืนตรงนั้น ตกลงน้ำใกล้สุด / ไม่มี = หาน้ำใกล้ตัวที่สุด (สูงสุด 3000 studs: เกาะ The Shallow กว้าง ~2000) แล้วลอยเหนือน้ำ
+        -- (เหมือนโหมดน้ำวน: เหวี่ยงจากกลางอากาศได้)
+        local Spot = C.FishUseSpot and type(C.FishSpot) == "table" and tonumber(C.FishSpot[1]) and Vector3.new(C.FishSpot[1], C.FishSpot[2], C.FishSpot[3])
+        if Spot then
+            if Fish.Anchor ~= Spot then Fish.Anchor, Fish.Water = Spot, nil end
+            Fish.Water = Fish.Water or Fish.WaterPoint(Spot)
+            Stand = Spot
+        else
+            if not Fish.Water then Fish.Water = Fish.WaterPoint(Root.Position) end
+            Fish.Anchor = Fish.Anchor or Root.Position
+            -- ลอยห่างจุดเหวี่ยง 12 studs (วัดสด: ลอยตรงเหนือจุดเหวี่ยง 23 studs = เบ็ดไม่ถึงน้ำ หมดเวลา 10 วิ /
+            -- ลอยสูง 6 ห่าง 15 = ได้ปลา)
+            Stand = Fish.Water and Fish.Water + Vector3.new(-12, tonumber(C.FishHoverHeight) or 6, 0) or Fish.Anchor
+        end
+        Water = Fish.Water
+    end
+    if not Water then Items.Say(Fish.Item, "No water near here - stand on a shore or save a spot") return { Stand = Stand } end
+
+    local Busy = Character:GetAttribute("Fishing") or Character:GetAttribute("BeginFishing")
+    if not Busy and (Root.Position - Stand).Magnitude < 12 and os.clock() - (Fish.CastAt or -1e9) > 3 and Character:FindFirstChild(Rod) then
+        Fish.CastAt = os.clock()
+        local Remote = Game.Remote("Functions", "SkillAction")
+        task.spawn(pcall, Remote.InvokeServer, Remote, "SW_" .. Rod .. "_M1",
+            { Charge = math.random(45, 70), MouseHit = CFrame.new(Water) })
+    end
+    Items.Say(Fish.Item, ("Fishing with %s - caught %d"):format(Rod, Fish.Caught or 0))
+    return { Stand = Stand, NoCombat = true, Still = true, Face = Water }
+end
+
+function Fish.UpgradeRod()
+    local Swords = Game.Module("SwordList") or { }
+    local Rod = Fish.BestRod(Fish.Rods(), Swords)
+    local Data = Rod and Swords[Rod]
+    local Next = Data and Data.Upgrade and Data.Upgrade[Fish.Rank(Rod) + 1]
+    if not Next then return nil end
+    local Ok, Material = pcall(function() return HttpService:JSONDecode(Game.Stat("Material")) end)
+    if Fish.MissingFor(Next.MaterialNeed, Ok and Material or { }) then return nil end
+    return Upgrade.At("Sword", Rod)
+end
+
+function Fish.WhirlTracking()
+    local Part = workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild("Whirlseer")
+    if not Part then Library:Notify("Fishing", "Whirlseer is not in this sea", 4) return end
+    if Items.Awake("WhirlpoolTracking") then Library:Notify("Fishing", "You already have Whirlpool Tracking", 4) return end
+    local _, Root = Game.Character()
+    if Root then Root.CFrame = CFrame.new(Part.Position + Vector3.new(0, 3, 5)) end
+    task.wait(0.6)
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    Reward.Call(8, Remote.InvokeServer, Remote, "Whirlseer")
+    task.wait(1)
+    Library:Notify("Fishing", Items.Awake("WhirlpoolTracking") and "Whirlpool Tracking unlocked" or "Not unlocked (need Serpent Fin x7 + Serpent Heart x1)", 6)
+end
+
+---- Upgrade (Blacksmith: Functions.Upgrade() = ดาบหลักที่ถือ / UpgradeAccessory() = เครื่องประดับที่ใส่) ----
+Upgrade = { }
+
+-- อัปที่ Blacksmith: เปลี่ยนดาบหลักเป็นตัวที่จะอัปก่อน (EquipWeapon Primary) แล้วค่อยคืน
+function Upgrade.At(Kind, Name)
+    local Part = workspace:FindFirstChild("AllNPC") and workspace.AllNPC:FindFirstChild("Blacksmith")
+    if not Part then return nil end
+    local _, Root = Game.Character()
+    if Root and (Root.Position - Part.Position).Magnitude < 15 then
+        if os.clock() - (Upgrade.At_ or -1e9) > 4 then
+            Upgrade.At_ = os.clock()
+            task.spawn(function()
+                local Etc = Game.Remote("Functions", "EtcFunction")
+                if Kind == "Sword" and Game.Stat("SwordName") ~= Name then
+                    Reward.Call(8, Etc.InvokeServer, Etc, "EquipWeapon", { Type = "Primary", WeaponName = Name })
+                    task.wait(0.6)
+                end
+                local Remote = Game.Remote("Functions", Kind == "Sword" and "Upgrade" or "UpgradeAccessory")
+                local Before = Fish.Rank(Name)
+                Reward.Call(10, Remote.InvokeServer, Remote)
+                task.wait(0.5)
+                Library:Notify("Upgrade", ("%s rank %d -> %d"):format(Name, Before, Fish.Rank(Name)), 5)
+            end)
+        end
+        return nil
+    end
+    return { Stand = Part.Position + Vector3.new(0, 0, 4) }
+end
+
+-- ของที่ถืออยู่พร้อมอัปแรงก์ถัดไป (วัตถุดิบครบ + ยังไม่ถึงแรงก์ที่ตั้งหยุด)
+function Upgrade.Ready(Kind, Name, Stop)
+    local List = Game.Module(Kind == "Sword" and "SwordList" or "AccessoriesList") or { }
+    local Data = Name and List[Name]
+    local Rank = Fish.Rank(Name)
+    if not (Data and Data.Upgrade) or Rank >= (tonumber(Stop) or 10) then return false end
+    local Next = Data.Upgrade[Rank + 1]
+    if not Next then return false end
+    local Ok, Material = pcall(function() return HttpService:JSONDecode(Game.Stat("Material")) end)
+    return Fish.MissingFor(Next.MaterialNeed, Ok and Material or { }) == nil
+end
+
+function Upgrade.Step()
+    local C = Config()
+    if C.AutoFish and C.FishUpgradeRod then
+        local Plan = Fish.UpgradeRod()
+        if Plan then return Plan end
+    end
+    if C.AutoUpgradeSword then
+        local Name = Game.Stat("SwordName")
+        if Upgrade.Ready("Sword", Name, C.UpgradeStopRank) then return Upgrade.At("Sword", Name) end
+    end
+    if C.AutoUpgradeAccessory then
+        local Name = Game.Stat("Accessory")
+        if Upgrade.Ready("Accessory", Name, C.UpgradeStopRank) then return Upgrade.At("Accessory", Name) end
+    end
+    return nil
+end
+
+---- Shop ----
+-- พ่อค้าวัตถุดิบ: Functions.MaterialDealer("Get") -> { CurrentTime, Stocks = { ชื่อ = กองที่เหลือ } }
+--   ("Buy", { MaterialName, Stacks }) / ราคา = DealerData.Prices[ระดับ] { Value, Type = Beli | Gem } ต่อกอง (ซื้อได้จากทุกที่)
+-- กุญแจ: Functions.BuyKey(ชื่อ, จำนวน) (Copper 25,000 เบลี / Iron 3 เพชร / Gold 15 เพชร, Copper จำกัดตาม KeyStocks)
+--   เปิด = Functions.UseKey(ชื่อ, "Open10" | "Open1") / กุญแจที่มีอยู่ใน Material / ช่องผลไม้ = 100
+-- ร้านผลไม้: Functions.GetDFShop() -> { ผล = true } / BuyFruitStock(ผล) (จ่ายเบลี)
+Shop = { }
+Shop.KeyPrices = { ["Copper Key"] = { 25000, "beli" }, ["Iron Key"] = { 3, "Gem" }, ["Gold Key"] = { 15, "Gem" } }
+Shop.KeyNames = { "Copper Key", "Iron Key", "Gold Key", "Platinum Key", "Iridium Key", "Diamond Key" }
+
+function Shop.Material()
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("Material")) end)
+    return Ok and type(Data) == "table" and Data or { }
+end
+
+-- กองที่ซื้อได้: มีในร้าน + จ่ายสกุลที่ยอมจ่าย + เงินพอ
+function Shop.DealerStacks(Stock, Price, Allow, Money)
+    if (tonumber(Stock) or 0) <= 0 or type(Price) ~= "table" then return 0 end
+    if not Allow[Price.Type] then return 0 end
+    local Each = tonumber(Price.Value) or math.huge
+    return math.max(0, math.min(tonumber(Stock) or 0, math.floor((tonumber(Money[Price.Type]) or 0) / Each)))
+end
+
+function Shop.Dealer()
+    local C = Config()
+    local Remote = Game.Remote("Functions", "MaterialDealer")
+    local Data = Remote and Reward.Call(8, Remote.InvokeServer, Remote, "Get")
+    if type(Data) ~= "table" or type(Data.Stocks) ~= "table" then return end
+    local Dealer, List = Game.Module("DealerData") or { }, Game.Module("MaterialList") or { }
+    local Allow = { Beli = C.DealerPayBeli, Gem = C.DealerPayGems }
+    for _, Name in ipairs(C.DealerList or { }) do
+        local Info = List[Name]
+        local Price = Info and Dealer.Prices and Dealer.Prices[Info.Tier]
+        local Money = { Beli = tonumber(Game.Stat("beli")) or 0, Gem = tonumber(Game.Stat("Gem")) or 0 }
+        local Stacks = Shop.DealerStacks(Data.Stocks[Name], Price, Allow, Money)
+        if Stacks > 0 then
+            local Ok = Reward.Call(8, Remote.InvokeServer, Remote, "Buy", { MaterialName = Name, Stacks = Stacks })
+            if Ok then Library:Notify("Shop", ("Bought %d x %s"):format(Stacks, Name), 4) end
+            task.wait(0.6)
+        end
+    end
+end
+
+function Shop.KeyStock(Name)
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("KeyStocks")) end)
+    local Stocks = Ok and type(Data) == "table" and Data.Stocks or { }
+    if Name == "Copper Key" then return tonumber(Stocks[Name]) or 0 end
+    return 99
+end
+
+function Shop.BuyKeys()
+    local Remote = Game.Remote("Functions", "BuyKey")
+    if not Remote then return end
+    for _, Name in ipairs(Config().KeyBuyList or { }) do
+        local Price = Shop.KeyPrices[Name]
+        if Price then
+            local Money = tonumber(Game.Stat(Price[2])) or 0
+            local Count = math.min(Shop.KeyStock(Name), 10, math.floor(Money / Price[1]))
+            if Count > 0 and Reward.Call(8, Remote.InvokeServer, Remote, Name, Count) then
+                Library:Notify("Shop", ("Bought %d x %s"):format(Count, Name), 4)
+            end
+            task.wait(0.6)
+        end
+    end
+end
+
+-- ช่องผลไม้ในคลังที่ว่าง (จำกัด 100)
+function Shop.FruitRoom()
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("FruitStore")) end)
+    local Count = 0
+    for _, Amount in pairs(Ok and type(Data) == "table" and Data or { }) do Count = Count + (tonumber(Amount) or 0) end
+    return 100 - Count
+end
+
+function Shop.OpenKeys()
+    local Remote = Game.Remote("Functions", "UseKey")
+    if not Remote then return end
+    local Have = Shop.Material()
+    for _, Name in ipairs(Config().KeyOpenList or { }) do
+        local Count = tonumber(Have[Name]) or 0
+        if Count > 0 then
+            local Mode = (Count >= 10 and Shop.FruitRoom() >= 10) and "Open10" or "Open1"
+            if Shop.FruitRoom() >= (Mode == "Open10" and 10 or 1) then
+                Reward.Call(10, Remote.InvokeServer, Remote, Name, Mode)
+                task.wait(1.5)
+            end
+        end
+    end
+end
+
+function Shop.FruitStock()
+    local Remote = Game.Remote("Functions", "GetDFShop")
+    local Data = Remote and Reward.Call(8, Remote.InvokeServer, Remote)
+    local Out = { }
+    for Name, On in pairs(type(Data) == "table" and Data or { }) do
+        if On then table.insert(Out, Name) end
+    end
+    table.sort(Out)
+    return Out
+end
+
+function Shop.BuyFruits()
+    local Remote = Game.Remote("Functions", "BuyFruitStock")
+    local Stock = Shop.FruitStock()
+    for _, Name in ipairs(Config().FruitBuyList or { }) do
+        if table.find(Stock, Name) and Reward.Call(8, Remote.InvokeServer, Remote, Name) then
+            Library:Notify("Shop", "Bought fruit " .. Name, 5)
+            task.wait(1)
+        end
+    end
+end
+
+-- ร้าน NPC (ความสามารถ / ดาบ / สไตล์) ใช้ Item เดิมของหน้าต่าง Items -> เลือกตัวแรกที่ยังไม่มี
+Shop.Abilities = { Soru = "BuySoru", Buso = "BuyArmament", Ken = "BuyObservation" }
+Shop.Swords = { Katana = "Shop:Katana", Pipe = "Shop:Pipe", ["Triple Katana"] = "Shop:Triple Katana", ["Mini Mace"] = "BuyMiniMace", Bullitus = "Shop:Bullitus" }
+Shop.Styles = { ["Dark Leg"] = "BuyDarkLeg", Cyborg = "BuyCyborg", ["Dragon Claw"] = "BuyDragonClaw", ["Water Style"] = "BuyWaterStyle", Electro = "BuyElectro" }
+
+function Shop.NpcStep()
+    local C = Config()
+    for _, Group in ipairs({ { C.AutoBuyAbilities, C.AbilityBuyList, Shop.Abilities }, { C.AutoBuySwords, C.SwordBuyList, Shop.Swords },
+        { C.AutoBuyStyles, C.StyleBuyList, Shop.Styles } }) do
+        if Group[1] then
+            Items.BuildFinder()
+            for _, Name in ipairs(Group[2] or { }) do
+                local Item = Items.ByKey[Group[3][Name] or ""]
+                if Item and not Items.IsOwned(Item.Owned or function() return false end) then
+                    local Why = Item.Check and Item.Check()
+                    if Why == nil then
+                        local Plan = Item.Step(Item)
+                        if Plan then return Plan end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function Shop.AnyOn()
+    local C = Config()
+    return C.AutoBuyMaterials or C.AutoBuyKeys or C.AutoOpenKeys or C.AutoBuyFruit
+end
+
+function Shop.Start()
+    if Shop.Running then return end
+    Shop.Running = true
+    task.spawn(function()
+        while Alive() and Shop.AnyOn() do
+            local C = Config()
+            if C.AutoBuyMaterials then pcall(Shop.Dealer) end
+            if C.AutoBuyKeys then pcall(Shop.BuyKeys) end
+            if C.AutoOpenKeys then pcall(Shop.OpenKeys) end
+            if C.AutoBuyFruit then pcall(Shop.BuyFruits) end
+            local Until = os.clock() + 30
+            while Alive() and Shop.AnyOn() and os.clock() < Until do task.wait(0.5) end
+        end
+        Shop.Running = false
+    end)
+end
+
+---- แผนเสริมให้ Farm (ต่อท้ายลูป Sea.Start: Dungeon -> Sea -> Items -> PvP -> Extra) ----
+Extra = { Providers = { } }
+function Extra.AnyOn()
+    local C = Config()
+    return C.AutoFish or C.AutoUpgradeSword or C.AutoUpgradeAccessory or C.AutoBuyAbilities or C.AutoBuySwords or C.AutoBuyStyles
+        or (Extra.More and Extra.More()) or false
+end
+function Extra.Step()
+    for _, Provider in ipairs(Extra.Providers) do
+        local Ok, Plan = pcall(Provider)
+        if not Ok then warn("[ValkyrieHub] Extra: " .. tostring(Plan)) end
+        if Ok and Plan then return Plan end
+    end
+    return nil
+end
+table.insert(Extra.Providers, Upgrade.Step)
+table.insert(Extra.Providers, Shop.NpcStep)
+table.insert(Extra.Providers, Fish.Step)
+
+
+---- เควสรายวัน: NPC "Daily Quest..." ใน workspace.AllNPC (ต้องยืนใกล้ <~10 studs ไม่งั้น CheckQuest = "Cancel NPCTalk")
+---- รับแล้ว = LocalPlayer.CurrentQuest เป็นชื่อเควส (QuestManager[ชื่อ].DailyQuest) / ทำได้เฉพาะแบบฆ่ามอน "ชื่อ [Lv. N]"
+local Daily = { Tried = { }, Bad = { }, Gave = { } }
+Daily.Retry = 600
+function Daily.IsKill(Data)
+    return type(Data) == "table" and type(Data.Mob) == "string" and Data.Mob:match("%[Lv%. %d+%]$") ~= nil
+end
+function Daily.Npcs()
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    local List = { }
+    for _, Part in ipairs(AllNPC and AllNPC:GetChildren() or { }) do
+        if Part:IsA("BasePart") and Part.Name:sub(1, 11) == "Daily Quest" then table.insert(List, Part) end
+    end
+    table.sort(List, function(A, B) return A.Name < B.Name end)
+    return List
+end
+function Daily.Completed()
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("DailyQuest")) end)
+    local Set = { }
+    if Ok and type(Data) == "table" then
+        for Key, Value in pairs(Data) do
+            if type(Key) == "string" then Set[Key] = true end
+            if type(Value) == "string" then Set[Value] = true end
+        end
+    end
+    return Set
+end
+function Daily.Skipped(Name)
+    for _, Each in ipairs(Config().DailySkip or { }) do
+        if Each == Name then return true end
+    end
+    return false
+end
+function Daily.MobCenter(Mob)
+    for _, Quest in ipairs(Game.QuestList()) do
+        if Quest.Mob == Mob then return Quest.Npc end
+    end
+    return nil
+end
+function Daily.Step()
+    if not Config().AutoDaily then return nil end
+    local Current = LocalPlayer.CurrentQuest.Value
+    local Data = Current ~= "" and Game.QuestData(Current)
+    if Data and Data.DailyQuest then
+        if Daily.IsKill(Data) and not Daily.Skipped(Current) then
+            Daily.Gave[Daily.Last or ""] = Current
+            Sea.Say(("Daily: %s %d/%d"):format(Current, LocalPlayer.QuestProgress.Value, tonumber(Data.Ammount) or 1))
+            return { Mobs = { [Data.Mob] = true }, Npc = Daily.MobCenter(Data.Mob) or (Daily.Last and Game.NpcPosition(Daily.Last)) }
+        end
+        if Daily.Last then Daily.Bad[Daily.Last] = Current end
+        Farm.Cancel()
+        return { }
+    end
+    local _, Root = Game.Character()
+    if not Root then return nil end
+    local Level = tonumber(Game.Stat("lvl")) or 0
+    for _, Part in ipairs(Daily.Npcs()) do
+        local Need = tonumber(Part.Name:match("Lvl(%d+)")) or 0
+        if Level >= Need and not Daily.Bad[Part.Name] and os.clock() - (Daily.Tried[Part.Name] or -1e9) > Daily.Retry then
+            if Items.Talking then return { Stand = Part.Position } end
+            local Near = (Root.Position - Part.Position).Magnitude < 12
+            if Near and Daily.Last == Part.Name and Daily.TalkedAt and os.clock() - Daily.TalkedAt > 6 then
+                Daily.Tried[Part.Name], Daily.Last, Daily.TalkedAt = os.clock(), nil, nil
+            else
+                if Near and Daily.Last ~= Part.Name then
+                    Daily.Last, Daily.TalkedAt = Part.Name, os.clock()
+                    if LocalPlayer.CurrentQuest.Value ~= "" then Farm.Cancel() end
+                end
+                Sea.Say("Daily: taking quest from " .. Part.Name)
+                return Items.TalkPart(Part, true, 30)
+            end
+        end
+    end
+    return nil
+end
+table.insert(Extra.Providers, 1, Daily.Step)
+Extra.MoreKeys = { "AutoDaily" }
+function Extra.More()
+    local C = Config()
+    for _, Key in ipairs(Extra.MoreKeys) do
+        if C[Key] then return true end
+    end
+    return false
+end
+
+
+---- Pity: EtcFunction "GetEntityPityProgress"(ชื่อมอน) = สตริง I2 ต่อไอเทมตามลำดับ LootConfigs[มอน] / เพดาน = EntityLoot:GetPity(Chance)
+local Pity = { }
+function Pity.Unpack(Raw)
+    if type(Raw) ~= "string" or #Raw < 2 then return { } end
+    local Values = { string.unpack(string.rep("I2", #Raw // 2), Raw) }
+    Values[#Values] = nil
+    return Values
+end
+function Pity.Max(Chance)
+    local Value = math.max(tonumber((tostring(Chance or 0):gsub("[%%%s,]", ""))) or 0, 1e-9)
+    local Multiplier = Value <= 1 and math.log10(Value) + 1.5 or math.log10(Value) / 1.3979400086720377 + 1.5
+    local Pity = 100 / Value * math.max(1, Multiplier)
+    if Value > 25 then Pity = math.max(2, 2 + (Pity - 2) * (1 - (Value - 25) / 25)) end
+    if Pity < 20 then return math.floor(Pity + 0.5) end
+    return math.floor(Pity / 5 + 0.5) * 5
+end
+function Pity.Rows(Loot, Values)
+    local Rows = { }
+    for Index, Drop in ipairs(type(Loot) == "table" and Loot or { }) do
+        if type(Drop) == "table" and Drop.ItemName then
+            table.insert(Rows, { Item = Drop.ItemName, Chance = Drop.Chance, Have = Values[Index] or 0, Max = Pity.Max(Drop.Chance) })
+        end
+    end
+    return Rows
+end
+function Pity.Get(Mob)
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    local Loot = Items.Loot()[Mob]
+    if not (Remote and Loot) then return nil end
+    local Ok, Raw = pcall(Remote.InvokeServer, Remote, "GetEntityPityProgress", Mob)
+    if not Ok then return nil end
+    return Pity.Rows(Loot, Pity.Unpack(Raw))
+end
+function Pity.Text(Mob, Rows)
+    if not Rows then return Mob .. ": no pity data" end
+    local Parts = { }
+    for _, Row in ipairs(Rows) do table.insert(Parts, ("%s %d/%d"):format(Row.Item, Row.Have, Row.Max)) end
+    return Boss.Display(Mob) .. ": " .. (#Parts > 0 and table.concat(Parts, ", ") or "no drops")
+end
+function Pity.Mobs()
+    local List, Here = { }, Sea.Current()
+    for Mob in pairs(Items.Loot()) do
+        if Items.SeaOf(Mob) == Here then table.insert(List, Mob) end
+    end
+    table.sort(List)
+    return List
+end
+
+---- Kill Aura: ตีมอนที่อยู่ในระยะโดยไม่ขยับตัว (หันหน้าเข้าหาตัวใกล้สุด + M1 ของอาวุธที่ถือ) / Farm กำลังตีเป้าอยู่ = ไม่ยุ่ง
+local Aura = { }
+function Aura.Nearest(From, Range)
+    local Best, Distance
+    for _, Folder in ipairs(Game.MobFolders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Root = Game.MobRoot(Model)
+            local Gap = Root and (Root.Position - From).Magnitude
+            if Gap and Gap <= Range and (not Distance or Gap < Distance) then Best, Distance = Model, Gap end
+        end
+    end
+    return Best, Distance
+end
+function Aura.Step()
+    if Farm.Running and Farm.Target then return end
+    local _, Root = Game.Character()
+    if not Root then return end
+    local Target = Aura.Nearest(Root.Position, tonumber(Config().KillAuraRange) or 25)
+    local TargetRoot = Target and Game.MobRoot(Target)
+    if not TargetRoot then return end
+    local Name = Game.WeaponName()
+    if not (Name and Game.Equip(Name)) or Skill.Casting then return end
+    local Module = Game.SkillModule(Name)
+    if not (Module and type(Module.M1) == "function") then return end
+    local Look = Vector3.new(TargetRoot.Position.X, Root.Position.Y, TargetRoot.Position.Z)
+    if (Look - Root.Position).Magnitude > 0.5 then Root.CFrame = CFrame.lookAt(Root.Position, Look) end
+    pcall(Module.M1)
+end
+Loop("KillAura", "KillAura", 0.15, Aura.Step)
+
+---- ฟาร์มวัตถุดิบ: เลือกชื่อของ -> ตีแหล่งดรอปในทะเลนี้ (ใช้ระบบ Item Finder) จนครบจำนวน (0 = ไม่หยุด)
+local MaterialFarm = { Item = { Key = "MaterialFarm", Name = "Material Farm" } }
+function MaterialFarm.Names()
+    local Materials = Game.Module("MaterialList") or { }
+    local Set, List = { }, { }
+    for _, Drops in pairs(Items.Loot()) do
+        for _, Drop in pairs(type(Drops) == "table" and Drops or { }) do
+            local Name = type(Drop) == "table" and Drop.ItemName
+            if Name and Materials[Name] and not Set[Name] then Set[Name] = true table.insert(List, Name) end
+        end
+    end
+    table.sort(List)
+    return List
+end
+function MaterialFarm.Step()
+    local C = Config()
+    if not C.AutoMaterialFarm then return nil end
+    local Goal = tonumber(C.MaterialFarmGoal) or 0
+    local Waiting
+    for _, Name in ipairs(C.MaterialFarmList or { }) do
+        local Have = Items.Count(Name)
+        if Goal <= 0 or Have < Goal then
+            local Label = Goal > 0 and ("%s %d/%d"):format(Name, Have, Goal) or ("%s (%d)"):format(Name, Have)
+            local Plan = Items.Obtain(MaterialFarm.Item, Name, Label, false)
+            if Plan and not Plan.Wait then
+                Sea.Say("Material Farm: " .. tostring(Items.Said.MaterialFarm or Label))
+                return Plan
+            end
+            Waiting = Waiting or Plan
+        end
+    end
+    if Waiting then Sea.Say("Material Farm: " .. tostring(Items.Said.MaterialFarm)) end
+    return Waiting
+end
+
+---- ผลไม้บนแมพ: workspace.AllspawnDF (เกิดเอง) / AllDroppedFruit (มีคนทิ้ง) = Tool มี Handle -> แตะ Handle = หยิบ
+---- (เข้าคลัง FruitStore เองถ้ายังไม่เต็ม FruitStorage ต่อชนิด) / ดึงออกจากคลังแล้วยัดคืนไม่ได้ (ไม่มี remote)
+local Fruit = { SeenAt = os.clock() }
+function Fruit.OnMap()
+    local List = { }
+    for _, Name in ipairs({ "AllspawnDF", "AllDroppedFruit" }) do
+        local Folder = workspace:FindFirstChild(Name)
+        for _, Item in ipairs(Folder and Folder:GetChildren() or { }) do
+            local Handle = Item:IsA("Tool") and Item:FindFirstChild("Handle")
+            if Handle and Handle:IsA("BasePart") then table.insert(List, { Tool = Item, Handle = Handle }) end
+        end
+    end
+    return List
+end
+function Fruit.Display(Name)
+    Name = tostring(Name)
+    local Base = Name:match("^(%u%l+)Fruit$") or Name:match("^(%u%l+)%1$")
+    return Base and (Base .. " Fruit") or Name
+end
+function Fruit.Step()
+    if not Config().AutoCollectFruit then return nil end
+    local _, Root = Game.Character()
+    if not Root then return nil end
+    local Best, Gap
+    for _, Each in ipairs(Fruit.OnMap()) do
+        local Distance = (Each.Handle.Position - Root.Position).Magnitude
+        if not Gap or Distance < Gap then Best, Gap = Each, Distance end
+    end
+    if not Best then return nil end
+    Fruit.SeenAt = os.clock()
+    Sea.Say("Collecting " .. Fruit.Display(Best.Tool.Name))
+    if Gap < 12 and firetouchinterest then
+        pcall(firetouchinterest, Root, Best.Handle, 0)
+        task.delay(0.1, function() pcall(firetouchinterest, Root, Best.Handle, 1) end)
+    end
+    return { Stand = Best.Handle.Position, NoCombat = true }
+end
+function Fruit.HopStep()
+    local C = Config()
+    if not C.FruitFinderHop then return end
+    if #Fruit.OnMap() > 0 then Fruit.SeenAt = os.clock() return end
+    if os.clock() - Fruit.SeenAt >= (tonumber(C.FruitHopWait) or 20) then
+        Fruit.SeenAt = os.clock()
+        Server.Hop("Players")
+    end
+end
+Loop("FruitHop", "FruitFinderHop", 2, Fruit.HopStep)
+function Fruit.Permanent()
+    local Folder = LocalPlayer:FindFirstChild("fruitsbought")
+    local List = { }
+    for _, Each in ipairs(Folder and Folder:GetChildren() or { }) do table.insert(List, Each.Name) end
+    table.sort(List)
+    return List
+end
+
+---- อายุเซิร์ฟ: workspace.DistributedGameTime = วินาทีตั้งแต่เซิร์ฟเปิด
+local ServerAge = { }
+function ServerAge.Minutes() return math.floor(workspace.DistributedGameTime / 60) end
+function ServerAge.Text(Minutes)
+    return Minutes >= 60 and ("%dh %dm"):format(Minutes // 60, Minutes % 60) or ("%dm"):format(Minutes)
+end
+function ServerAge.Wrong(Minutes, C)
+    if C.ServerAgeMode == "Younger Than" then return Minutes > (tonumber(C.ServerAgeLimit) or 60) end
+    if C.ServerAgeMode == "Older Than" then return Minutes < (tonumber(C.ServerAgeLimit) or 60) end
+    return false
+end
+function ServerAge.Step()
+    if os.clock() < 15 + (ServerAge.LoadedAt or 0) then return end
+    if ServerAge.Wrong(ServerAge.Minutes(), Config()) then Server.Hop("Players") end
+end
+ServerAge.LoadedAt = os.clock()
+Loop("ServerAge", "ServerAgeHop", 10, ServerAge.Step)
+
+---- Discord Webhook (ไม่ส่งชื่อผู้เล่น)
+local Webhook = { SentAt = { } }
+function Webhook.Payload(Title, Text, Color)
+    return HttpService:JSONEncode({ username = "Valkyrie Hub", embeds = { {
+        title = Title, description = Text, color = Color or 0x7c5cff,
+        footer = { text = ("King Legacy - %s - Lv. %s"):format(Sea.Names[Sea.Current()] or "?", tostring(Game.Stat("lvl"))) },
+        timestamp = DateTime.now():ToIsoDate(),
+    } } })
+end
+function Webhook.Valid(Url)
+    Url = tostring(Url or "")
+    for _, Host in ipairs({ "discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com" }) do
+        if Url:sub(1, #Host + 22) == "https://" .. Host .. "/api/webhooks/" and #Url > #Host + 24 then return true end
+    end
+    return false
+end
+function Webhook.Send(Key, Title, Text, Color, Force)
+    local C = Config()
+    local Url = tostring(C.WebhookUrl or "")
+    if not (Force or C["Webhook" .. Key]) then return false end
+    if not Webhook.Valid(Url) then return false end
+    local Request = request or http_request or (syn and syn.request) or (http and http.request)
+    if not Request then return false end
+    task.spawn(pcall, Request, { Url = Url, Method = "POST", Headers = { ["Content-Type"] = "application/json" },
+        Body = Webhook.Payload(Title, Text, Color) })
+    return true
+end
+function Webhook.Watch()
+    for _, Name in ipairs({ "AllspawnDF", "AllDroppedFruit" }) do
+        local Folder = workspace:FindFirstChild(Name)
+        if Folder then
+            Folder.ChildAdded:Connect(function(Item)
+                if not (Alive() and Item:IsA("Tool")) then return end
+                if Config().NotifyFruit then Library:Notify("Fruit", Fruit.Display(Item.Name) .. " spawned", 8) end
+                Webhook.Send("Fruit", "Fruit spawned", Fruit.Display(Item.Name), 0x5bd75b)
+            end)
+        end
+    end
+    for _, Folder in ipairs(Server.BossFolders()) do
+        Folder.ChildAdded:Connect(function(Model)
+            if not Alive() then return end
+            local Name = Boss.Display(Model.Name)
+            if os.clock() - (Webhook.SentAt[Name] or -1e9) < 60 then return end
+            Webhook.SentAt[Name] = os.clock()
+            if Config().NotifyBoss then Library:Notify("Boss", Name .. " spawned", 8) end
+            Webhook.Send("Boss", "Boss spawned", Name, 0xe0533d)
+        end)
+    end
+    local Stats = LocalPlayer:FindFirstChild("PlayerStats")
+    local Level = Stats and Stats:FindFirstChild("lvl")
+    if Level then
+        Level.Changed:Connect(function(Value)
+            if Alive() and os.clock() - (Webhook.SentAt.Level or -1e9) > 60 then
+                Webhook.SentAt.Level = os.clock()
+                Webhook.Send("Level", "Level up", "Level " .. tostring(Value))
+            end
+        end)
+    end
+    local Done = Stats and Stats:FindFirstChild("DailyQuest")
+    if Done then
+        local Before = Daily.Completed()
+        Done.Changed:Connect(function()
+            local Now = Daily.Completed()
+            for Name in pairs(Now) do
+                if not Before[Name] and Alive() then Webhook.Send("Daily", "Daily quest done", Name, 0xf0b429) end
+            end
+            Before = Now
+        end)
+    end
+    local OldResult = Boss.ChestResult
+    Boss.ChestResult = function(Model, Opened, Reason)
+        local Already = Opened and Boss.ChestOpened[Model] or (not Opened and Boss.ChestFailed[Model])
+        OldResult(Model, Opened, Reason)
+        if not Already then
+            Webhook.Send("Chest", Opened and "Chest opened" or "Chest NOT opened",
+                ("%s (%s)"):format(Boss.ChestName(Model), tostring(Reason)), Opened and 0x5bd75b or 0xe0533d)
+        end
+    end
+end
+pcall(Webhook.Watch)
+
+table.insert(Extra.Providers, 2, Fruit.Step)
+table.insert(Extra.Providers, MaterialFarm.Step)
+table.insert(Extra.MoreKeys, "AutoCollectFruit")
+table.insert(Extra.MoreKeys, "AutoMaterialFarm")
+
+
+---- Godly Tree (NPC PassiveTree เกิดกลางคืนสุ่มที่) -> ยืนใกล้ แล้ว EtcFunction("Blessing Passive", {}) = ปลดล็อก/ได้พาสซีฟ (ต้นไม้หายทันที)
+local Godly = { Blessed = setmetatable({ }, { __mode = "k" }) }
+function Godly.Find()
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    local Tree = AllNPC and AllNPC:FindFirstChild("PassiveTree")
+    if not Tree and os.clock() - (Godly.SearchedAt or -1e9) > 10 then
+        Godly.SearchedAt = os.clock()
+        Godly.Cached = workspace:FindFirstChild("PassiveTree", true)
+    end
+    Tree = Tree or (Godly.Cached and Godly.Cached.Parent and Godly.Cached)
+    if not Tree then return nil end
+    local Part = Tree:IsA("BasePart") and Tree or Tree:IsA("Model") and (Tree.PrimaryPart or Tree:FindFirstChildWhichIsA("BasePart", true))
+    return Part and Tree, Part
+end
+function Godly.Step()
+    if not Config().AutoGodlyTree then return nil end
+    local Tree, Part = Godly.Find()
+    if not Tree or Godly.Blessed[Tree] then return nil end
+    local _, Root = Game.Character()
+    if not Root then return nil end
+    Sea.Say("Godly Tree: getting the blessing")
+    if (Root.Position - Part.Position).Magnitude < 12 and os.clock() - (Godly.TriedAt or -1e9) > 5 then
+        Godly.TriedAt = os.clock()
+        task.spawn(function()
+            local Remote = Game.Remote("Functions", "EtcFunction")
+            local Ok = Remote and pcall(Remote.InvokeServer, Remote, "Blessing Passive", { })
+            task.wait(1.5)
+            if Ok and not (Tree.Parent and Godly.Find() == Tree) then
+                Godly.Blessed[Tree] = true
+                Library:Notify("Godly Tree", "Blessing received", 6)
+            end
+        end)
+    end
+    return { Stand = Part.Position, NoCombat = true }
+end
+
+---- สุ่มเผ่า: NPC RaceRerollsGem (Hector) 35 เพชร / ครั้ง (Human, Mink, Fish, Sky - สุ่มไม่ซ้ำเผ่าเดิม) -> หยุดเมื่อได้เผ่าที่เลือก
+local RaceRoll = { Cost = 35, Names = { "Human", "Mink", "Fish", "Sky" } }
+function RaceRoll.Current()
+    local Ok, Data = pcall(function() return HttpService:JSONDecode(Game.Stat("RaceTbl")) end)
+    return Ok and type(Data) == "table" and Data.Race or nil
+end
+function RaceRoll.Done(Race, Want)
+    for _, Each in ipairs(Want or { }) do
+        if Each == Race then return true end
+    end
+    return false
+end
+function RaceRoll.Step()
+    local C = Config()
+    if not C.AutoRaceReroll then return nil end
+    local Race = RaceRoll.Current()
+    if not Race or #(C.RaceWant or { }) == 0 then return nil end
+    if RaceRoll.Done(Race, C.RaceWant) then
+        C.AutoRaceReroll = false
+        SaveConfiguration()
+        pcall(function() Library.SetFlags["KLAutoRaceReroll"](false) end)
+        Library:Notify("Race Reroll", "Got " .. Race, 8)
+        return nil
+    end
+    if not C.RaceRerollPayGems or Items.Stat("Gem") < RaceRoll.Cost then return nil end
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    local Npc = AllNPC and AllNPC:FindFirstChild("RaceRerollsGem")
+    if not Npc then return nil end
+    Sea.Say(("Race Reroll: %s -> %s"):format(Race, table.concat(C.RaceWant, "/")))
+    return Items.TalkPart(Npc, true, 10)
+end
+
+---- สุ่มพาสซีฟ: Functions.Enchant:InvokeServer(ชื่อหนังสือ) -> (สำเร็จ, { { PassiveName } }, ...) ใช้หนังสือ 1 เล่ม / ครั้ง
+---- (ต้องปลดล็อกพาสซีฟจาก Godly Tree ก่อน) หยุดเมื่อได้ตัวที่เลือก หรือหนังสือหมด
+local PassiveRoll = { }
+function PassiveRoll.Books()
+    local List = { }
+    for Name in pairs(Game.Module("CharacterPassiveRates") or { }) do table.insert(List, Name) end
+    table.sort(List)
+    return List
+end
+function PassiveRoll.Names()
+    local List = { }
+    for Name, Data in pairs(Game.Module("PassiveList") or { }) do
+        if type(Data) == "table" then table.insert(List, Name) end
+    end
+    table.sort(List)
+    return List
+end
+function PassiveRoll.Hit(Result, Want)
+    for _, Each in pairs(type(Result) == "table" and Result or { }) do
+        local Name = type(Each) == "table" and Each.PassiveName or Each
+        for _, Target in ipairs(Want or { }) do
+            if Name == Target then return Name end
+        end
+    end
+    return nil
+end
+function PassiveRoll.Stop(Text)
+    Config().AutoPassiveReroll = false
+    SaveConfiguration()
+    pcall(function() Library.SetFlags["KLAutoPassiveReroll"](false) end)
+    Library:Notify("Passive Reroll", Text, 8)
+end
+function PassiveRoll.Step()
+    local C = Config()
+    local Book = C.PassiveBook
+    if type(Book) ~= "string" or Book == "" or #(C.PassiveWant or { }) == 0 then return PassiveRoll.Stop("Pick a book and the passives you want") end
+    if Boss.MaterialCount(Book) < 1 then return PassiveRoll.Stop("Out of " .. Book) end
+    local Remote = Game.Remote("Functions", "Enchant")
+    if not Remote then return end
+    local Ok, Success, Result = pcall(Remote.InvokeServer, Remote, Book)
+    if not (Ok and Success) then return PassiveRoll.Stop("The game refused the roll (passives not unlocked yet?)") end
+    local Hit = PassiveRoll.Hit(Result, C.PassiveWant)
+    if Hit then PassiveRoll.Stop("Got " .. Hit) end
+end
+Loop("PassiveRoll", "AutoPassiveReroll", 3, PassiveRoll.Step)
+
+table.insert(Extra.Providers, 2, Godly.Step)
+table.insert(Extra.Providers, RaceRoll.Step)
+table.insert(Extra.MoreKeys, "AutoGodlyTree")
+table.insert(Extra.MoreKeys, "AutoRaceReroll")
+
+
+---- ============ Fishing Tab ============ ----
+
+Window:Category("Extra")
+
+local FishPage = Window:Page({ Name = "Fishing", Icon = "fish", Columns = 2 })
+local FishSection = FishPage:Section({ Name = "Fishing", Icon = "waves", Side = 1 })
+local function PlanToggle(Section, Name, Key, Description, Seperator)
+    return Section:Toggle({ Name = Name, Description = Description, Flag = "KL" .. Key, Default = Config()[Key], Seperator = Seperator,
+        Callback = function(Value)
+            Config()[Key] = Value
+            SaveConfiguration()
+            if Value then Sea.Start() end
+            if Key == "AutoFish" and not Value then
+                Fish.Active, Fish.Anchor, Fish.Water = false, nil, nil
+                Fish.Unhook()
+                Fish.RestoreSecondary()
+            end
+        end })
+end
+PlanToggle(FishSection, "Auto Fishing", "AutoFish", "Holds your best rod, casts into the water and wins the catch every time")
+FishSection:Label("Crafts a Basic Rod at Mystic Bookkeeper first when you have none", true)
+FishSection:Toggle({ Name = "Use Saved Spot", Description = "Go to the saved spot before casting", Flag = "KLFishUseSpot",
+    Default = Config().FishUseSpot, Callback = function(Value)
+        Config().FishUseSpot = Value
+        SaveConfiguration()
+        Fish.Anchor, Fish.Water = nil, nil
+    end })
+FishSection:Button({ Name = "Save This Spot", Callback = function()
+    local _, Root = Game.Character()
+    if not Root then return end
+    local P = Root.Position
+    Config().FishSpot = { math.floor(P.X), math.floor(P.Y), math.floor(P.Z) }
+    SaveConfiguration()
+    Fish.Anchor, Fish.Water = nil, nil
+    Library:Notify("Fishing", ("Saved spot %d, %d, %d"):format(P.X, P.Y, P.Z), 4)
+end })
+FishSection:Toggle({ Name = "Fish At Whirlpool", Description = "Hover over the Serpent Whirlpool and fish there to call the Serpent",
+    Flag = "KLFishWhirlpool", Default = Config().FishWhirlpool, Callback = Setting("FishWhirlpool") })
+FishSection:Slider({ Name = "Hover Height", Flag = "KLFishHoverHeight", Min = 3, Max = 30, Default = Config().FishHoverHeight,
+    Callback = Setting("FishHoverHeight") })
+FishSection:Button({ Name = "Buy Whirlpool Tracking", Callback = function() task.spawn(Fish.WhirlTracking) end })
+
+local SellSection = FishPage:Section({ Name = "Auto Sell Fish", Icon = "coins", Side = 2 })
+SellSection:Toggle({ Name = "Auto Sell Fish", Description = "Sell the picked tiers to Fisher Frank on a timer", Flag = "KLAutoSellFish",
+    Default = Config().AutoSellFish, Callback = Setting("AutoSellFish") })
+SellSection:Dropdown({ Name = "Tiers To Sell", Flag = "KLFishSellTiers", Multi = true, KeepOrder = true,
+    Items = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical" }, Default = Config().FishSellTiers,
+    Callback = function(Value) Config().FishSellTiers = Value SaveConfiguration() end })
+SellSection:Slider({ Name = "Sell Every", Flag = "KLFishSellMinutes", Min = 1, Max = 60, Default = Config().FishSellMinutes, Suffix = "m",
+    Callback = Setting("FishSellMinutes") })
+SellSection:Button({ Name = "Sell Fish Now", Callback = function() Fish.SoldAt = nil Config().AutoSellFish = true Library:Notify("Fishing", "Selling on the next fishing step", 3) end })
+SellSection:Toggle({ Name = "Auto Upgrade Rod", Description = "Upgrade your rod at the Blacksmith when you have the fish", Flag = "KLFishUpgradeRod",
+    Default = Config().FishUpgradeRod, Callback = Setting("FishUpgradeRod") })
+
+---- ============ Shop Tab ============ ----
+
+local ShopPage = Window:Page({ Name = "Shop", Icon = "store", Columns = 2 })
+local DealerSection = ShopPage:Section({ Name = "Material Dealer", Icon = "shopping-cart", Side = 1 })
+local function ShopToggle(Section, Name, Key, Description)
+    return Section:Toggle({ Name = Name, Description = Description, Flag = "KL" .. Key, Default = Config()[Key],
+        Callback = function(Value)
+            Config()[Key] = Value
+            SaveConfiguration()
+            if Value then Shop.Start() end
+        end })
+end
+local function ListSetting(Key) return function(Value) Config()[Key] = Value SaveConfiguration() end end
+local function DealerNames()
+    local Out = { }
+    for Name, Data in pairs(Game.Module("MaterialList") or { }) do
+        if type(Data) == "table" and not Data.Fish and Data.Tier then table.insert(Out, Name) end
+    end
+    table.sort(Out)
+    return Out
+end
+DealerSection:Dropdown({ Name = "Materials To Buy", Description = "The dealer changes stock every few hours", Flag = "KLDealerList", Multi = true,
+    Items = DealerNames(), Default = Config().DealerList, Callback = ListSetting("DealerList") })
+DealerSection:Toggle({ Name = "Pay Beli (Common / Uncommon)", Flag = "KLDealerPayBeli", Default = Config().DealerPayBeli, Callback = Setting("DealerPayBeli") })
+DealerSection:Toggle({ Name = "Pay Gems (Rare / Epic / Legendary)", Flag = "KLDealerPayGems", Default = Config().DealerPayGems, Callback = Setting("DealerPayGems") })
+ShopToggle(DealerSection, "Auto Buy Materials", "AutoBuyMaterials", "Buys the picked materials while the dealer has them, from anywhere")
+
+local KeySection = ShopPage:Section({ Name = "Keys", Icon = "key", Side = 1 })
+KeySection:Dropdown({ Name = "Keys To Buy", Description = "Copper 25,000 Beli, Iron 3 gems, Gold 15 gems", Flag = "KLKeyBuyList", Multi = true,
+    KeepOrder = true, Items = { "Copper Key", "Iron Key", "Gold Key" }, Default = Config().KeyBuyList, Callback = ListSetting("KeyBuyList") })
+ShopToggle(KeySection, "Auto Buy Keys", "AutoBuyKeys")
+KeySection:Dropdown({ Name = "Keys To Open", Flag = "KLKeyOpenList", Multi = true, KeepOrder = true, Items = Shop.KeyNames,
+    Default = Config().KeyOpenList, Callback = ListSetting("KeyOpenList") })
+ShopToggle(KeySection, "Auto Open Keys", "AutoOpenKeys", "Opens ten at a time when there is room, otherwise one")
+
+local FruitShopSection = ShopPage:Section({ Name = "Fruit Shop", Icon = "apple", Side = 2 })
+local FruitNames = { }
+for Name in pairs(Game.Module("CollectibleList") or { }) do
+    if Name:match("^(%u%l+)%1$") then table.insert(FruitNames, Name) end
+end
+table.sort(FruitNames)
+FruitShopSection:Dropdown({ Name = "Fruits To Buy", Flag = "KLFruitBuyList", Multi = true, Items = FruitNames, Default = Config().FruitBuyList,
+    Callback = ListSetting("FruitBuyList") })
+ShopToggle(FruitShopSection, "Auto Buy Fruit", "AutoBuyFruit", "Buys a picked fruit as soon as the shop stocks it")
+FruitShopSection:Button({ Name = "Show Stock", Callback = function()
+    task.spawn(function() Library:Notify("Fruit Shop", table.concat(Shop.FruitStock(), ", "), 10) end)
+end })
+
+local TrainerSection = ShopPage:Section({ Name = "Trainers", Icon = "swords", Side = 2 })
+TrainerSection:Dropdown({ Name = "Abilities To Buy", Flag = "KLAbilityBuyList", Multi = true, KeepOrder = true, Items = { "Soru", "Buso", "Ken" },
+    Default = Config().AbilityBuyList, Callback = ListSetting("AbilityBuyList") })
+PlanToggle(TrainerSection, "Auto Buy Abilities", "AutoBuyAbilities", "Goes to the trainer and buys the missing ones when you have the Beli")
+TrainerSection:Dropdown({ Name = "Swords To Buy", Flag = "KLSwordBuyList", Multi = true, KeepOrder = true,
+    Items = { "Katana", "Pipe", "Triple Katana", "Mini Mace", "Bullitus" }, Default = Config().SwordBuyList, Callback = ListSetting("SwordBuyList") })
+PlanToggle(TrainerSection, "Auto Buy Swords", "AutoBuySwords")
+TrainerSection:Dropdown({ Name = "Fighting Styles To Buy", Flag = "KLStyleBuyList", Multi = true, KeepOrder = true,
+    Items = { "Dark Leg", "Cyborg", "Dragon Claw", "Water Style", "Electro" }, Default = Config().StyleBuyList, Callback = ListSetting("StyleBuyList") })
+PlanToggle(TrainerSection, "Auto Buy Fighting Styles", "AutoBuyStyles")
+
+local UpgradeSection = ShopPage:Section({ Name = "Upgrade", Icon = "hammer", Side = 1 })
+PlanToggle(UpgradeSection, "Auto Upgrade Sword", "AutoUpgradeSword", "Ranks up the sword you hold at the Blacksmith when the materials are there")
+PlanToggle(UpgradeSection, "Auto Upgrade Accessory", "AutoUpgradeAccessory", "Ranks up the accessory you wear when the materials are there")
+UpgradeSection:Slider({ Name = "Stop At Rank", Flag = "KLUpgradeStopRank", Min = 1, Max = 10, Default = Config().UpgradeStopRank,
+    Seperator = false, Callback = Setting("UpgradeStopRank") })
+
+-- dev inject (getgenv().ValkyrieDev = true) เท่านั้น: เปิดตารางระบบให้ dex_exec อ่าน/เทส
+if getgenv().ValkyrieDev then
+    getgenv().ValkyrieKLDebug = { Move = Move, Reward = Reward, Look = Look, Visual = Visual, Perf = Perf, Privacy = Privacy,
+        Server = Server, Esp = Esp, Items = Items, Boss = Boss, Farm = Farm, Game = Game, Sea = Sea, Library = Library,
+        Fish = Fish, Shop = Shop, Upgrade = Upgrade, Extra = Extra, Daily = Daily, Config = Config, Pity = Pity, Aura = Aura, MaterialFarm = MaterialFarm, Fruit = Fruit,
+            ServerAge = ServerAge, Webhook = Webhook, Systems = Systems, Godly = Godly, RaceRoll = RaceRoll,
+            PassiveRoll = PassiveRoll }
+end
+
+---- ============ Quests / Fruits / Webhook Tabs ============ ----
+
+local B4 = { }
+local function B4Toggle(Section, Name, Key, Description, Start)
+    return Section:Toggle({ Name = Name, Description = Description, Flag = "KL" .. Key, Default = Config()[Key],
+        Callback = function(Value)
+            Config()[Key] = Value
+            SaveConfiguration()
+            if Value and Start then Start() end
+        end })
+end
+local function B4List(Key) return function(Value) Config()[Key] = Value SaveConfiguration() end end
+
+B4.QuestPage = Window:Page({ Name = "Quests", Icon = "scroll-text", Columns = 2 })
+B4.Daily = B4.QuestPage:Section({ Name = "Daily Quests", Icon = "calendar", Side = 1 })
+B4Toggle(B4.Daily, "Auto Daily Quests", "AutoDaily", "Takes the daily quests from the Daily Quest NPCs in this sea and kills the targets", Sea.Start)
+B4.Daily:Label("Only kill quests run. Puzzle, delivery and search quests are cancelled and skipped", true)
+B4.DailyNames = { }
+for Name, Data in pairs(Game.Module("QuestManager") or { }) do
+    if type(Data) == "table" and Data.DailyQuest and Daily.IsKill(Data) then table.insert(B4.DailyNames, Name) end
+end
+table.sort(B4.DailyNames)
+B4.Daily:Dropdown({ Name = "Skip Quests", Flag = "KLDailySkip", Multi = true, Items = B4.DailyNames, Default = Config().DailySkip,
+    Callback = B4List("DailySkip") })
+B4.DailyStatus = B4.Daily:Label("Done today: -", false)
+
+B4.Material = B4.QuestPage:Section({ Name = "Material Farm", Icon = "package", Side = 1 })
+B4.Material:Dropdown({ Name = "Materials", Description = "Farms the mobs and bosses that drop them in this sea", Flag = "KLMaterialFarmList",
+    Multi = true, KeepOrder = true, Items = MaterialFarm.Names(), Default = Config().MaterialFarmList, Callback = B4List("MaterialFarmList") })
+B4.Material:Slider({ Name = "Stop At", Description = "0 = never stop", Flag = "KLMaterialFarmGoal", Min = 0, Max = 2000,
+    Default = Config().MaterialFarmGoal, Callback = Setting("MaterialFarmGoal") })
+B4Toggle(B4.Material, "Auto Material Farm", "AutoMaterialFarm", "Candy, Rotten Handle and every other drop work here", Sea.Start)
+
+B4.Aura = B4.QuestPage:Section({ Name = "Kill Aura", Icon = "target", Side = 2 })
+B4Toggle(B4.Aura, "Kill Aura", "KillAura", "Hits the nearest mob in range with your weapon without moving you",
+    function() if Systems.KillAura then Systems.KillAura.Start() end end)
+B4.Aura:Slider({ Name = "Range", Flag = "KLKillAuraRange", Min = 5, Max = 60, Default = Config().KillAuraRange, Suffix = " studs",
+    Seperator = false, Callback = Setting("KillAuraRange") })
+
+B4.Pity = B4.QuestPage:Section({ Name = "Pity", Icon = "trophy", Side = 2 })
+B4.PityLabel = B4.Pity:Label("Pity: fight something to see it", false)
+B4.Pity:Dropdown({ Name = "Check Mob", Flag = "KLPityMob", Items = Pity.Mobs(), Default = Config().PityMob, Callback = Setting("PityMob") })
+B4.Pity:Button({ Name = "Show Pity", Callback = function()
+    task.spawn(function()
+        local Mob = Config().PityMob
+        if type(Mob) ~= "string" or Mob == "" then return end
+        local Text = Pity.Text(Mob, Pity.Get(Mob))
+        B4.PityLabel:SetText(Text)
+        Library:Notify("Pity", Text, 10)
+    end)
+end })
+task.spawn(function()
+    local Last
+    while Alive() do
+        local Target = Farm.Target
+        local Name = Target and Target.Parent and Target.Name
+        if Name and Items.Loot()[Name] and (Name ~= Last or os.clock() - (B4.PityAt or 0) > 15) then
+            Last, B4.PityAt = Name, os.clock()
+            local Rows = Pity.Get(Name)
+            if Rows then B4.PityLabel:SetText(Pity.Text(Name, Rows)) end
+        end
+        local Done = { }
+        for Name in pairs(Daily.Completed()) do table.insert(Done, Name) end
+        table.sort(Done)
+        B4.DailyStatus:SetText("Done today: " .. (#Done > 0 and table.concat(Done, ", ") or "none"))
+        task.wait(3)
+    end
+end)
+
+B4.FruitPage = Window:Page({ Name = "Fruits", Icon = "apple", Columns = 2 })
+B4.Collect = B4.FruitPage:Section({ Name = "Map Fruits", Icon = "apple", Side = 1 })
+B4Toggle(B4.Collect, "Auto Collect Fruit", "AutoCollectFruit", "Flies to spawned and dropped fruits and picks them up. They go to storage while it has room", Sea.Start)
+B4.Collect:Toggle({ Name = "Notify Fruit Spawn", Flag = "KLNotifyFruit", Default = Config().NotifyFruit, Callback = Setting("NotifyFruit") })
+B4Toggle(B4.Collect, "Fruit Finder Hop", "FruitFinderHop", "Hops to another server when no fruit is on the map",
+    function() if Systems.FruitHop then Systems.FruitHop.Start() end end)
+B4.Collect:Slider({ Name = "Wait Before Hop", Flag = "KLFruitHopWait", Min = 5, Max = 120, Default = Config().FruitHopWait, Suffix = "s",
+    Seperator = false, Callback = Setting("FruitHopWait") })
+
+B4.Switch = B4.FruitPage:Section({ Name = "Permanent Fruit", Icon = "refresh-cw", Side = 2 })
+B4.Switch:Dropdown({ Name = "Permanent Fruit", Flag = "KLPermanentFruit", Items = Fruit.Permanent(), Default = Config().PermanentFruit,
+    Callback = Setting("PermanentFruit") })
+B4.Switch:Button({ Name = "Switch To Permanent Fruit", Callback = function()
+    local Name = Config().PermanentFruit
+    local Remote = Game.Remote("Functions", "dfswitch")
+    if type(Name) ~= "string" or Name == "" or not Remote then return end
+    if not table.find(Fruit.Permanent(), Name) then Library:Notify("Fruits", "You do not own " .. Name .. " permanently", 5) return end
+    task.spawn(function()
+        pcall(Remote.InvokeServer, Remote, Name)
+        task.wait(1)
+        Library:Notify("Fruits", "Fruit: " .. tostring(Game.Stat("DFName")), 5)
+    end)
+end })
+B4.Switch:Label("Your fruit right now: " .. tostring(Game.Stat("DFName")), false)
+
+B4.Godly = B4.QuestPage:Section({ Name = "Godly Tree", Icon = "tree-pine", Side = 1 })
+B4Toggle(B4.Godly, "Auto Godly Tree", "AutoGodlyTree", "When the tree spawns at night, flies to it and takes the blessing (unlocks passives)", Sea.Start)
+
+B4.Race = B4.QuestPage:Section({ Name = "Race Reroll", Icon = "refresh-cw", Side = 2 })
+B4.Race:Dropdown({ Name = "Stop At Race", Flag = "KLRaceWant", Multi = true, Items = RaceRoll.Names, Default = Config().RaceWant,
+    Callback = B4List("RaceWant") })
+B4.Race:Toggle({ Name = "Pay Gems (35 each)", Flag = "KLRaceRerollPayGems", Default = Config().RaceRerollPayGems, Callback = Setting("RaceRerollPayGems") })
+B4Toggle(B4.Race, "Auto Race Reroll", "AutoRaceReroll", "Rerolls at Hector until you get a picked race", Sea.Start)
+B4.RaceLabel = B4.Race:Label("Race: " .. tostring(RaceRoll.Current()), false)
+
+B4.Passive = B4.QuestPage:Section({ Name = "Passive Reroll", Icon = "gem", Side = 2 })
+B4.Passive:Dropdown({ Name = "Book", Flag = "KLPassiveBook", Items = PassiveRoll.Books(), Default = Config().PassiveBook, Callback = Setting("PassiveBook") })
+B4.Passive:Dropdown({ Name = "Stop At Passive", Flag = "KLPassiveWant", Multi = true, Items = PassiveRoll.Names(), Default = Config().PassiveWant,
+    Callback = B4List("PassiveWant") })
+B4Toggle(B4.Passive, "Auto Passive Reroll", "AutoPassiveReroll", "Uses one book per roll until a picked passive shows up",
+    function() if Systems.PassiveRoll then Systems.PassiveRoll.Start() end end)
+task.spawn(function()
+    while Alive() do
+        B4.RaceLabel:SetText("Race: " .. tostring(RaceRoll.Current()))
+        task.wait(5)
+    end
+end)
+
+B4.HookPage = Window:Page({ Name = "Webhook", Icon = "webhook", Columns = 2 })
+B4.Hook = B4.HookPage:Section({ Name = "Discord Webhook", Icon = "bell", Side = 1 })
+B4.Hook:Textbox({ Name = "Webhook URL", Placeholder = "https://discord.com/api/webhooks/...", Default = Config().WebhookUrl,
+    Flag = "KLWebhookUrl", Callback = Setting("WebhookUrl") })
+B4.Hook:Button({ Name = "Send Test", Callback = function()
+    if not Webhook.Valid(Config().WebhookUrl) then Library:Notify("Webhook", "Paste a Discord webhook URL first", 5) return end
+    Webhook.Send("Test", "Valkyrie Hub", "Webhook works", nil, true)
+    Library:Notify("Webhook", "Test sent", 3)
+end })
+B4.Events = B4.HookPage:Section({ Name = "Send When", Icon = "bell", Side = 2 })
+for _, Each in ipairs({
+    { "Fruit Spawns", "WebhookFruit" }, { "Boss Spawns", "WebhookBoss" }, { "Chest Opened / Not Opened", "WebhookChest" },
+    { "Daily Quest Done", "WebhookDaily" }, { "Level Up", "WebhookLevel" },
+}) do
+    B4.Events:Toggle({ Name = Each[1], Flag = "KL" .. Each[2], Default = Config()[Each[2]], Callback = Setting(Each[2]) })
+end
+B4.Events:Toggle({ Name = "In-Game Boss Spawn Alert", Description = "Pops a notice when any boss, sea event or Halloween boss spawns",
+    Flag = "KLNotifyBoss", Default = Config().NotifyBoss, Callback = Setting("NotifyBoss") })
+
+B4.Age = ServerPage:Section({ Name = "Server Age", Icon = "clock", Side = 2 })
+B4.AgeLabel = B4.Age:Label("This server: " .. ServerAge.Text(ServerAge.Minutes()), false)
+B4.Age:Dropdown({ Name = "Want Server", Flag = "KLServerAgeMode", Items = { "Younger Than", "Older Than" }, KeepOrder = true,
+    Default = Config().ServerAgeMode, Callback = Setting("ServerAgeMode") })
+B4.Age:Slider({ Name = "Age", Flag = "KLServerAgeLimit", Min = 5, Max = 720, Default = Config().ServerAgeLimit, Suffix = "m",
+    Callback = Setting("ServerAgeLimit") })
+B4Toggle(B4.Age, "Hop Until Age Matches", "ServerAgeHop", "Roblox does not tell the region or age of other servers, so this hops and checks each one",
+    function() if Systems.ServerAge then Systems.ServerAge.Start() end end)
+task.spawn(function()
+    while Alive() do
+        B4.AgeLabel:SetText("This server: " .. ServerAge.Text(ServerAge.Minutes()))
+        task.wait(30)
+    end
+end)
+
+---- ============ Configuration Tab ============ ----
+
+task.wait()
+
+Window:Category("Settings")
+
+local ConfigPage = Window:Page({ Name = "Configuration", Icon = "settings", Columns = 2 })
+
+local InterfaceSection = ConfigPage:Section({
+    Name = "Interface",
+    Description = "Window and executor options",
+    Icon = "93142176757189",
+    Side = 1
+})
+
+-- ธีมของ Milenium (Milenium, Midnight, Sakura ...) เปลี่ยนแล้วเห็นผลทันที
+InterfaceSection:Dropdown({
+    Name = "Theme",
+    Flag = "KLTheme",
+    Items = Library:Themes(),
+    Default = getgenv().ConfigurationTable.Theme,
+    Multi = false,
+    Callback = function(Value)
+        if type(Value) ~= "string" or Value == "" then return end
+
+        getgenv().ConfigurationTable.Theme = Value
+        Library:SetTheme(Value)
+        SaveConfiguration()
+    end
+})
+
+do
+local AntiAfk = { Focused = true }
+
+TrackConnection(game:GetService("UserInputService").WindowFocused:Connect(function()
+    AntiAfk.Focused = true
+end))
+
+TrackConnection(game:GetService("UserInputService").WindowFocusReleased:Connect(function()
+    AntiAfk.Focused = false
+end))
+
+local VirtualUser = game:GetService("VirtualUser")
+
+-- กันเตะ AFK: คลิก VirtualUser (Roblox Idled) + กดปุ่ม F15 (ไม่มีอะไรผูก) ผ่าน VirtualInputManager = input คีย์บอร์ดจริง
+-- (ยกมาจาก BSE ที่เกมนับ AFK จาก UserInputService.InputBegan)
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local function AntiAfkStep()
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end)
+    pcall(function()
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.F15, false, game)
+        task.wait(0.05)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F15, false, game)
+    end)
+end
+
+local function AntiAfkWait()
+    local Delay = 60 + (math.random() - 0.5) * 48
+
+    if math.random() < 0.1 then
+        Delay = Delay + 15 + math.random() * 30
+    end
+
+    if not AntiAfk.Focused then
+        Delay = Delay * 0.7
+    end
+
+    return math.max(8, Delay)
+end
+
+InterfaceSection:Toggle({
+    Name = "Anti-AFK",
+    Flag = "KLAntiAFK",
+    Default = getgenv().ConfigurationTable.AntiAFK,
+    Callback = function(Value)
+        getgenv().ConfigurationTable.AntiAFK = Value
+        SaveConfiguration()
+
+        if Value then
+            if AntiAfk.Connection then return end
+
+            AntiAfk.Connection = TrackConnection(LocalPlayer.Idled:Connect(function()
+                task.spawn(function()
+                    pcall(AntiAfkStep)
+
+                    if not AntiAfk.Focused then
+                        task.wait(2 + math.random() * 2)
+                        pcall(AntiAfkStep)
+                    end
+                end)
+            end))
+
+            AntiAfk.Thread = task.spawn(function()
+                while getgenv().ValkyrieSession == SessionToken and getgenv().ConfigurationTable.AntiAFK do
+                    task.wait(AntiAfkWait())
+
+                    if not (getgenv().ValkyrieSession == SessionToken and getgenv().ConfigurationTable.AntiAFK) then break end
+
+                    pcall(AntiAfkStep)
+                end
+
+                AntiAfk.Thread = nil
+            end)
+        elseif AntiAfk.Connection then
+            AntiAfk.Connection:Disconnect()
+            AntiAfk.Connection = nil
+            AntiAfk.Thread = nil
+        end
+    end
+})
+
+end
+
+local AutoRejoinConnection = nil
+
+InterfaceSection:Toggle({
+    Name = "Auto Rejoin",
+    Flag = "KLAutoRejoin",
+    Default = getgenv().ConfigurationTable.AutoRejoin,
+    Callback = function(Value)
+        getgenv().ConfigurationTable.AutoRejoin = Value
+        SaveConfiguration()
+
+        if Value then
+            if AutoRejoinConnection then return end
+
+            AutoRejoinConnection = TrackConnection(game:GetService("CoreGui").RobloxPromptGui.promptOverlay.ChildAdded:Connect(function(child)
+                if child.Name == "ErrorPrompt" then
+                    game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)
+                end
+            end))
+        elseif AutoRejoinConnection then
+            AutoRejoinConnection:Disconnect()
+            AutoRejoinConnection = nil
+        end
+    end
+})
+
+InterfaceSection:Toggle({
+    Name = "Auto Executor",
+    Flag = "KLAutoExecutor",
+    Default = getgenv().ConfigurationTable.AutoExecutor,
+    Callback = function(Value)
+        getgenv().ConfigurationTable.AutoExecutor = Value
+        SaveConfiguration()
+    end
+})
+
+local function KeyFromName(Name)
+    local Ok, Key = pcall(function()
+        return Enum.KeyCode[Name]
+    end)
+
+    return (Ok and Key) or Enum.KeyCode.End
+end
+
+InterfaceSection:Keybind({
+    Name = "Minimize Bind",
+    Flag = "KLMinimizeBind",
+    Default = KeyFromName(getgenv().ConfigurationTable.MinimizeBind),
+    Mode = "Toggle",
+    ShowModes = false,
+    Callback = function(Key)
+        if typeof(Key) ~= "EnumItem" then return end
+
+        local KeyName = Key.Name
+        if getgenv().ConfigurationTable.MinimizeBind ~= KeyName then
+            getgenv().ConfigurationTable.MinimizeBind = KeyName
+            SaveConfiguration()
+        end
+    end
+})
+
+---- ============ FPS ============ ----
+
+local FPSSection = ConfigPage:Section({
+    Name = "FPS",
+    Description = "Framerate and screen",
+    Icon = "110273524101447",
+    Side = 2
+})
+
+FPSSection:Slider({
+    Name = "FPS Value",
+    Flag = "KLFPSValue",
+    Min = 1,
+    Max = 240,
+    Default = getgenv().ConfigurationTable.FPSValue,
+    Callback = function(Value)
+        getgenv().ConfigurationTable.FPSValue = Value
+        SaveConfiguration()
+    end
+})
+
+FPSSection:Toggle({
+    Name = "FPS Lock",
+    Flag = "KLFPSLock",
+    Default = getgenv().ConfigurationTable.LockFPS,
+    Callback = function(Value)
+        getgenv().ConfigurationTable.LockFPS = Value
+        SaveConfiguration()
+
+        if Value then
+            task.spawn(function()
+                pcall(function()
+                    while getgenv().ConfigurationTable.LockFPS do
+                        task.wait()
+                        setfpscap(tonumber(getgenv().ConfigurationTable.FPSValue))
+                    end
+                    setfpscap(240)
+                end)
+            end)
+        end
+    end
+})
+
+---- ============ Language ============ ----
+
+local LanguageSection = ConfigPage:Section({
+    Name = "Language",
+    Icon = "90816903776498",
+    Side = 2
+})
+
+LanguageSection:Dropdown({
+    Name = "Select Language",
+    Flag = "KLLanguage",
+    Items = { "English (US)", "Thai" },
+    Default = getgenv().ConfigurationTable.Language,
+    Multi = false,
+    Seperator = false,
+    Callback = function(Value)
+        getgenv().ConfigurationTable.Language = Value
+        SaveConfiguration()
+    end
+})
+
+task.wait()
+
+LanguageSection:Button({
+    Name = "Change Language",
+    Callback = function()
+        ApplyLanguage(getgenv().ConfigurationTable.Language)
+    end
+})
+
+-- ทุกแท็บสร้างครบแล้วตรงนี้ (ลำดับสุดท้ายของสคริปต์) - บังคับกลับไปแท็บแรกเสมอ (Main) กันเผลอ
+-- ค้างอยู่แท็บ Configuration ที่เพิ่งสร้างเสร็จ (tab index นับรวมทุกกลุ่ม ตัวแรกที่สร้าง = index 1)
+pcall(function() Library.Window:selectTab(1) end)
+
+---- ============ เริ่มระบบที่เซฟว่าเปิดไว้ ============ ----
+--
+-- ทุก toggle เซฟค่าลง config (Default = ค่าที่เซฟ) แต่ตอนสร้าง wrapper ไม่ยิง callback (Gate) = ปุ่มโชว์เปิด
+-- แต่ระบบที่ต้องสั่งเริ่ม (Anti-AFK, Auto Rejoin, Lock FPS ฯลฯ) ไม่เริ่มจริง -> ยิง setter ของตัวที่ยังเปิดอยู่ทีละตัว
+task.spawn(function()
+    task.wait(1)
+    for _, Flag in ipairs(Library.StartOn) do
+        if getgenv().ValkyrieSession ~= SessionToken then break end
+        if Library.Flags[Flag] == true then
+            local Set = Library.SetFlags[Flag]
+            if Set then pcall(Set, true) end
+            task.wait()
+        end
+    end
+end)
+
+---- ============ Cleanup ============ ----
+
+getgenv().ValkyrieCleanup = function()
+    getgenv().ValkyrieSession = nil
+
+    -- ลูปทุกตัวเช็ค Alive() แล้วหยุดเอง - ของที่ค้างในโลก ระบบล้างเองใน Stop
+    for _, System in pairs(Systems) do
+        if type(System) == "table" and type(System.Stop) == "function" then pcall(System.Stop) end
+    end
+
+    for _, Connection in ipairs(SessionConnections) do
+        pcall(function() Connection:Disconnect() end)
+    end
+    table.clear(SessionConnections)
+
+    pcall(function()
+        Library:Unload()
+    end)
+
+    getgenv().ValkyrieCleanup = nil
+end
