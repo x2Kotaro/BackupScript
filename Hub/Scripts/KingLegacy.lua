@@ -2,7 +2,9 @@ pcall(function()
     game.Players.LocalPlayer.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
 end)
 
-getgenv().ConfigurationTable = {}
+-- ไม่ล้าง getgenv().ConfigurationTable ตรงนี้แล้ว (ผู้ใช้ 2026-11-21: hop แล้ว config หาย): เดิมตั้งเป็น {} ก่อนสั่ง
+-- ValkyrieCleanup ของตัวเก่า -> ระบบที่ save ตอนปิด (Stop / callback ตอน unload) เขียน {} ทับไฟล์ -> ตัวใหม่โหลดได้แค่ค่าเริ่มต้น
+-- (executor ที่ getgenv ติดข้ามเซิร์ฟ เจอทุกครั้งที่ hop) / ตัวใหม่โหลดทับเองใน LoadConfiguration
 
 local FolderConfiguration = "Valkyrie Hub"
 local FolderSettings = "Valkyrie Hub/KingLegacy"
@@ -77,12 +79,14 @@ local DefaultConfiguration = {
 
     -- Farm
     ["AutoFarmLevel"] = false,
+    ["GatherMobs"] = true,
     ["FarmWeapon"] = "Auto",
     ["AutoSkill"] = false,
     ["AutoTransform"] = false,
     ["SilentAim"] = true,
     ["SkillKeys"] = { "Z", "X", "C", "V" },
-    ["SkillHold"] = 0.1,
+    ["SkillHold"] = 0.1, -- the old one-for-all value: still the hold of a key that has none of its own
+    ["SkillHolds"] = { }, -- [key] = seconds held
     ["AttackPosition"] = "Above",
     ["PositionHeight"] = 8,
     ["OrbitRadius"] = 6,
@@ -129,7 +133,6 @@ local DefaultConfiguration = {
     ["BountyMinLevel"] = 0,
     ["BountyLevelGap"] = 0,
     ["BountyGiveUp"] = 60,
-    ["BountyHopWait"] = 30,
     ["AvoidPlayers"] = false,
     ["AvoidRadius"] = 150,
     ["StaffHop"] = false,
@@ -219,7 +222,6 @@ local DefaultConfiguration = {
     ["NotifyFruit"] = true,
     ["NotifyBoss"] = false,
     ["FruitFinderHop"] = false,
-    ["FruitHopWait"] = 20,
     ["PermanentFruit"] = "",
     ["WebhookUrl"] = "",
     ["WebhookFruit"] = false,
@@ -257,15 +259,14 @@ local DefaultConfiguration = {
     ["SeaBossList"] = { },
     ["GalleonList"] = { },
     ["HalloweenList"] = { },
-    ["SeaBossHeight"] = 25,
+    ["SeaBossHeight"] = 45,
     ["BossKindOrder"] = { "Halloween", "Rare", "SeaBoss", "SeaEvent", "Galleon", "Summon", "Quest" },
+    ["PriorityOrder"] = { },
     ["BossList"] = { },
     ["BossHop"] = false,
-    ["BossHopWait"] = 60,
     ["SeaEventHop"] = false,
     ["SeaEventHopMinutes"] = 5,
     ["ItemHop"] = false,
-    ["ItemHopMinutes"] = 3,
     ["BossTieRule"] = "Most HP",
     ["BossInterrupt"] = true,
     ["SelectSea"] = "Second Sea",
@@ -284,29 +285,36 @@ local function MergeConfiguration(loaded, defaults)
     return loaded
 end
 
-function LoadConfiguration()
-    if readfile and isfile and isfile(filenameConfiguration) then
-        local data = readfile(filenameConfiguration)
-        local success, decoded = pcall(function()
-            return HttpService:JSONDecode(data)
-        end)
-
-        if success and type(decoded) == "table" then
-            getgenv().ConfigurationTable = MergeConfiguration(decoded, DefaultConfiguration)
-        else
-            getgenv().ConfigurationTable = DefaultConfiguration
-        end
-    else
-        getgenv().ConfigurationTable = DefaultConfiguration
-    end
+-- config จริง = มีคีย์ของ hub (ไฟล์ที่โดนเขียน {} / [] / ครึ่ง ๆ ตอนวาร์ป = ใช้ไม่ได้ -> ไปอ่านสำรอง .bak)
+local function RealConfiguration(Table)
+    return type(Table) == "table" and Table.AutoFarmLevel ~= nil and Table.AutoExecutor ~= nil
 end
 
+local function ReadConfiguration(Path)
+    if not (readfile and isfile and isfile(Path)) then return nil end
+    local Ok, Decoded = pcall(function() return HttpService:JSONDecode(readfile(Path)) end)
+    return Ok and RealConfiguration(Decoded) and Decoded or nil
+end
+
+local ConfigurationLoaded = false
+function LoadConfiguration()
+    local Decoded = ReadConfiguration(filenameConfiguration) or ReadConfiguration(filenameConfiguration .. ".bak")
+    getgenv().ConfigurationTable = Decoded and MergeConfiguration(Decoded, DefaultConfiguration) or DefaultConfiguration
+    ConfigurationLoaded = true
+end
+
+-- เขียนเฉพาะ hub ตัวที่ยังรันอยู่ + โหลด config เสร็จแล้ว + ตารางเป็น config จริง (ตัวเก่าที่โดน cleanup ห้ามเขียนทับ)
+-- เขียนไฟล์หลักแล้วเขียนสำรอง .bak ด้วย (ไฟล์หลักพังตอนวาร์ป = โหลดจากสำรอง)
 function SaveConfiguration()
+    if not (ConfigurationLoaded and Alive()) then return end
+    local Table = getgenv().ConfigurationTable
+    if not RealConfiguration(Table) then return end
     if writefile and makefolder then
         if not isfolder(FolderConfiguration) then makefolder(FolderConfiguration) end
-
-        local json = HttpService:JSONEncode(getgenv().ConfigurationTable)
-        writefile(filenameConfiguration, json)
+        local Ok, Json = pcall(function() return HttpService:JSONEncode(Table) end)
+        if not Ok then return end
+        writefile(filenameConfiguration, Json)
+        pcall(writefile, filenameConfiguration .. ".bak", Json)
     end
 end
 
@@ -314,6 +322,33 @@ LoadConfiguration()
 
 local function Config()
     return getgenv().ConfigurationTable
+end
+
+-- ย้ายหมวดบอส (ผู้ใช้ 2026-11-21: แยกอีเวนต์ทะเลจริง) - บอส Sea 3 ตามตัวนับ 4 ตัวย้ายจาก Sea Boss ไป Sea Event
+-- ที่เลือกไว้ย้ายตาม / เปิด Auto Sea Boss เพื่อตีพวกนี้อยู่ = เปิด Auto Sea Event ให้ (เลือกเฉพาะตัวที่ย้าย ถ้าเดิมปิดอยู่)
+if not Config().BossKindsV2 then
+    local C = Config()
+    local Moved = { "SeaDragon", "ThirdSeaDragon", "ThirdSeaEldritch Crab", "FuryTentacle" }
+    local Old = type(C.SeaBossList) == "table" and C.SeaBossList or { }
+    local Take, Keep = { }, { }
+    for _, Name in ipairs(Old) do
+        if table.find(Moved, Name) then table.insert(Take, Name) else table.insert(Keep, Name) end
+    end
+    if C.AutoSeaBoss and #Old == 0 then Take = table.clone(Moved) end
+    if #Take > 0 and C.AutoSeaBoss then
+        if not C.AutoSeaEvent then
+            C.SeaEventList, C.AutoSeaEvent = Take, true
+        elseif type(C.SeaEventList) == "table" and #C.SeaEventList > 0 then
+            for _, Name in ipairs(Take) do
+                if not table.find(C.SeaEventList, Name) then table.insert(C.SeaEventList, Name) end
+            end
+        end
+        -- เดิมเลือกแต่ตัวที่ย้าย = Auto Sea Boss ไม่มีอะไรเหลือให้ตี (ว่าง = ทุกตัว) -> ปิด
+        if #Old > 0 and #Keep == 0 then C.AutoSeaBoss = false end
+    end
+    C.SeaBossList = Keep
+    C.BossKindsV2 = true
+    pcall(SaveConfiguration)
 end
 
 ---- ============ Library (Milenium + ตัวครอบ) ============ ----
@@ -1081,9 +1116,9 @@ Library:AddLanguage("th", {
     ["Change server when no boss of the enabled categories is alive in this one"] = "ย้ายเซิร์ฟเมื่อหมวดที่เปิดไม่มีบอสสักตัวในเซิร์ฟนี้",
     ["Seconds to wait for a boss before changing server"] = "รอบอสกี่วินาทีก่อนย้ายเซิร์ฟ",
     ["Auto Sea Event"] = "ตีอีเวนต์ทะเลอัตโนมัติ",
-    ["Fight Sea King / Hydra / Ghost Ship when the sea event spawns"] = "ตี Sea King / Hydra / Ghost Ship เมื่ออีเวนต์ทะเลเกิด",
+    ["Fight timed sea events: Sea King / Hydra / Ghost Ship, Abyssal Tyrant / Drakenfyr / Deepsea Crusher / Chaos Kraken"] = "ตีอีเวนต์ทะเลตามเวลา: Sea King / Hydra / Ghost Ship, Abyssal Tyrant / Drakenfyr / Deepsea Crusher / Chaos Kraken",
     ["Auto Sea Boss"] = "ตีบอสทะเลอัตโนมัติ",
-    ["Fight Serpent, Abyssal Tyrant, Chaos Kraken, Drakenfyr, Deepsea Crusher and Depth King"] = "ตี Serpent, Abyssal Tyrant, Chaos Kraken, Drakenfyr, Deepsea Crusher และ Depth King",
+    ["Fight Serpent, Kraken Tentacle and Depth King"] = "ตี Serpent, Kraken Tentacle และ Depth King",
     ["Auto Galleon"] = "ตี Galleon อัตโนมัติ",
     ["Fight Galleon bosses (Third Sea)"] = "ตีบอส Galleon (ทะเลที่สาม)",
     ["Halloween"] = "ฮาโลวีน",
@@ -1120,10 +1155,10 @@ Library:AddLanguage("th", {
     ["Sea bosses to fight"] = "บอสทะเลที่จะตี",
     ["Halloween bosses"] = "บอสฮาโลวีน",
     ["Quest bosses respawn in 30-40s"] = "บอสเควสเกิดใหม่ทุก 30-40 วิ",
-    ["World bosses that show up rarely"] = "บอสโลกที่นาน ๆ โผล่",
+    ["World bosses that show up rarely (First / Second / Third Sea)"] = "บอสโลกที่นาน ๆ โผล่ (ทะเลที่หนึ่ง / สอง / สาม)",
     ["Summoned with their item at the quest NPC (Second Sea), then fought"] = "เรียกด้วยไอเทมที่ NPC เควส (ทะเลที่สอง) แล้วตีให้",
-    ["Timed sea events (Second / Third Sea)"] = "อีเวนต์ทะเลตามเวลา (ทะเลที่สอง / สาม)",
-    ["Serpent shows up in every sea, the others in the Third Sea"] = "Serpent เกิดได้ทุกทะเล ตัวอื่นอยู่ทะเลที่สาม",
+    ["Sea events with a game timer: Sea King, Hydra, Ghost Ship (Second Sea) / Third Sea monster"] = "อีเวนต์ทะเลที่มีตัวนับของเกม: Sea King, Hydra, Ghost Ship (ทะเลที่สอง) / สัตว์ทะเลทะเลที่สาม",
+    ["Serpent and Depth King have their own timers in the Third Sea / Kraken Tentacle is summoned at the altar"] = "ไม่มีตัวนับอีเวนต์: Serpent (น้ำวน ทุกทะเล), Kraken Tentacle (แท่นเรียก), Depth King (ตัวนับของตัวเอง)",
     ["Galleons only sail in the Third Sea"] = "Galleon แล่นแค่ในทะเลที่สาม",
     ["Skull King can be summoned with 200 Candy (Second Sea)"] = "Skull King เรียกได้ด้วย 200 Candy (ทะเลที่สอง)",
     ["Enabled"] = "เปิดใช้งาน",
@@ -1142,6 +1177,54 @@ Library:AddLanguage("th", {
     ["All bosses"] = "ทุกตัว",
     ["alive"] = "ตัวเกิดอยู่",
     ["Pick bosses, their order and the category order"] = "เลือกบอส ลำดับบอส และลำดับหมวด",
+    ["Pick bosses and their order - category order is on the Priority page"] = "เลือกบอสและลำดับบอส - ลำดับหมวดอยู่ในหน้า Priority",
+    -- Priority page
+    ["Priority"] = "ลำดับความสำคัญ",
+    ["Order"] = "ลำดับ",
+    ["Open Priority"] = "เปิดหน้าลำดับ",
+    ["Reset Order"] = "รีเซ็ตลำดับ",
+    ["Order reset to default"] = "รีเซ็ตลำดับเป็นค่าเริ่มต้นแล้ว",
+    ["Running now"] = "กำลังทำ",
+    ["Running now: -"] = "กำลังทำ: -",
+    ["Opening chest"] = "เปิดกล่อง",
+    ["nothing"] = "ไม่มี",
+    ["Off"] = "ปิด",
+    ["On"] = "เปิด",
+    ["RUNNING"] = "กำลังทำ",
+    ["Farm Level"] = "ฟาร์มเลเวล",
+    ["Farm Mob"] = "ฟาร์มมอน",
+    ["Main"] = "หน้าหลัก",
+    ["Quests"] = "เควส",
+    ["Fruits"] = "ผลไม้",
+    ["Fishing"] = "ตกปลา",
+    ["Which category goes first, and whether bosses stop Auto Farm, is set on the Priority page (General)"] = "หมวดไหนตีก่อน และบอสจะหยุดฟาร์มไหม ตั้งได้ที่หน้าลำดับความสำคัญ (ทั่วไป)",
+    ["Auto Sea 2 / 3"] = "ไปทะเล 2 / 3 อัตโนมัติ",
+    ["Drag to reorder"] = "ลากเพื่อจัดลำดับ",
+    ["Auto Bounty"] = "ล่าค่าหัวอัตโนมัติ",
+    ["Auto Daily Quests"] = "เควสรายวันอัตโนมัติ",
+    ["Auto Godly Tree"] = "ต้นไม้ Godly อัตโนมัติ",
+    ["Auto Collect Fruit"] = "เก็บผลไม้อัตโนมัติ",
+    ["Auto Upgrade"] = "อัปเกรดอัตโนมัติ",
+    ["Auto Buy"] = "ซื้ออัตโนมัติ",
+    ["Auto Fish"] = "ตกปลาอัตโนมัติ",
+    ["Auto Material Farm"] = "ฟาร์มวัตถุดิบอัตโนมัติ",
+    ["Auto Race Reroll"] = "สุ่มเผ่าอัตโนมัติ",
+    ["Auto Farm Level / Mob"] = "ฟาร์มเลเวล / ฟาร์มมอน",
+    ["Stands on the dungeon pad and clears every floor"] = "ยืนบนแท่นดันแล้วเคลียร์ทุกชั้น",
+    ["Unlocks and travels to the next sea once your level allows it"] = "ปลดล็อกและย้ายไปทะเลถัดไปเมื่อเลเวลถึง",
+    ["Gets the items picked in Item Config (swords, styles, race, haki...)"] = "หาของที่เลือกใน Item Config (ดาบ หมัด เผ่า ฮาคิ...)",
+    ["Hunts other players for bounty"] = "ล่าผู้เล่นอื่นเอาค่าหัว",
+    ["Takes the daily kill quests and finishes them"] = "รับเควสรายวันแบบฆ่ามอนแล้วทำให้จบ",
+    ["Collects the Godly Tree blessing"] = "เก็บพรจากต้นไม้ Godly",
+    ["Flies to spawned and dropped fruits and picks them up"] = "บินไปเก็บผลไม้ที่เกิดหรือดรอปในแมพ",
+    ["Upgrades your sword and accessories at the NPC"] = "อัปเกรดดาบและเครื่องประดับที่ NPC",
+    ["Buys the picked abilities, swords and fighting styles"] = "ซื้อความสามารถ ดาบ และสไตล์การต่อสู้ที่เลือก",
+    ["Goes fishing at the picked spot"] = "ไปตกปลาที่จุดที่เลือก",
+    ["Farms the mobs and bosses that drop the picked materials"] = "ฟาร์มมอนและบอสที่ดรอปวัตถุดิบที่เลือก",
+    ["Rerolls your race until you get a picked one"] = "สุ่มเผ่าจนได้เผ่าที่เลือก",
+    ["Fights the picked sea bosses while one is up"] = "ตีบอสทะเลที่เลือกตอนที่มีตัวเกิดอยู่",
+    ["Fights the picked bosses while one is up"] = "ตีบอสที่เลือกตอนที่มีตัวเกิดอยู่",
+    ["Always has work - nothing below it runs while it is on"] = "มีงานตลอด - ตอนเปิดอยู่ ระบบที่อยู่ต่ำกว่าจะไม่ทำงาน",
     ["Change server when no boss of the enabled categories (Boss, Sea Event, Halloween) is alive in this one"] = "ย้ายเซิร์ฟเมื่อหมวดที่เปิด (บอส, อีเวนต์ทะเล, ฮาโลวีน) ไม่มีบอสสักตัวในเซิร์ฟนี้",
     ["Sea Config"] = "ตั้งค่าบอสทะเล",
     ["Pick sea bosses and their order"] = "เลือกบอสทะเลและลำดับตี",
@@ -1227,7 +1310,7 @@ Library:AddLanguage("th", {
     ["Auto Get Items"] = "หาของที่เลือกอัตโนมัติ",
     ["Gets the picked items in order - pays Gems, Beli and materials itself"] = "หาของที่เลือกตามลำดับ - จ่าย Gem, Beli และวัตถุดิบเอง",
     ["Item Config"] = "ตั้งค่าของที่จะหา",
-    ["Pick swords, melee, accessories, haki and race"] = "เลือกดาบ หมัด เครื่องประดับ ฮาคิ และเผ่า",
+    ["Pick swords, melee, accessories, haki, race and materials"] = "เลือกดาบ หมัด เครื่องประดับ ฮาคิ เผ่า และวัตถุดิบ",
     ["Change server when the picked items only wait for a boss (Hydra, Sea King, Ghost Ship, rare bosses)"] = "ย้ายเซิร์ฟเมื่อของที่เลือกเหลือแต่รอบอส (Hydra, Sea King, เรือผี, บอสหายาก)",
     ["Minutes to wait for a rare boss before hopping (sea events use Spawn Within)"] = "รอบอสหายากกี่นาทีก่อนย้ายเซิร์ฟ (อีเวนต์ทะเลใช้ค่า Spawn Within)",
     ["Item boss not here - hopping server"] = "บอสของที่หาไม่อยู่เซิร์ฟนี้ - ย้ายเซิร์ฟ",
@@ -1266,7 +1349,7 @@ Library:AddLanguage("th", {
     ["Stranger Uncle -> beat LeePung -> pay $45M. Needs Armament V2, Lv. 3600"] = "Stranger Uncle -> ตี LeePung -> จ่าย $45M ต้องมี Armament V2, Lv. 3600",
     ["1000 Log + $2M -> Phoenix's Tear (Ms. Mother) -> Ghost Ship treasure chests. Human, Lv. 3000"] = "Log 1000 + $2M -> Phoenix's Tear (Ms. Mother) -> เปิดหีบเรือผี เผ่า Human, Lv. 3000",
     ["30 Dragon Scale -> beat Pondere 25 times -> $25M. Needs Human V2 and Dragon Claw equipped"] = "Dragon Scale 30 -> ตี Pondere 25 ครั้ง -> $25M ต้องมี Human V2 และใส่ Dragon Claw",
-    ["Stay when the sea event spawns within this many minutes"] = "อยู่ต่อถ้าอีเวนต์จะเกิดภายในกี่นาที",
+    ["Stay when a picked boss spawns within this many minutes"] = "อยู่ต่อถ้าอีเวนต์จะเกิดภายในกี่นาที",
     ["When Equal"] = "เมื่อลำดับเท่ากัน",
     ["Most HP"] = "เลือดมากสุด",
     ["Least HP"] = "เลือดน้อยสุด",
@@ -1353,8 +1436,12 @@ Library:AddLanguage("th", {
     ["Skills aim at the farm target (raycast hit point on the mob) instead of your mouse"] = "สกิลเล็งไปที่เป้าที่ฟาร์มอยู่ (จุดที่ Raycast ชนตัวมอน) แทนตำแหน่งเมาส์",
     ["Skills"] = "สกิล",
     ["Which skill keys Auto Skill presses (locked skills are skipped)"] = "ปุ่มสกิลที่ใช้สกิลอัตโนมัติจะกด (สกิลที่ยังไม่ปลดล็อกจะข้าม)",
-    ["Hold Time"] = "เวลากดค้าง",
-    ["Seconds each skill key is held before release (charge skills)"] = "กดค้างแต่ละสกิลกี่วินาทีก่อนปล่อย (สกิลชาร์จ)",
+    ["Hold Z"] = "กด Z ค้าง",
+    ["Hold X"] = "กด X ค้าง",
+    ["Hold C"] = "กด C ค้าง",
+    ["Hold V"] = "กด V ค้าง",
+    ["Hold B"] = "กด B ค้าง",
+    ["Hold E"] = "กด E ค้าง",
     ["Attack"] = "การโจมตี",
     ["Attack Position"] = "ตำแหน่งโจมตี",
     ["Above / Below = hover over or under the target, Orbit = circle above its head"] = "ด้านบน / ด้านล่าง = ลอยเหนือหรือใต้เป้า, วนรอบ = หมุนเป็นวงเหนือหัวเป้า",
@@ -1394,6 +1481,8 @@ Library:AddLanguage("th", {
     ["Theme"] = "ธีม",
     ["Window and executor options"] = "ตัวเลือกหน้าต่างและ executor",
     ["Stop At Level"] = "หยุดที่เลเวล",
+    ["Gather Mobs"] = "รวมมอน",
+    ["Hit every mob once so they all chase you, then stand in the middle of the pack and hit them together"] = "ตีมอนทุกตัวก่อนให้วิ่งตามมา แล้วยืนกลางกลุ่มตีรวมทีเดียว",
     ["Turn Auto Farm Level off when you reach the level below"] = "ปิดฟาร์มเลเวลอัตโนมัติเมื่อถึงเลเวลด้านล่าง",
     ["Stop Level"] = "เลเวลที่หยุด",
     ["Level where Stop At Level turns the farm off"] = "เลเวลที่ หยุดที่เลเวล จะปิดฟาร์ม",
@@ -1689,6 +1778,19 @@ function Game.Require(Module)
     return nil
 end
 
+-- Call game skill code at LocalScript identity (2). Windows executors (Potassium etc.) run at identity 8, where the
+-- game's skill modules hit "Cannot require a non-RobloxScript module from a RobloxScript" halfway through -
+-- after _G.Cooldowns[...] = true is set, so the key stays on cooldown forever. Identity is restored afterwards.
+function Game.Call(Fn, ...)
+    if type(Fn) ~= "function" then return false, "not a function" end
+    local Old = getthreadidentity and select(2, pcall(getthreadidentity))
+    local Swap = setthreadidentity and type(Old) == "number" and Old ~= 2
+    if Swap then pcall(setthreadidentity, 2) end
+    local Result = table.pack(pcall(Fn, ...))
+    if Swap then pcall(setthreadidentity, Old) end
+    return table.unpack(Result, 1, Result.n)
+end
+
 function Game.Module(Name)
     local Modules = Chest:FindFirstChild("Modules")
     return Game.Require(Modules and Modules:FindFirstChild(Name))
@@ -1703,62 +1805,302 @@ function Game.Format(Number)
     return tostring(math.floor(Number))
 end
 
--- เควสฆ่ามอนของทะเลนี้ (NPC ผู้ให้อยู่ใน workspace.AllNPC) เรียงเลเวลมากไปน้อย - สร้างครั้งเดียว
-function Game.QuestList()
-    if Game.List then return Game.List end
+---- Level table, like Haze Sea's LevelConfig (user 2026-11-22) ----
+--
+-- Collected live in all three seas on 2026-11-22: every quest of an NPC in the world, every spot stood on (mob spawned
+-- there; Magician on a second look), every quest up to Lv. 5214 taken by name.
+-- [sea] = quest givers { Npc, NPC position, { Level, Amount, Quest, Mob, where the mob spawns }, ... }
+-- Amount 1 = boss / no position = raid boss: only farmed while it is up.
+-- A quest the game adds later is appended at runtime (Game.QuestList), the table does not have to be edited for it.
+Game.SeaPlaces = { [4520749081] = 1, [6381829480] = 2, [15759515082] = 3 }
+Game.LevelConfig = {
+    [1] = {
+        { "Starter Island Quest", Vector3.new(-2076, 49, -4562),
+            { 0, 4, "Kill 4 Soldiers", "Soldier [Lv. 1]", Vector3.new(-1896, 50, -4580) },
+            { 10, 5, "Kill 5 Clown Pirates", "Clown Pirate [Lv. 10]", Vector3.new(-1830, 50, -4439) },
+            { 20, 1, "Kill 1 Smoky", "Smoky [Lv. 20]", Vector3.new(-2109, 50, -4788) },
+            { 30, 1, "Kill 1 Tashi", "Tashi [Lv. 30]", Vector3.new(-2361, 50, -4561) } },
+        { "Pirate Island Quest", Vector3.new(-685, 44, -3446),
+            { 50, 6, "Kill 6 Clown Swordman", "Clown Swordman [Lv. 50]", Vector3.new(-799, 51, -3461) },
+            { 75, 1, "Kill 1 The Clown", "The Clown [Lv. 75]", Vector3.new(-445, 74, -3544) } },
+        { "Soldier Town Quest", Vector3.new(-2421, 50, -2645),
+            { 100, 4, "Kill 4 Commander", "Commander [Lv. 100]", Vector3.new(-2228, 49, -2598) },
+            { 120, 1, "Kill 1 Captain", "Captain [Lv. 120]", Vector3.new(-2189, 49, -2467) },
+            { 145, 1, "Kill 1 The Barbaric", "The Barbaric [Lv. 145]", Vector3.new(-2324, 103, -2472) } },
+        { "Shark Island Quest", Vector3.new(-740, 23, -1373),
+            { 180, 4, "Kill 4 Fighter Fishmans", "Fighter Fishman [Lv. 180]", Vector3.new(-795, 23, -1453) },
+            { 200, 1, "Kill 1 Karate Fishman", "Karate Fishman [Lv. 200]", Vector3.new(-873, 23, -1509) },
+            { 230, 1, "Kill 1 Shark Man", "Shark Man [Lv. 230]", Vector3.new(-618, 25, -1576) } },
+        { "Chef Ship Quest", Vector3.new(-4149, 17, -3063),
+            { 250, 4, "Kill 4 Trainer Chef", "Trainer Chef [Lv. 250]", Vector3.new(-4209, 15, -3231) },
+            { 300, 1, "Kill 1 Dark Leg", "Dark Leg [Lv. 300]", Vector3.new(-4212, 18, -2893) },
+            { 350, 1, "Kill 1 Dory", "Dory [Lv. 350]", Vector3.new(-4366, 15, -2617) } },
+        { "Snow Island Quest", Vector3.new(-5436, 29, -1297),
+            { 400, 5, "Kill 5 Snow Soldier", "Snow Soldier [Lv. 400]", Vector3.new(-5410, 29, -1219) },
+            { 450, 1, "Kill 1 King Snow", "King Snow [Lv. 450]", Vector3.new(-5420, 29, -1515) },
+            { 500, 1, "Kill 1 Little Dear", "Little Dear [Lv. 500]", Vector3.new(-5319, 23, -1104) } },
+        { "Desert Island Quest", Vector3.new(-2743, 42, -752),
+            { 525, 1, "Kill 1 Candle Man", "Candle Man [Lv. 525]", Vector3.new(-2932, 92, -500) },
+            { 575, 4, "Kill 4 Sand Bandit", "Sand Bandit [Lv. 575]", Vector3.new(-2887, 41, -747) },
+            { 625, 1, "Kill 1 Bomb Man", "Bomb Man [Lv. 625]", Vector3.new(-3053, 92, -634) },
+            { 675, 4, "Kill 4 Desert Marauder", "Desert Marauder [Lv. 675]", Vector3.new(-2727, 41, -594) },
+            { 725, 1, "Kill 1 King of Sand", "King of Sand [Lv. 725]", Vector3.new(-3091, 97, -476) } },
+        { "Skyland Quest", Vector3.new(-4322, 384, 1243),
+            { 800, 4, "Kill 4 Sky Soldier", "Sky Soldier [Lv. 800]", Vector3.new(-4257, 384, 1377) },
+            { 900, 4, "Kill 4 Cloud Warrior", "Cloud Warrior [Lv. 900]", Vector3.new(-4487, 384, 1323) } },
+        { "Skyland 2 Quest", Vector3.new(-4364, 384, 1506),
+            { 850, 1, "Kill 1 Ball Man", "Ball Man [Lv. 850]", Vector3.new(-4865, 441, 1332) },
+            { 950, 1, "Kill 1 Rumble Man", "Rumble Man [Lv. 950]", Vector3.new(-4813, 441, 1191) } },
+        { "Bubbleland Quest", Vector3.new(1533, 19, 944),
+            { 1000, 4, "Kill 4 Elite Soldiers", "Elite Soldier [Lv. 1000]", Vector3.new(1642, 18, 919) },
+            { 1050, 4, "Kill 4 High-class Soldier", "High-class Soldier [Lv. 1050]", Vector3.new(1506, 18, 811) },
+            { 1100, 1, "Kill 1 Leader", "Leader [Lv. 1100]", Vector3.new(1688, 18, 742) },
+            { 1150, 1, "Kill 1 Pasta", "Pasta [Lv. 1150]", Vector3.new(1851, 44, 870) } },
+        { "Lobby Island Quest", Vector3.new(-1215, 21, 2103),
+            { 1200, 4, "Kill 4 Naval personnel", "Naval personnel [Lv. 1200]", Vector3.new(-1355, 21, 2260) },
+            { 1250, 1, "Kill 1 Wolf", "Wolf [Lv. 1250]", Vector3.new(-1423, 21, 2107) },
+            { 1300, 1, "Kill 1 Giraffe", "Giraffe [Lv. 1300]", Vector3.new(-1080, 21, 2060) } },
+        { "Lobby Island Quest 2", Vector3.new(-1269, 21, 2143),
+            { 1350, 4, "Kill 4 Nautical soldier", "Nautical soldier [Lv. 1350]", Vector3.new(-1059, 21, 2215) },
+            { 1400, 4, "Kill 4 Naval soldier", "Naval soldier [Lv. 1400]", Vector3.new(-1347, 8, 2518) },
+            { 1450, 1, "Kill 1 Leo", "Leo [Lv. 1450]", Vector3.new(-1160, 8, 2521) } },
+        { "Zombie Island Quest", Vector3.new(-2806, 20, 4238),
+            { 1500, 5, "Kill 5 Zombies", "Zombie [Lv. 1500]", Vector3.new(-2628, 16, 4137) },
+            { 1550, 4, "Kill 4 Elite Zombies", "Elite Zombie [Lv. 1550]", Vector3.new(-2841, 16, 4023) },
+            { 1600, 4, "Kill 4 Revenant", "Revenant [Lv. 1600]", Vector3.new(-2955, 20, 4253) },
+            { 1650, 1, "Kill 1 Shadow Master", "Shadow Master [Lv. 1650]", Vector3.new(-2761, 20, 4369) } },
+        { "War Island Quest", Vector3.new(2402, 56, -1822),
+            { 1700, 4, "Kill 4 New World Pirates", "New World Pirate [Lv. 1700]", Vector3.new(2318, 55, -1649) },
+            { 1750, 4, "Kill 4 Cutlass Pirates", "Cutlass Pirate [Lv. 1750]", Vector3.new(2057, 7, -1926) },
+            { 1800, 4, "Kill 4 Rear Admirals", "Rear Admiral [Lv. 1800]", Vector3.new(2289, 55, -2214) },
+            { 1850, 1, "Kill 1 True Karate Fishman", "True Karate Fishman [Lv. 1850]", Vector3.new(2334, 55, -1938) },
+            { 1925, 1, "Kill 1 Quake Woman", "Quake Woman [Lv. 1925]", Vector3.new(2205, 6, -1938) } },
+        { "Fishland Quest", Vector3.new(-1716, 40, 6315),
+            { 2000, 4, "Kill 4 Fishmans", "Fishman [Lv. 2000]", Vector3.new(-1604, 40, 6144) },
+            { 2050, 1, "Kill 1 Combat Fishman", "Combat Fishman [Lv. 2050]", Vector3.new(-1967, 40, 6141) },
+            { 2100, 1, "Kill 1 Sword Fishman", "Sword Fishman [Lv. 2100]", Vector3.new(-1499, 40, 6688) },
+            { 2150, 4, "Kill 4 Soldier Fishman", "Soldier Fishman [Lv. 2150]", Vector3.new(-1837, 45, 6621) },
+            { 2200, 1, "Kill 1 Seasoned Fishman", "Seasoned Fishman [Lv. 2200]", Vector3.new(-1866, 45, 6726) } },
+    },
+    [2] = {
+        { "Japan 1 Quest", Vector3.new(-4356, 57, -64),
+            { 2250, 4, "Kill 4 Beast Pirates", "Beast Pirate [Lv. 2250]", Vector3.new(-4084, 57, -5) },
+            { 2300, 4, "Kill 4 Beast Swordman", "Beast Swordman [Lv. 2300]", Vector3.new(-3971, 98, -358) },
+            { 2350, 1, "Kill 1 Gazelle Man", "Gazelle Man [Lv. 2350]", Vector3.new(-4360, 57, 348) } },
+        { "Japan 2 Quest", Vector3.new(-4573, 136, -914),
+            { 2400, 4, "Kill 4 Bandit Beast Pirates", "Bandit Beast Pirate [Lv. 2400]", Vector3.new(-4469, 136, -1072) },
+            { 2450, 4, "Kill 4 Powerful Beast Pirates", "Powerful Beast Pirate [Lv. 2450]", Vector3.new(-4660, 136, -749) },
+            { 2500, 1, "Kill 1 Violet Samurai", "Violet Samurai [Lv. 2500]", Vector3.new(-5105, 86, -1012) } },
+        { "Japan 3 Quest", Vector3.new(-5283, 100, -100),
+            { 2550, 1, "Kill 1 Duke", "Duke [Lv. 2550]", Vector3.new(-5517, 100, -270) },
+            { 2600, 1, "Kill 1 Magician", "Magician [Lv. 2600]", Vector3.new(-4922, 57, -135) },
+            { 2650, 1, "Kill 1 Kitsune Samurai", "Kitsune Samurai [Lv. 2650]", Vector3.new(-5502, 100, 39) } },
+        { "Japan 4 Quest", Vector3.new(-4238, 29, 1309),
+            { 2700, 4, "Kill 4 Elite Beast Pirates", "Elite Beast Pirate [Lv. 2700]", Vector3.new(-4514, 29, 1204) },
+            { 2750, 1, "Kill 1 Bear Man", "Bear Man [Lv. 2750]", Vector3.new(-4411, 29, 919) },
+            { 2800, 1, "Kill 1 Bean", "Bean [Lv. 2800]", Vector3.new(-4098, 29, 1069) } },
+        { "Japan 5 Quest", Vector3.new(-5553, 57, 972),
+            { 2850, 1, "Kill 1 Meji", "Meji [Lv. 2850]", Vector3.new(-5365, 57, 1087) },
+            { 2900, 1, "Kill 1 Petra", "Petra [Lv. 2900]", Vector3.new(-5739, 57, 1242) } },
+        { "Japan 6 Quest", Vector3.new(-5110, 57, 1889),
+            { 2950, 1, "Kill 1 Kappa", "Kappa [Lv. 2950]", Vector3.new(-4846, 57, 2001) },
+            { 3000, 1, "Kill 1 Joey", "Joey [Lv. 3000]", Vector3.new(-5204, 57, 2058) } },
+        { "Skull Island Quest", Vector3.new(-6180, 58, 6895),
+            { 3025, 4, "Kill 4 Skull Pirates", "Skull Pirate [Lv. 3050]", Vector3.new(-6346, 58, 6648) },
+            { 3075, 1, "Kill 1 Elite Skeleton", "Elite Skeleton [Lv. 3100]", Vector3.new(-5893, 98, 7245) } },
+        { "Desert 2nd Quest", Vector3.new(1869, 14, 992),
+            { 3100, 1, "Kill 1 Desert Thief", "Desert Thief [Lv. 3125]", Vector3.new(1375, 15, 1398) },
+            { 3125, 1, "Kill 1 Anubis", "Anubis [Lv. 3150]", Vector3.new(2108, 14, 958) },
+            { 3150, 1, "Kill 1 Pharaoh", "Pharaoh [Lv. 3175]", Vector3.new(1891, 49, 1709) },
+            { 3175, 1, "Kill 1 Flame User", "Flame User [Lv. 3200]", Vector3.new(2032, 14, 1345) } },
+        { "Loaf 1 Quest", Vector3.new(-628, 29, 8240),
+            { 3200, 4, "Kill 4 Chess Soldiers", "Chess Soldier [Lv. 3200]", Vector3.new(-162, 44, 8051) },
+            { 3225, 1, "Kill 1 Sunken Vessel", "Sunken Vessel [Lv. 3225]", Vector3.new(-1080, 51, 8227) },
+            { 3250, 1, "Kill 1 Biscuit Man", "Biscuit Man [Lv. 3250]", Vector3.new(-1533, 189, 8865) } },
+        { "Loaf 2 Quest", Vector3.new(-126, 190, 8911),
+            { 3275, 1, "Kill 1 Dough Master", "Dough Master [Lv. 3275]", Vector3.new(30326, 25, 93404) } },
+        { "Shred Endangering Quest", Vector3.new(-584, 57, -2588),
+            { 3300, 4, "Kill 4 Azlan", "Azlan [Lv. 3300]", Vector3.new(-736, 57, -2827) },
+            { 3325, 4, "Kill 4 The Volcano", "The Volcano [Lv. 3325]", Vector3.new(-11, 131, -3624) } },
+        { "Skull Pirate Island Quest", Vector3.new(-9524, 59, -4860),
+            { 3400, 4, "Kill 4 Dark Beard Servant", "Dark Beard Servant [Lv. 3400]", Vector3.new(-9257, 59, -4650) },
+            { 3425, 1, "Kill 1 Supreme Swordman", "Supreme Swordman [Lv. 3425]", Vector3.new(-9677, 59, -4555) },
+            { 3450, 1, "Kill 1 Sally", "Sally [Lv. 3450]", Vector3.new(-9589, 59, -5270) } },
+        { "Soldier Head Quater 1 Quest", Vector3.new(-9896, 38, 980),
+            { 3500, 5, "Kill 5 Vice Admiral", "Vice Admiral [Lv. 3500]", Vector3.new(-10082, 38, 373) },
+            { 3525, 1, "Kill 1 Pondere", "Pondere [Lv. 3525]", Vector3.new(-10077, 38, 1410) } },
+        { "Soldier Head Quater 2 Quest", Vector3.new(-10593, 83, 1102),
+            { 3550, 1, "Kill 1 Hefty", "Hefty [Lv. 3550]", Vector3.new(-10794, 83, 968) } },
+        { "Fiore 1 Quest", Vector3.new(5072, 72, -2684),
+            { 3600, 6, "Kill 6 Fiore Gladiator", "Fiore Gladiator [Lv. 3600]", Vector3.new(5315, 72, -2858) },
+            { 3625, 6, "Kill 6 Fiore Fighter", "Fiore Fighter [Lv. 3625]", Vector3.new(5360, 72, -2485) } },
+        { "Fiore 2 Quest", Vector3.new(6323, 107, -2667),
+            { 3650, 7, "Kill 7 Fiore Pirate", "Fiore Pirate [Lv. 3650]", Vector3.new(6087, 72, -3093) },
+            { 3675, 1, "Kill 1 Lomeo", "Lomeo [Lv. 3675]", Vector3.new(6623, 73, -2154) } },
+        { "Fiore 3 Quest", Vector3.new(7501, 72, -3269),
+            { 3700, 1, "Kill 1 Prince Aria", "Prince Aria [Lv. 3700]", Vector3.new(6860, 150, -3715) },
+            { 3725, 1, "Kill 1 Devastate", "Devastate [Lv. 3725]", Vector3.new(7425, 82, -2543) },
+            { 3750, 1, "Kill 1 Physicus", "Physicus [Lv. 3750]", Vector3.new(8017, 178, -4311) },
+            { 3775, 1, "Kill 1 Floffy", "Floffy [Lv. 3775]", Vector3.new(7898, 453, -2400) } },
+        { "Fiore 4 Quest", Vector3.new(9442, 72, -4433),
+            { 3800, 4, "Kill 4 Dead Troupe", "Dead Troupe [Lv. 3800]", Vector3.new(9545, 72, -4248) },
+            { 3850, 4, "Kill 4 Dead Troupe Captain", "Dead Troupe Captain [Lv. 3850]", Vector3.new(10188, 72, -4069) },
+            { 3950, 1, "Kill 1 Ryu", "Ryu [Lv. 3975]", Vector3.new(9953, 72, -4683) } },
+    },
+    [3] = {
+        { "The Unearthly 1 Quest", Vector3.new(2229, 36, 922),
+            { 4000, 4, "Kill 4 Deep Diver", "Deep Diver [Lv. 4000]", Vector3.new(1556, 36, 966) },
+            { 4050, 1, "Kill Fugitive", "Fugitive [Lv. 4050]", Vector3.new(2839, 36, 1115) },
+            { 4100, 4, "Kill 4 Deep one Villager", "Deep one Villager [Lv. 4100]", Vector3.new(3408, 204, 880) } },
+        { "The Unearthly 2 Quest", Vector3.new(2047, 36, -139),
+            { 4150, 6, "Kill 6 Fishman Guardian", "Fishman Guardian [Lv. 4150]", Vector3.new(1767, 43, 225) },
+            { 4200, 1, "Kill The deep one", "The deep one [Lv. 4200]", Vector3.new(2930, 36, 85) },
+            { 4250, 1, "Kill Fishman King's Guard", "Fishman King's Guard [Lv. 4250]", Vector3.new(1943, 36, -251) } },
+        { "The Shallow 1 Quest", Vector3.new(5170, 46, 9743),
+            { 4300, 5, "Kill 5 Jungle Gorilla", "Jungle Gorilla [Lv. 4300]", Vector3.new(4364, 46, 9217) },
+            { 4325, 5, "Kill 5 Wilderness Gorilla", "Wilderness Gorilla [Lv. 4325]", Vector3.new(4800, 46, 10082) },
+            { 4350, 5, "Kill 5 Jungle Ape", "Jungle Ape [Lv. 4350]", Vector3.new(5566, 46, 9715) },
+            { 4375, 1, "Kill 1 Cyborg Gorilla", "Cyborg Gorilla [Lv. 4375]", Vector3.new(5877, 46, 9377) } },
+        { "Drakenhold Fortress Quest", Vector3.new(-877, 18, -8169),
+            { 4400, 1, "Kill 1 Ripcurrent Raider", "Ripcurrent Raider [Lv. 4400]", Vector3.new(-727, 0, -8676) },
+            { 4450, 1, "Kill 1 Tidal Warrior", "Tidal Warrior [Lv. 4450]", Vector3.new(-70, 86, -8251) },
+            { 4500, 1, "Kill 1 Ocean Gladiator", "Ocean Gladiator [Lv. 4500]", Vector3.new(-116, 45, -9150) } },
+        { "Forgotten Coliseum Quest", Vector3.new(-5327, 23, 449),
+            { 4550, 4, "Kill 4 Deepfire Combatant", "Deepfire Combatant [Lv. 4550]", Vector3.new(-5017, 23, 33) },
+            { 4600, 1, "Kill 1 Electro Abyss Warrior", "Electro Abyss Warrior [Lv. 4600]", Vector3.new(-5146, 23, 1065) },
+            { 4650, 1, "Kill 1 Inferno Diver", "Inferno Diver [Lv. 4650]", Vector3.new(-5906, 23, 440) } },
+        { "Forgotten Coliseum Quest 2", Vector3.new(-7461, 42, -391),
+            { 4700, 1, "Kill 1 Tempest Tidebreaker", "Tempest Tidebreaker [Lv. 4700]", Vector3.new(-7406, 43, 504) },
+            { 4750, 1, "Kill 1 Abyssal Swordsman", "Abyssal Swordsman [Lv. 4750]", Vector3.new(-8250, 179, 234) } },
+        { "Land of Detention Quest", Vector3.new(10638, 79, 424),
+            { 4800, 4, "Kill 4 Rogue Prisoner", "Rogue Prisoner [Lv. 4825]", Vector3.new(11084, 78, 294) },
+            { 4850, 4, "Kill 4 Prisoner Buccaneer", "Prisoner Buccaneer [Lv. 4850]", Vector3.new(11758, 79, 492) },
+            { 4875, 1, "Kill 1 Prisoner of Gravity", "Prisoner of Gravity [Lv. 4875]", Vector3.new(12297, 79, 955) } },
+        { "Crownfall Isle Quest", Vector3.new(6707, 51, -5761),
+            { 4900, 1, "Kill 1 Veyzor", "Veyzor [Lv. 10000]" },
+            { 4925, 1, "Kill 1 Chaos Crab", "Chaos Crab [Lv. 10000]" },
+            { 4950, 1, "Kill 1 Craberno", "Craberno [Lv. 15000]" } },
+        { "Primeval Isle Quest 1", Vector3.new(-7786, 211, 11180),
+            { 5000, 8, "Kill 8 Obsidian Seeker", "Obsidian Seeker [Lv. 5000]", Vector3.new(-7556, 102, 11649) },
+            { 5050, 8, "Kill 8 Forgotten Delver", "Forgotten Delver [Lv. 5050]", Vector3.new(-8544, 99, 10595) },
+            { 5100, 8, "Kill 8 Blackreach Scout", "Blackreach Scout [Lv. 5100]", Vector3.new(-8372, 50, 12560) },
+            { 5150, 1, "Kill 1 Nightbound Explorer", "Nightbound Explorer [Lv. 5150]", Vector3.new(-8556, 98, 11326) } },
+        { "Primeval Isle Quest 2", Vector3.new(-9374, 66, 12148),
+            { 5200, 8, "Kill 8 Ruinstep Nomad", "Ruinstep Nomad [Lv. 5200]", Vector3.new(-8936, 51, 13121) },
+            { 5250, 1, "Kill 1 Ancient Wayfarer", "Ancient Wayfarer [Lv. 5250]", Vector3.new(-9132, 49, 11791) },
+            { 5300, 8, "Kill 8 Depths Voyager", "Depths Voyager [Lv. 5300]", Vector3.new(-10014, 51, 12220) },
+            { 5350, 1, "Kill 1 Allosaurus", "Allosaurus [Lv. 5350]", Vector3.new(-10549, 128, 12148) },
+            { 5400, 1, "Kill 1 Spinosaurus", "Spinosaurus [Lv. 5400]", Vector3.new(-10612, 99, 10424) } },
+    },
+}
+
+Game.ByQuest, Game.Givers = { }, { }
+Game.Levels = { }
+for Index, Groups in ipairs(Game.LevelConfig) do
+    local Entries = { }
+    Game.Givers[Index] = { }
+    for _, Group in ipairs(Groups) do
+        Game.Givers[Index][Group[1]] = Group[2]
+        for Slot = 3, #Group do
+            local Row = Group[Slot]
+            local Entry = { Level = Row[1], Amount = Row[2], Boss = Row[2] == 1, Name = Row[3], Mob = Row[4],
+                Pos = Row[5], Raid = Row[5] == nil, Npc = Group[1], Sea = Index }
+            table.insert(Entries, Entry)
+            Game.ByQuest[Entry.Name] = Entry
+        end
+    end
+    Game.Levels[Index] = Entries
+end
+
+function Game.SeaIndex()
+    local Index = Game.SeaPlaces[game.PlaceId]
+    if Index then return Index end
+    -- another place id (the game's testing places): the sea whose first quest giver stands in this world
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    if not AllNPC then return nil end
+    for Each, Groups in ipairs(Game.LevelConfig) do
+        if AllNPC:FindFirstChild(Groups[1][1]) then return Each end
+    end
+    return nil
+end
+
+-- kill quests the game itself offers here (ChatDialogue of the NPCs in the world + QuestManager)
+function Game.GameQuests()
     local Manager, Dialogue = Game.Module("QuestManager"), Game.Module("ChatDialogue")
     local AllNPC = workspace:FindFirstChild("AllNPC")
-    if not (Manager and Dialogue and AllNPC) then return { } end
+    if not (Manager and Dialogue and AllNPC) then return nil end
 
-    local List, Seen, Visited = { }, { }, { }
+    local Found, Visited = { }, { }
     local function Walk(Node, Npc, Depth)
         if Depth > 12 or Visited[Node] then return end
         Visited[Node] = true
         for Key, Value in pairs(Node) do
             if Key == "QuestName" and type(Value) == "string" then
                 local Data = Manager[Value]
-                if not Seen[Value] and type(Data) == "table" and type(Data.Mob) == "string" and tonumber(Data.Level)
+                if not Found[Value] and type(Data) == "table" and type(Data.Mob) == "string" and tonumber(Data.Level)
                     and not Data.DailyQuest and Value:sub(1, 5) == "Kill " then
-                    Seen[Value] = true
                     local Amount = tonumber(Data.Ammount) or 1
-                    table.insert(List, {
-                        Name = Value, Npc = Npc, Mob = Data.Mob, Level = tonumber(Data.Level),
-                        Amount = Amount, Boss = Amount == 1,
-                    })
+                    Found[Value] = { Name = Value, Npc = Npc, Mob = Data.Mob, Level = tonumber(Data.Level),
+                        Amount = Amount, Boss = Amount == 1 }
                 end
             elseif type(Value) == "table" then
                 Walk(Value, Npc, Depth + 1)
             end
         end
     end
-
     for Npc, Node in pairs(Dialogue) do
-        if type(Node) == "table" and AllNPC:FindFirstChild(tostring(Npc)) then
-            Walk(Node, tostring(Npc), 0)
-        end
+        if type(Node) == "table" and AllNPC:FindFirstChild(tostring(Npc)) then Walk(Node, tostring(Npc), 0) end
     end
+    return next(Found) and Found or nil
+end
 
+-- Entries of this sea, highest level first: the table, corrected / extended by what the game offers today.
+-- The game's modules not readable = the table alone (asked again every 10s).
+function Game.QuestList()
+    if Game.List then return Game.List end
+    if Game.ListDraft and os.clock() - Game.ListAt < 10 then return Game.ListDraft end
+
+    local Ok, Live = pcall(Game.GameQuests)
+    if not Ok then Live = nil end
+    local List, Known = { }, { }
+    local Index = Game.SeaIndex()
+    for _, Entry in ipairs(Index and Game.Levels[Index] or { }) do
+        Known[Entry.Name] = true
+        local Now = Live and Live[Entry.Name]
+        if Now then
+            -- moved level / renamed mob in a game update = the game is right, the position still helps
+            Entry.Level, Entry.Amount, Entry.Boss, Entry.Npc = Now.Level, Now.Amount, Now.Boss, Now.Npc
+            if Entry.Mob ~= Now.Mob then Entry.Mob, Entry.Pos, Entry.Raid = Now.Mob, nil, false end
+        end
+        table.insert(List, Entry)
+    end
+    for Name, Now in pairs(Live or { }) do
+        if not Known[Name] then table.insert(List, Now) end
+    end
     table.sort(List, function(A, B)
         if A.Level ~= B.Level then return A.Level > B.Level end
         return A.Amount < B.Amount
     end)
-    if #List > 0 then Game.List = List end
+    if Live and #List > 0 then Game.List = List else Game.ListDraft, Game.ListAt = List, os.clock() end
     return List
 end
 
 function Game.QuestData(Name)
     local Manager = Game.Module("QuestManager")
     local Data = Manager and Manager[Name]
-    return type(Data) == "table" and Data or nil
+    if type(Data) == "table" then return Data end
+    local Entry = Game.ByQuest[Name]
+    return Entry and { Mob = Entry.Mob, Level = Entry.Level, Ammount = Entry.Amount } or nil
 end
 
 function Game.NpcPosition(Name)
+    if not Name then return nil end
     local AllNPC = workspace:FindFirstChild("AllNPC")
-    local Npc = AllNPC and Name and AllNPC:FindFirstChild(Name)
-    if not Npc then return nil end
-    if Npc:IsA("BasePart") then return Npc.Position end
-    if Npc:IsA("Model") then return Npc:GetPivot().Position end
-    return nil
+    local Npc = AllNPC and AllNPC:FindFirstChild(Name)
+    if Npc and Npc:IsA("BasePart") then return Npc.Position end
+    if Npc and Npc:IsA("Model") then return Npc:GetPivot().Position end
+    local Index = Game.SeaIndex()
+    return Index and Game.Givers[Index][Name] or nil
 end
 
 function Game.MobFolders()
@@ -1787,67 +2129,25 @@ end
 
 -- จุดเกิดของมอนแต่ละชื่อ (ตำแหน่งแรกที่เห็นตอนยังมีชีวิต) - ไว้ลอยรอตอนมอนตายหมด
 -- server เกิดมอนเฉพาะตอนมีผู้เล่นอยู่ใกล้ (วัดสด 2026-11-14: Dead Troupe Captain ไม่มีในแมพเลยจนเข้าไปใกล้ ห่าง NPC
--- เควส ~800) -> ต้องรู้จุดเกิดก่อน: ชุดที่วัดไว้ (Second Sea) + ที่เห็นเองจำลงไฟล์ (Valkyrie Hub/KL_Spawns.json)
+-- เควส ~800) -> ต้องรู้จุดเกิดก่อน: ที่ไม่ใช่มอนเควส (Second Sea) + ที่เห็นเองจำลงไฟล์ (Valkyrie Hub/KL_Spawns.json)
+-- quest mobs = Game.LevelConfig, it wins over the file (a saved first sighting can be a mob that was being chased away)
 Game.Spawns = { }
 Game.SpawnFile = "Valkyrie Hub/KL_Spawns.json"
 Game.SeedSpawns = {
-    ["Anubis [Lv. 3150]"] = Vector3.new(2108, 14, 958),
-    ["Azlan [Lv. 3300]"] = Vector3.new(-666, 57, -2735),
-    ["Bandit Beast Pirate [Lv. 2400]"] = Vector3.new(-4397, 136, -1077),
     ["Bandit Boss Tier 4"] = Vector3.new(-5804, 87, 886),
     ["Bandit Boss Tier 5"] = Vector3.new(-4484, 59, 1901),
     ["Bandit Boss Tier 7"] = Vector3.new(9657, 72, -4652),
     ["Bandit Minion Tier 4"] = Vector3.new(-5790, 87, 926),
     ["Bandit Minion Tier 5"] = Vector3.new(-4503, 57, 1936),
     ["Bandit Minion Tier 7"] = Vector3.new(9675, 72, -4618),
-    ["Bean [Lv. 2800]"] = Vector3.new(-4098, 29, 1069),
-    ["Bear Man [Lv. 2750]"] = Vector3.new(-4411, 29, 919),
-    ["Beast Pirate [Lv. 2250]"] = Vector3.new(-4083, 57, 62),
-    ["Beast Swordman [Lv. 2300]"] = Vector3.new(-4071, 99, -363),
-    ["Biscuit Man [Lv. 3250]"] = Vector3.new(-1533, 189, 8865),
-    ["Dark Beard Servant [Lv. 3400]"] = Vector3.new(-9254, 59, -4596),
     ["Dark Beard [Lv. 3475]"] = Vector3.new(-10274, 99, -4990),
-    ["Dead Troupe Captain [Lv. 3850]"] = Vector3.new(10279, 72, -4082),
-    ["Dead Troupe [Lv. 3800]"] = Vector3.new(9575, 72, -4334),
-    ["Desert Thief [Lv. 3125]"] = Vector3.new(1375, 15, 1398),
-    ["Devastate [Lv. 3725]"] = Vector3.new(7425, 82, -2543),
-    ["Dough Master [Lv. 3275]"] = Vector3.new(30326, 25, 93404),
-    ["Duke [Lv. 2550]"] = Vector3.new(-5517, 100, -270),
-    ["Elite Beast Pirate [Lv. 2700]"] = Vector3.new(-4539, 29, 1125),
-    ["Elite Skeleton [Lv. 3100]"] = Vector3.new(-5893, 98, 7245),
-    ["Fiore Fighter [Lv. 3625]"] = Vector3.new(5285, 72, -2491),
-    ["Fiore Gladiator [Lv. 3600]"] = Vector3.new(5296, 72, -2929),
-    ["Fiore Pirate [Lv. 3650]"] = Vector3.new(6123, 72, -3175),
     ["Fishman Boss Tier 1"] = Vector3.new(-5271, 100, 132),
     ["Fishman Boss Tier 2"] = Vector3.new(-4418, 99, -405),
     ["Fishman Boss Tier 3"] = Vector3.new(118, 57, -2424),
     ["Fishman Minion Tier 1"] = Vector3.new(-5273, 100, 138),
     ["Fishman Minion Tier 2"] = Vector3.new(-4370, 99, -415),
     ["Fishman Minion Tier 3"] = Vector3.new(155, 57, -2454),
-    ["Flame User [Lv. 3200]"] = Vector3.new(2032, 14, 1345),
-    ["Floffy [Lv. 3775]"] = Vector3.new(7898, 453, -2400),
-    ["Gazelle Man [Lv. 2350]"] = Vector3.new(-4360, 57, 348),
-    ["Hefty [Lv. 3550]"] = Vector3.new(-10794, 83, 968),
-    ["Joey [Lv. 3000]"] = Vector3.new(-5189, 57, 2047),
-    ["Kappa [Lv. 2950]"] = Vector3.new(-4846, 57, 2001),
     ["King Samurai [Lv. 3500]"] = Vector3.new(-5808, 362, 76),
-    ["Kitsune Samurai [Lv. 2650]"] = Vector3.new(-5502, 100, 39),
-    ["Lomeo [Lv. 3675]"] = Vector3.new(6623, 73, -2154),
-    ["Magician [Lv. 2600]"] = Vector3.new(-4922, 57, -135),
-    ["Meji [Lv. 2850]"] = Vector3.new(-5365, 57, 1087),
-    ["Petra [Lv. 2900]"] = Vector3.new(-5739, 57, 1242),
-    ["Pharaoh [Lv. 3175]"] = Vector3.new(1891, 49, 1709),
-    ["Physicus [Lv. 3750]"] = Vector3.new(8017, 178, -4311),
-    ["Pondere [Lv. 3525]"] = Vector3.new(-10077, 38, 1410),
-    ["Powerful Beast Pirate [Lv. 2450]"] = Vector3.new(-4719, 136, -743),
-    ["Prince Aria [Lv. 3700]"] = Vector3.new(6860, 150, -3715),
-    ["Ryu [Lv. 3975]"] = Vector3.new(9953, 72, -4683),
-    ["Sally [Lv. 3450]"] = Vector3.new(-9589, 59, -5270),
-    ["Sunken Vessel [Lv. 3225]"] = Vector3.new(-1080, 51, 8227),
-    ["Supreme Swordman [Lv. 3425]"] = Vector3.new(-9677, 59, -4555),
-    ["The Volcano [Lv. 3325]"] = Vector3.new(-55, 130, -3684),
-    ["Vice Admiral [Lv. 3500]"] = Vector3.new(-10070, 38, 217),
-    ["Violet Samurai [Lv. 2500]"] = Vector3.new(-5120, 86, -954),
 }
 
 function Game.LoadSpawns()
@@ -1861,6 +2161,11 @@ function Game.LoadSpawns()
             end
         end
     end)
+    for _, Entries in ipairs(Game.Levels) do
+        for _, Entry in ipairs(Entries) do
+            if Entry.Pos then Game.Spawns[Entry.Mob] = Entry.Pos end
+        end
+    end
 end
 
 function Game.MarkSpawn(Name, Position)
@@ -1913,6 +2218,24 @@ function Game.FindMob(Names, From)
         end
     end
     return Best
+end
+
+-- Every living mob with one of these names within Radius of Origin: { Model, Root, Health, Full }
+function Game.FindMobs(Names, Origin, Radius)
+    local List = { }
+    for _, Folder in ipairs(Game.MobFolders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Names[Model.Name] then
+                local Root, Humanoid = Game.MobRoot(Model)
+                if Root and (Root.Position - Origin).Magnitude <= Radius then
+                    local Health = Humanoid and Humanoid.Health or 0
+                    table.insert(List, { Model = Model, Root = Root, Health = Health,
+                        Full = Humanoid ~= nil and Health >= Humanoid.MaxHealth - 0.5 })
+                end
+            end
+        end
+    end
+    return List
 end
 
 function Game.MobLevel(Name)
@@ -2169,7 +2492,15 @@ end
 
 -- Auto Skill: กดสกิลที่เลือกของอาวุธฟาร์มตอนคูลดาวน์หมด - module[Key]() = กด, module.Deactive(Key) = ปล่อย
 -- (สกิลกดค้าง เช่น Katana Z ยิงตอนปล่อย) / ข้ามสกิลที่สเตตัสไม่ถึงหรือติดคูลดาวน์ (_G.Cooldowns[prefix .. Key])
-Skill = { Casting = false }
+Skill = { Casting = false, Keys = { "Z", "X", "C", "V", "B", "E" } }
+
+-- each key has its own hold (user 2026-11-22) / never set = the old one-for-all value, so saved configs keep working
+function Skill.HoldOf(Key)
+    local Holds = Config().SkillHolds
+    local Own = type(Holds) == "table" and tonumber(Holds[Key])
+    return math.clamp(Own or tonumber(Config().SkillHold) or 0.1, 0, 3)
+end
+
 
 function Skill.Cooldown(Key)
     local Env = getrenv and getrenv()
@@ -2220,9 +2551,9 @@ function Skill.Untransform()
         if Owned and Character:FindFirstChild(Info.Form) then
             if not Skill.Casting and os.clock() - (Skill.UntransformAt or -1e9) > 1.5 then
                 Skill.UntransformAt = os.clock()
-                local Module = Game.SkillModule(Fruit)
+                local Module, Each = Game.SkillModule(Fruit)
                 if Module and type(Module[Info.Key]) == "function" and Game.Equip(Fruit) then
-                    task.spawn(Skill.Cast, Module, Info.Key, 0.1)
+                    task.spawn(Skill.Cast, Module, Info.Key, 0.1, Each[2] .. Info.Key)
                 end
             end
             return true
@@ -2231,13 +2562,24 @@ function Skill.Untransform()
     return false
 end
 
--- กดสกิลหนึ่งปุ่ม (กด -> ค้าง Hold วิ -> ปล่อย)
-function Skill.Cast(Module, Key, Hold)
+-- กดสกิลหนึ่งปุ่ม (กด -> ค้าง Hold วิ -> ปล่อย) / Cooldown = ชื่อคูลดาวน์ (เช่น "DFZ")
+-- โค้ดเกม error กลางทาง = task ที่ปล่อยคูลดาวน์ไม่ได้รัน -> ปล่อยเองกันปุ่มนี้ติดคูลดาวน์ถาวร
+function Skill.Cast(Module, Key, Hold, Cooldown)
     Skill.Casting = true
+    Skill.Beat = os.clock() -- six long holds in a row outlast the 30s "skill loop stalled" check
     Skill.WaitIdle()
-    task.spawn(pcall, Module[Key])
+    -- never hold through a combo dodge: it would lift us 90 up and the charged skill releases from there
+    while Alive() and Farm.Running and os.clock() < Farm.Combo.Until do task.wait(0.05) end
+    task.spawn(function()
+        local Ok, Err = Game.Call(Module[Key])
+        if Ok or not Cooldown then return end
+        local Env = getrenv and getrenv()
+        local Cooldowns = Env and type(Env._G) == "table" and rawget(Env._G, "Cooldowns")
+        if type(Cooldowns) == "table" then Cooldowns[Cooldown] = nil end
+        warn("[ValkyrieHub] Skill " .. Cooldown .. ": " .. tostring(Err))
+    end)
     task.wait(Hold)
-    if type(Module.Deactive) == "function" then pcall(Module.Deactive, Key) end
+    if type(Module.Deactive) == "function" then Game.Call(Module.Deactive, Key) end
     task.wait(0.35)
     Skill.Casting = false
 end
@@ -2257,13 +2599,54 @@ function Skill.TransformStep()
             local Data = Game.SkillData(Fruit, Each)
             local Need = Data and tonumber(Data[Info.Key .. "Require"])
             if (tonumber(Game.Stat(Each[4])) or 0) < (Need or 0) or not Game.Equip(Fruit) then return end
-            Skill.Cast(Module, Info.Key, 0.1)
+            Skill.Cast(Module, Info.Key, 0.1, Each[2] .. Info.Key)
             return
         end
     end
 end
 
+-- Undo what a crashed cast leaves behind (older build / identity-8 executor, measured on Potassium 2026-11-21):
+-- _G.InstanceDoingClient parents Character.TotalDoing and then requires a module, so a crash leaves the folder in
+-- place and _G.Cooldowns[key] set - game skills then return silently forever. Clear either once it outlives any real cast.
+-- _G.Cooldowns is a proxy (values live in its metatable, pairs() is empty) - always go through normal indexing.
+Skill.Seen = { }
+function Skill.Recover()
+    local Now = os.clock()
+    local Character = Game.Character()
+    local Doing = Character and Character:FindFirstChild("TotalDoing")
+    if Doing and not Skill.Casting then
+        if Skill.Seen.Doing ~= Doing then Skill.Seen.Doing, Skill.Seen.DoingAt = Doing, Now end
+        if Now - Skill.Seen.DoingAt > 12 then
+            pcall(Doing.Destroy, Doing)
+            Skill.Seen.Doing = nil
+        end
+    elseif not Doing then
+        Skill.Seen.Doing = nil
+    end
+
+    local Env = getrenv and getrenv()
+    local G = Env and Env._G
+    local Cooldowns = type(G) == "table" and rawget(G, "Cooldowns")
+    if type(Cooldowns) ~= "table" then return end
+    for _, Each in ipairs(Game.SkillFolders) do
+        for _, Key in ipairs({ "Z", "X", "C", "V", "B", "E", "F" }) do
+            local Name = Each[2] .. Key
+            if Cooldowns[Name] ~= nil then
+                Skill.Seen[Name] = Skill.Seen[Name] or Now
+                local _, Length = Game.Call(rawget(G, "GetCooldownClient"), Name)
+                if Now - Skill.Seen[Name] > (tonumber(Length) or 60) + 5 then
+                    Cooldowns[Name] = nil
+                    Skill.Seen[Name] = nil
+                end
+            else
+                Skill.Seen[Name] = nil
+            end
+        end
+    end
+end
+
 function Skill.Step()
+    pcall(Skill.Recover)
     pcall(Skill.TransformStep)
     if not Config().AutoSkill then return end
     local Name = Game.WeaponName()
@@ -2272,7 +2655,6 @@ function Skill.Step()
     if not Module then return end
     local Data = Game.SkillData(Name, Each)
     local Stat = tonumber(Game.Stat(Each[4])) or 0
-    local Hold = math.clamp(tonumber(Config().SkillHold) or 0.1, 0, 3)
     local Transform = Skill.Transforms[Name]
 
     for _, Key in ipairs(Config().SkillKeys or { }) do
@@ -2285,8 +2667,9 @@ function Skill.Step()
         if type(Module[Key]) == "function" and Stat >= (Need or 0) and not Skill.Cooldown(Each[2] .. Key)
             and Game.Equip(Name) then
             -- Dragon E charges while Module.Deactive("E") stays held; default 0.1s releases before wind-up.
+            local Hold = Skill.HoldOf(Key)
             local CastHold = Name == "DragonDragon" and Key == "E" and math.max(Hold, 1.25) or Hold
-            Skill.Cast(Module, Key, CastHold)
+            Skill.Cast(Module, Key, CastHold, Each[2] .. Key)
         end
     end
 end
@@ -2295,9 +2678,10 @@ end
 --   Quest     = บอสเควสใน workspace.Monster.Boss (ตายแล้วโมเดลหาย เกิดใหม่ 30-40 วิ)
 --   Rare      = บอสโลกนาน ๆ โผล่ (เกมประกาศผ่าน Events.RaidSummon: King Samurai / Expert Swordman / Ms Mother / Dragon)
 --   Summon    = เรียกด้วยไอเทมที่ NPC เควส: EtcFunction:InvokeServer("QuestSpawnBoss", QuestData) (ChatDialogue)
---   SeaEvent  = Sea King (SeaKing) / Hydra (HydraSeaKing) / Ghost Ship (+ลูกเรือใน workspace.GhostMonster)
---               เกิดตามเวลา: ReplicatedStorage attr SeaMonsterSpawnText / GhostShipSpawnText / Hydra
---   SeaBoss   = Serpent, Abyssal Tyrant (SeaDragon), Chaos Kraken (FuryTentacle / Tentacle), Drakenfyr, Deepsea Crusher, Depth King
+--   SeaEvent  = Sea King (SeaKing) / Hydra (HydraSeaKing) / Ghost Ship (+ลูกเรือใน workspace.GhostMonster) = Sea 2
+--               + Abyssal Tyrant (SeaDragon) / Drakenfyr (ThirdSeaDragon) / Deepsea Crusher / Chaos Kraken (FuryTentacle) = Sea 3
+--               เกิดตามเวลา: ReplicatedStorage attr SeaMonsterSpawnText / GhostShipSpawnText / Hydra / ThirdSeaMonsterSpawnText
+--   SeaBoss   = Serpent (น้ำวน) / Kraken Tentacle (แท่นเรียก) / Depth King (ตัวนับของตัวเอง)
 --   Galleon   = "<ชื่อ> Galleon Boss" (Third Sea)
 --   Halloween = Skull King (เรียก 200 Candy ที่ NPC SummonSkullKing: EtcFunction:InvokeServer("SpawnSkullKing")) / Jack o lantern
 -- โมเดลอยู่ใน Monster.Boss / Monster.Mon / workspace.SeaMonster / GhostMonster / MOB - หลายหมวดเปิดพร้อมกัน = ตามลำดับหมวด (Rules)
@@ -2305,14 +2689,20 @@ Boss = { Known = { }, NoneSince = nil, SummonAt = { } }
 
 Boss.Kinds = {
     { Key = "Quest", Name = "Quest Boss", Toggle = "AutoBoss", List = "BossList" },
+    -- บอสโลก (ไม่มีเควส / ไม่มีตัวนับ) จาก RaidBossList + LootConfigs (วัดสด 2026-11-21): Sea 1 Monster /
+    -- Sea 2 King Samurai, Expert Swordman, Ms. Mother, Dragon / Sea 3 Bushido Ape, Pteranodon / Lord of Saber, Samurai Soul
     { Key = "Rare", Name = "Rare Boss", Toggle = "AutoRareBoss", List = "RareBossList",
-        Names = { "King Samurai [Lv. 3500]", "Expert Swordman [Lv. 3000]", "Ms. Mother [Lv. 7500]", "Dragon [Lv. 5000]" } },
+        Names = { "King Samurai [Lv. 3500]", "Expert Swordman [Lv. 3000]", "Ms. Mother [Lv. 7500]", "Dragon [Lv. 5000]",
+            "Monster [Lv. 2500]", "Bushido Ape [Lv. 5000]", "Pteranodon [Lv. 12500]", "Lord of Saber [Lv. 8500]", "Samurai Soul [Lv. 7500]" } },
     { Key = "Summon", Name = "Summon Boss", Toggle = "AutoSummonBoss", List = "SummonBossList",
         Names = { "The Ice King [Lv. 3350]", "The Crimson Demon [Lv. 3375]", "Dark Beard [Lv. 3475]", "Lucidus [Lv. 3575]" } },
+    -- อีเวนต์ทะเลจริง = มีตัวนับของเกม (LegacyPoseFrame): Sea 2 SeaMonsterSpawnText (Sea King / Hydra) + GhostShipSpawnText /
+    -- Sea 3 ThirdSeaMonsterSpawnText (Abyssal Tyrant / Drakenfyr / Deepsea Crusher / Chaos Kraken)
     { Key = "SeaEvent", Name = "Sea Event", Toggle = "AutoSeaEvent", List = "SeaEventList", Sea = true,
-        Names = { "SeaKing", "HydraSeaKing", "Ghost Ship" } },
+        Names = { "SeaKing", "HydraSeaKing", "Ghost Ship", "SeaDragon", "ThirdSeaDragon", "ThirdSeaEldritch Crab", "FuryTentacle" } },
+    -- บอสทะเลที่ไม่ใช่อีเวนต์: Serpent (ตกปลาน้ำวน ทุกทะเล) / Kraken Tentacle (แท่นเรียก Sea 2) / Depth King (ตัวนับของตัวเอง Sea 3)
     { Key = "SeaBoss", Name = "Sea Boss", Toggle = "AutoSeaBoss", List = "SeaBossList", Sea = true,
-        Names = { "Serpent", "SeaDragon", "FuryTentacle", "Tentacle", "ThirdSeaDragon", "ThirdSeaEldritch Crab", "Depth King" } },
+        Names = { "Serpent", "Tentacle", "Depth King" } },
     { Key = "Galleon", Name = "Galleon", Toggle = "AutoGalleon", List = "GalleonList", Sea = true,
         Names = { "Galleon Boss", "Ghost Galleon Boss", "Kraken Galleon Boss", "Royal Galleon Boss", "Shark Galleon Boss", "Whale Galleon Boss" } },
     { Key = "Halloween", Name = "Halloween", Toggle = "AutoHalloweenBoss", List = "HalloweenList",
@@ -2464,6 +2854,14 @@ end
 -- ลำดับหมวด (หน้า Rules) - หมวดที่ไม่อยู่ในรายการต่อท้าย
 function Boss.Order()
     local Order, Seen = { }, { }
+    -- boss categories in Priority page order
+    local Prio = Systems.Priority
+    if Prio and Prio.Order then
+        for _, Unit in ipairs(Prio.Order()) do
+            if Unit.Boss then table.insert(Order, Unit.Boss) end
+        end
+        return Order
+    end
     for _, Key in ipairs(Config().BossKindOrder or { }) do
         local Kind = Boss.ByKey[Key]
         if Kind and not Seen[Key] then
@@ -2640,41 +3038,367 @@ function Boss.SeaTimers()
     return Monster, Attr("SeaMonsterSpawnText"), Attr("GhostShipSpawnText"), Attr("ThirdSeaMonsterSpawnText")
 end
 
--- ย้ายเซิร์ฟ: สุ่มจากเซิร์ฟสาธารณะคนน้อยสุด 100 อัน (แย่งบอสน้อย, ไม่เอาเซิร์ฟเดิม) ผ่าน games.roblox.com
--- วาร์ปไม่ผ่าน (เซิร์ฟเต็ม / ปิด) = ลองเซิร์ฟอื่นทันที ไม่ต้องรอ 30 วิ / ขอรายชื่อเซิร์ฟไม่ได้ = ลองใหม่รอบหน้า
-Boss.HoppedAt, Boss.HopFailed, Boss.HopMessage = 0, { }, nil
-TrackConnection(game:GetService("TeleportService").TeleportInitFailed:Connect(function(Player)
-    if Player ~= LocalPlayer or os.clock() - Boss.HoppedAt > 60 then return end
-    if Boss.HopTarget then Boss.HopFailed[Boss.HopTarget] = true end
-    Boss.HoppedAt = 0
-    task.delay(2, function() if Alive() then Boss.Hop(Boss.HopMessage) end end)
-end))
-function Boss.Hop(Message)
-    if os.clock() - Boss.HoppedAt < 15 then return end
-    Boss.HoppedAt, Boss.HopMessage = os.clock(), Message
-    local Request = request or http_request or (syn and syn.request) or (http and http.request)
-    if not Request then return end
-    local Ok, Response = pcall(Request, {
-        Url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId),
-        Method = "GET",
-    })
-    if not (Ok and type(Response) == "table" and Response.Body) then Boss.HoppedAt = 0 return end
-    local Fine, Data = pcall(function() return HttpService:JSONDecode(Response.Body) end)
-    if not (Fine and type(Data) == "table" and type(Data.data) == "table") then Boss.HoppedAt = 0 return end
-    local List = { }
-    for _, Server in ipairs(Data.data) do
-        local Playing, Cap = tonumber(Server.playing), tonumber(Server.maxPlayers)
-        if type(Server.id) == "string" and Server.id ~= game.JobId and not Boss.HopFailed[Server.id]
-            and Playing and Cap and Playing < Cap - 1 then
-            table.insert(List, Server.id)
+function Boss.NextEvent()
+    for _, Each in ipairs(Boss.Hops.Timers()) do
+        if Each.Event then return Each end
+    end
+    return nil
+end
+
+---- Server hop (every system uses this one) ----
+--
+-- Rewritten 2026-11-22 (user: "No other server found" on hop). Measured live:
+--   * games.roblox.com servers/Public allows 3 requests a minute per IP. The old hop spent one per try (and retried every
+--     10s, the sea hopper once per server), so the 4th got a 429 = empty list = "No other server found".
+--   * The game has its own Server Browser: ClientNetwork.GetServerLists:InvokeServer() -> list, version /
+--     { JobId, PlaceId, PlayerCount, MaxPlayers, Region, CreatedAt } x 1001 in ~0.1s, 12 calls in a row all answered.
+--     About 700 are full and it only holds busy servers (7-12 players).
+-- So: game list first (2+ free slots) -> Roblox list (cached in a file for every account on this PC, waits out a 429)
+--     -> game list (1 free slot) -> nothing new = wait and ask again.
+-- Never the same server (user 2026-11-22): every server landed in is skipped for 6h, kept in a file + teleport setting
+-- (executors without files) + memory. No Teleport(PlaceId) any more: Roblox matchmaking put us straight back into
+-- the server we left (22:31, the one repeat in 66 logged joins). A failed join is only skipped for 2 minutes.
+-- HopBody = source text on purpose: the sea hopper runs it from queue_on_teleport before the hub exists.
+Boss.HopBody = [====[
+local Http = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local Teleport = game:GetService("TeleportService")
+local Storage = game:GetService("ReplicatedStorage")
+local Rng = Random.new()
+local M = { Busy = false, Tries = 9, Wait = 8, MovingWait = 40, EmptyWait = 5, PublicFresh = 90, PublicStale = 600,
+    VisitedFor = 21600, FailedFor = 120, Memory = {} }
+local Setting = "ValkyrieVisited"
+local Folder = "Valkyrie Hub"
+
+local function Read(Name)
+    local Ok, Data = pcall(function()
+        if not isfile(Folder .. "/" .. Name) then return nil end
+        return Http:JSONDecode(readfile(Folder .. "/" .. Name))
+    end)
+    return Ok and type(Data) == "table" and Data or {}
+end
+
+local function Write(Name, Data)
+    pcall(function()
+        if not isfolder(Folder) then makefolder(Folder) end
+        writefile(Folder .. "/" .. Name, Http:JSONEncode(Data))
+    end)
+end
+
+local function VisitedFile()
+    local Me = Players.LocalPlayer
+    return ("KL_Hop_%s.json"):format(Me and tostring(Me.UserId) or "0")
+end
+
+-- servers this account was in (VisitedFor) or just failed to join (FailedFor): file + teleport setting + memory
+function M.Visited()
+    local Out, Now, Name = {}, os.time(), VisitedFile()
+    local function Add(From)
+        for Id, At in pairs(type(From) == "table" and From or {}) do
+            At = tonumber(At)
+            if type(Id) == "string" and At and Now - At < M.VisitedFor and (not Out[Id] or At > Out[Id]) then Out[Id] = At end
         end
     end
-    if #List == 0 then Boss.HoppedAt = 0 return end
-    Boss.HopTarget = List[math.random(#List)]
-    pcall(QueueLoader)
-    Library:Notify("Valkyrie Hub", Message or "No boss here - hopping server", 4)
+    Add(Read(Name))
     pcall(function()
-        game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, Boss.HopTarget, LocalPlayer)
+        local Kept = Teleport:GetTeleportSetting(Setting)
+        if type(Kept) == "string" then Add(Http:JSONDecode(Kept)[Name]) end
+    end)
+    Add(M.Memory)
+    return Out
+end
+
+-- KeepFor = seconds to skip it / none = VisitedFor. The server we are in always counts as visited
+function M.Mark(Id, KeepFor)
+    local List, Now, Name = M.Visited(), os.time(), VisitedFile()
+    List[Id] = KeepFor and Now - M.VisitedFor + KeepFor or Now
+    List[game.JobId] = Now
+    M.Memory = List
+    Write(Name, List)
+    pcall(function() Teleport:SetTeleportSetting(Setting, Http:JSONEncode({ [Name] = List })) end)
+end
+
+-- queue_on_teleport is one slot on some executors, a list on others (Potassium, measured 2026-11-22: the loader queued
+-- at hub start ran first and the sea hopper never did / the same hopper queued twice = two hops at once).
+-- So every chunk of ours carries an id: only the one queued last runs, once. Other scripts' queues are left alone.
+M.QueueKey = "ValkyrieQueue"
+function M.Wrap(Code)
+    local Id = Http:GenerateGUID(false)
+    return ([[local T, E = game:GetService("TeleportService"), (getgenv and getgenv()) or _G
+if E.ValkyrieQueueRan == game.JobId then return end
+local Ok, Want = pcall(T.GetTeleportSetting, T, %q)
+if Ok and type(Want) == "string" and Want ~= "" and Want ~= %q then return end
+E.ValkyrieQueueRan = game.JobId
+]]):format(M.QueueKey, Id) .. Code, Id
+end
+
+-- the id is only moved on once the executor took the chunk: a failed queue leaves the previous one in charge
+function M.Queue(Queue, Code, Id)
+    if not pcall(Queue, Code) then return false end
+    pcall(function() Teleport:SetTeleportSetting(M.QueueKey, Id) end)
+    return true
+end
+
+-- Third Sea boss timers, what the Legacy Pose compass shows (no compass needed). A marker Part + attribute "Text":
+--   workspace.Island: Kraken / SeaDragon / Dragon / Crab Location = the next sea monster, "<name> Galleon Boss", JackOLocation
+--   workspace.Areas:  SerpentLocation, DepthKingLocation
+-- Measured one whole round 2026-11-22: CrabLocation 00:00:00 -> 1s later Text gone, ThirdSeaMonsterSpawnText "SET SAIL",
+-- model ThirdSeaEldritch Crab up -> killed -> marker removed, SeaDragonLocation 01:59:58 = the next one.
+M.Markers = {
+    KrakenLocation = "FuryTentacle", SeaDragonLocation = "SeaDragon", DragonLocation = "ThirdSeaDragon",
+    CrabLocation = "ThirdSeaEldritch Crab", SerpentLocation = "Serpent", DepthKingLocation = "Depth King",
+    JackOLocation = "Jack o lantern [Lv. 10000]",
+}
+M.Events = { SeaDragon = true, ThirdSeaDragon = true, ["ThirdSeaEldritch Crab"] = true, FuryTentacle = true }
+
+function M.Seconds(Text)
+    if type(Text) ~= "string" then return nil end
+    local Hour, Min, Sec = Text:match("(%d+):(%d+):(%d+)")
+    if not Hour then return nil end
+    return tonumber(Hour) * 3600 + tonumber(Min) * 60 + tonumber(Sec)
+end
+
+-- { Key, Left = seconds / nil = out, Part, Event } soonest first / Key nil = sea monster whose marker is not here yet
+function M.Timers()
+    local Third = Storage:GetAttribute("ThirdSeaMonsterSpawnText")
+    if Third == nil then return {} end
+    local List, Event, Next = {}, nil, M.Seconds(Third)
+    for _, Name in ipairs({ "Island", "Areas" }) do
+        local Folder = workspace:FindFirstChild(Name)
+        for _, Part in ipairs(Folder and Folder:GetChildren() or {}) do
+            local Key = M.Markers[Part.Name] or (Part.Name:find("Galleon Boss$") and Part.Name) or nil
+            if Key and Part:IsA("BasePart") then
+                local Left = M.Seconds(Part:GetAttribute("Text"))
+                local Each = { Key = Key, Left = Left, Part = Part }
+                if M.Events[Key] then
+                    -- counting marker = the next one / none counts = only true once the sea timer says SET SAIL
+                    if (Left and not (Event and Event.Left)) or (not Left and not Next and not Event) then Event = Each end
+                else
+                    table.insert(List, Each)
+                end
+            end
+        end
+    end
+    Event = Event or {}
+    Event.Event, Event.Left = true, Next
+    table.insert(List, Event)
+    table.sort(List, function(A, B)
+        local Left, Right = A.Left or -1, B.Left or -1
+        if Left ~= Right then return Left < Right end
+        return tostring(A.Key) < tostring(B.Key)
+    end)
+    return List
+end
+
+-- every timer of a wanted boss that is out or due within Minutes
+function M.Soon(Want, Minutes)
+    local Out = {}
+    for _, Each in ipairs(M.Timers()) do
+        local Wanted = Each.Key and Want[Each.Key]
+        if not Each.Key then
+            for Key in pairs(M.Events) do Wanted = Wanted or Want[Key] end
+        end
+        if Wanted and (not Each.Left or Each.Left <= Minutes * 60) then table.insert(Out, Each) end
+    end
+    return Out
+end
+
+function M.Normalize(Raw)
+    local Out = {}
+    for _, Each in ipairs(type(Raw) == "table" and Raw or {}) do
+        if type(Each) == "table" and type(Each.JobId) == "string" and (Each.PlaceId == nil or Each.PlaceId == game.PlaceId) then
+            table.insert(Out, { id = Each.JobId, playing = tonumber(Each.PlayerCount), maxPlayers = tonumber(Each.MaxPlayers),
+                born = tonumber(Each.CreatedAt), region = Each.Region })
+        end
+    end
+    return Out
+end
+
+-- the game's Server Browser list
+function M.Game()
+    if M.GameList and os.clock() - M.GameAt < 15 then return M.GameList end
+    local Remote = Storage
+    for _, Name in ipairs({ "Chest", "Assets", "Modules", "Network", "ClientNetwork", "GetServerLists" }) do
+        Remote = Remote:WaitForChild(Name, 3)
+        if not Remote then return {} end
+    end
+    local Done, Raw
+    task.spawn(function()
+        local Ok, Result = pcall(function() return (Remote:InvokeServer()) end)
+        Done, Raw = true, Ok and Result or nil
+    end)
+    local From = os.clock()
+    while not Done and os.clock() - From < 6 do task.wait(0.05) end
+    local List = M.Normalize(Raw)
+    -- an empty answer is kept 5s: one pick asks up to three times, 6s each when the server is silent
+    M.GameList, M.GameAt = List, #List > 0 and os.clock() or os.clock() - 10
+    return List
+end
+
+-- Roblox list: the emptiest servers + ping, 3 requests a minute, so cached on disk
+function M.Public()
+    local Name = ("KL_Servers_%d.json"):format(game.PlaceId)
+    local Cache, Now = Read(Name), os.time()
+    local List = type(Cache.List) == "table" and Cache.List or {}
+    local Age = Now - (tonumber(Cache.At) or 0)
+    if #List > 0 and Age < M.PublicFresh then return List end
+    local Old = Age < M.PublicStale and List or {}
+    if Now < (tonumber(Cache.WaitUntil) or 0) then return Old end
+    local Send = request or http_request or (syn and syn.request) or (http and http.request)
+    if not Send then return Old end
+    local Ok, Res = pcall(Send, { Method = "GET",
+        Url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId) })
+    if not (Ok and type(Res) == "table") then return Old end
+    local Left, Reset
+    for Key, Value in pairs(type(Res.Headers) == "table" and Res.Headers or {}) do
+        local Lower = string.lower(tostring(Key))
+        if Lower == "x-ratelimit-remaining" then Left = tonumber(Value)
+        elseif Lower == "x-ratelimit-reset" or Lower == "retry-after" then Reset = tonumber(Value) end
+    end
+    local Fine, Data = pcall(function() return Http:JSONDecode(Res.Body) end)
+    local Fresh = {}
+    if Fine and type(Data) == "table" and type(Data.data) == "table" then
+        for _, Each in ipairs(Data.data) do
+            if type(Each.id) == "string" then
+                table.insert(Fresh, { id = Each.id, playing = tonumber(Each.playing), maxPlayers = tonumber(Each.maxPlayers), ping = tonumber(Each.ping) })
+            end
+        end
+    end
+    if #Fresh > 0 then
+        Write(Name, { At = Now, List = Fresh, WaitUntil = Left == 0 and Now + (Reset or 60) or nil })
+        return Fresh
+    end
+    Cache.WaitUntil = Now + (Reset or 30)
+    Write(Name, Cache)
+    return Old
+end
+
+-- one server out of a list: not this one / not skipped / has Spare slots / lowest By (ties = random)
+function M.Choose(List, Skip, Spare, By, Keep)
+    local Best, Low = {}, nil
+    for _, Each in ipairs(List) do
+        local Playing, Max = tonumber(Each.playing), tonumber(Each.maxPlayers)
+        if type(Each.id) == "string" and Each.id ~= game.JobId and not Skip[Each.id] and Playing and Playing > 0
+            and (not Max or Playing <= Max - (Spare or 1)) and (not Keep or Keep(Each)) then
+            if By then
+                local Value = tonumber(Each[By]) or math.huge
+                if not Low or Value < Low then
+                    Best, Low = { Each }, Value
+                elseif Value == Low then
+                    table.insert(Best, Each)
+                end
+            else
+                table.insert(Best, Each)
+            end
+        end
+    end
+    if #Best == 0 then return nil end
+    return Best[Rng:NextInteger(1, #Best)]
+end
+
+-- Options.Mode = nil (any) / "Players" / "Ping" / "Age" (Options.Keep) -> a server not visited, or nil = none right now
+function M.Next(Options, Tried)
+    local Mode, Skip = Options.Mode, M.Visited()
+    for Id in pairs(Tried) do Skip[Id] = true end
+    local Pick
+    if Mode == "Players" then
+        Pick = M.Choose(M.Public(), Skip, 1, "playing") or M.Choose(M.Game(), Skip, 1, "playing")
+    elseif Mode == "Ping" then
+        Pick = M.Choose(M.Public(), Skip, 1, "ping")
+    elseif Mode == "Age" then
+        Pick = M.Choose(M.Game(), Skip, 1, nil, Options.Keep)
+    end
+    return Pick
+        or M.Choose(M.Game(), Skip, 2)
+        or M.Choose(M.Public(), Skip, 1)
+        or M.Choose(M.Game(), Skip, 1)
+end
+
+-- keeps trying until the teleport takes us away / false = every try failed
+function M.Run(Options)
+    if M.Busy then return false end
+    M.Busy = true
+    local Me, Failed, Moving = Players.LocalPlayer, nil, false
+    local function Live() return not Options.Alive or Options.Alive() end
+    local Connections = {
+        Teleport.TeleportInitFailed:Connect(function(Player, Result)
+            if Player == Me then Failed = Result and Result.Name or "Failure" end
+        end),
+        Me.OnTeleport:Connect(function(State)
+            if State == Enum.TeleportState.Failed then Failed = Failed or "Failure"
+            elseif State ~= Enum.TeleportState.RequestedFromServer then Moving = true end
+        end),
+    }
+    local Ok, Err = pcall(function()
+        local Tried = {}
+        M.Mark(game.JobId)
+        for Try = 1, M.Tries do
+            local Pick = M.Next(Options, Tried)
+            if not Live() then return end
+            Failed, Moving = nil, false
+            if Options.OnTry then pcall(Options.OnTry, Try, Pick) end
+            if Pick then
+                Tried[Pick.id] = true
+                -- before sending: once it works this script is gone
+                M.Mark(Pick.id)
+                local Sent = pcall(function() Teleport:TeleportToPlaceInstance(game.PlaceId, Pick.id, Me) end)
+                local From = os.clock()
+                while Sent and Live() and not Failed and os.clock() - From < (Moving and M.MovingWait or M.Wait) do task.wait(0.1) end
+                M.Last = Failed or (Sent and "NoAnswer" or "Error")
+                if not Live() then return end
+                M.Mark(Pick.id, M.FailedFor)
+                if Options.OnFail then pcall(Options.OnFail, Try, M.Last) end
+                pcall(function() game:GetService("GuiService"):ClearError() end)
+                -- Flooded = too many teleports / IsTeleporting = the last one is still running
+                task.wait((M.Last == "Flooded" or M.Last == "IsTeleporting") and 6 or 0.4)
+            else
+                -- nothing new right now: servers fill and empty all the time, ask again
+                M.Last = "NoNewServer"
+                M.GameList = nil
+                task.wait(M.EmptyWait)
+            end
+        end
+    end)
+    for _, Each in ipairs(Connections) do Each:Disconnect() end
+    M.Busy = false
+    if not Ok then warn("[ValkyrieHub] Server hop: " .. tostring(Err)) end
+    return false
+end
+
+return M
+]====]
+Boss.Hops = loadstring(Boss.HopBody)()
+pcall(Boss.Hops.Mark, game.JobId) -- however we got here (hop / sea travel / Roblox), it is not hopped back into
+
+-- ผู้ใช้ 2026-11-21: "เช็คแล้วไม่เจอ ย้ายได้เลย" -> ไม่มีเวลารอ (Hop Wait) แล้ว / รอแค่ 2 วิหลัง hub เริ่ม ให้ตัวละคร+โมเดลเข้าครบ
+Boss.HopReadyAt = os.clock() + 2
+function Boss.HopReady() return os.clock() >= Boss.HopReadyAt end
+Boss.HopAgainAt = 0 -- loops ask every 0.5-2s: one hop at a time, 5s rest after a hop that failed every try
+
+function Boss.Hop(Message, Options)
+    if Boss.HopStarting or Boss.Hops.Busy or os.clock() < Boss.HopAgainAt then return end
+    Boss.HopStarting = true
+    Options = Options or { }
+    Library:Notify("Valkyrie Hub", Message or "Hopping server", 3)
+    pcall(QueueLoader)
+    task.spawn(function()
+        local Ok, Err = pcall(Boss.Hops.Run, {
+            Mode = Options.Mode, Keep = Options.Keep, Alive = Alive,
+            OnTry = function(Try, Pick)
+                local Where = "Waiting for a server you haven't been to"
+                if Pick then
+                    Where = ("%s %s/%s"):format(Library.Tr("Joining"), tostring(Pick.playing or "?"), tostring(Pick.maxPlayers or "?"))
+                    if Pick.region then Where = Where .. "  " .. tostring(Pick.region) end
+                    if Try > 1 then Where = ("%s  (%d)"):format(Where, Try) end
+                end
+                Library:Notify("Valkyrie Hub", Where, 3)
+            end,
+            OnFail = function(_, Why)
+                Library:Notify("Valkyrie Hub", Why == "GameFull" and "Server full - trying another" or "Join failed - trying another", 3)
+            end,
+        })
+        if not Ok then warn("[ValkyrieHub] Server hop: " .. tostring(Err)) end
+        Boss.HopStarting, Boss.HopAgainAt = nil, os.clock() + 5
     end)
 end
 
@@ -2684,74 +3408,198 @@ function Farm.On()
         or (Sea and Sea.Solo ~= nil and Sea.Solo.Parent ~= nil)) and true or false
 end
 
--- เควสที่มอนไม่เกิดในเซิร์ฟนี้ (ยืนรอที่จุดเกิด 15 วิไม่เจอสักตัว) = ข้าม 5 นาที ไปเควสถัดลงมา
--- วัดสด 2026-11-14: Kill 4 Dead Troupe Captain (3850) ไม่มีมอนเกิดเลยแม้ยืนที่ NPC -> ฟาร์มค้างไม่ตี
+---- Auto Farm Level, like Haze Sea: the level table (Game.LevelConfig) + one function per step ----
+--
+--   CheckLevel        best entry of this sea for the level
+--   CurrentEntry      that, or the fallback while its boss respawns
+--   FindFallback      best normal quest under a boss
+--   WaitPos / ArrivedAtSpot   where an entry is waited for
+--   QuestMatches / AcceptQuest / CancelQuest
+--   QuestStep         keeps the quest log on the entry
+--   LevelStep         what Farm.Step hunts
+
+-- mob never spawned here = skipped for a while (measured 2026-11-14: Kill 4 Dead Troupe Captain stayed empty and the
+-- farm hung): stood at its spot MobWait seconds without one = MobSkip, searched every ring without one = MissingFor
 Farm.Missing = { }
 Farm.MissingFor = 300
+Farm.MobWait = 25
+Farm.MobSkip = 60
 
-function Farm.IsMissing(Name)
-    local At = Farm.Missing[Name]
-    return At ~= nil and os.clock() - At < Farm.MissingFor
+function Farm.SkipQuest(Name, Seconds)
+    Farm.Missing[Name] = os.clock() + (Seconds or Farm.MissingFor)
 end
 
-function Farm.Pick(From)
-    local Level = Game.Level()
-    for _, Quest in ipairs(Game.QuestList()) do
-        if Quest.Level <= Level and not Farm.IsMissing(Quest.Name) then
-            if not Quest.Boss then return Quest end
-            if Game.FindMob({ [Quest.Mob] = true }, From) then return Quest end
+function Farm.IsMissing(Name)
+    local Until = Farm.Missing[Name]
+    return Until ~= nil and os.clock() < Until
+end
+
+-- Quest bosses only exist while a player is near their spawn and respawn 30-40s after dying (measured Third Sea
+-- 2026-11-21: from the Forgotten Coliseum Quest 1 island Abyssal Swordsman 4750 / Tempest / Inferno were never in
+-- workspace.Monster.Boss, so Lv. 4762 farmed Deepfire Combatant 4550). A boss with a known spawn counts as available.
+-- Rotation like Haze Sea (user 2026-11-21): fly to the boss spawn; not up after BossWait seconds there = farm the
+-- best normal quest below it for BossHold seconds, then look again. Boss in sight = drop the filler, take the boss.
+Farm.BossWait = 5
+Farm.BossHold = 45
+Farm.SpotRadius = 250
+Farm.BossWaitAt = { }
+Farm.Filler = nil -- { Boss = boss quest name, Quest = filler entry, Until = os.clock() }
+
+function Farm.EntryOf(Name)
+    for _, Entry in ipairs(Game.QuestList()) do
+        if Entry.Name == Name then return Entry end
+    end
+    return nil
+end
+
+function Farm.FindEntryByMob(Mob)
+    for _, Entry in ipairs(Game.QuestList()) do
+        if Entry.Mob == Mob then return Entry end
+    end
+    return nil
+end
+
+function Farm.BossUp(Entry, From)
+    return Game.FindMob({ [Entry.Mob] = true }, From) ~= nil
+end
+
+function Farm.CheckLevel(Level, From)
+    Level = Level or Game.Level()
+    for _, Entry in ipairs(Game.QuestList()) do
+        if Entry.Level <= Level and not Farm.IsMissing(Entry.Name) then
+            if not Entry.Boss or Entry.Pos then return Entry end
+            if Farm.BossUp(Entry, From) then return Entry end
+            -- not in the table (added by a game update): the game knows where a quest boss spawns even while it is
+            -- dead / no answer = raid boss, taken only while it is up
+            if not Entry.Raid then
+                if Game.Spawns[Entry.Mob] then return Entry end
+                local Found = Game.EntityLocation(Entry.Mob)
+                if Found then
+                    Game.MarkSpawn(Entry.Mob, Found)
+                    return Entry
+                end
+            end
         end
     end
     return nil
 end
 
-function Farm.Cancel()
-    local Remote = Game.Remote("Functions", "EtcFunction")
-    if Remote then pcall(function() Remote:InvokeServer("CancelQuest", { }) end) end
-end
-
-function Farm.Take(Name)
-    if os.clock() - Farm.LastTake < 1 then return end
-    Farm.LastTake = os.clock()
-    local Remote = Game.Remote("Functions", "Quest")
-    if Remote then pcall(function() Remote:InvokeServer("take", Name) end) end
-end
-
--- NPC ที่ให้เควสนี้ (ไว้ลอยรอใกล้ ๆ ตอนมอนยังไม่เกิด)
-function Farm.GiverOf(Name)
-    for _, Quest in ipairs(Game.QuestList()) do
-        if Quest.Name == Name then return Quest.Npc end
+function Farm.FindFallback(BossEntry, Level)
+    Level = Level or Game.Level()
+    for _, Entry in ipairs(Game.QuestList()) do
+        if not Entry.Boss and Entry.Level < BossEntry.Level and Entry.Level <= Level and not Farm.IsMissing(Entry.Name) then
+            return Entry
+        end
     end
     return nil
 end
 
--- คืนชื่อมอนของเควสที่ทำอยู่ + ตำแหน่งสำรอง (NPC) ไว้ลอยรอ
+function Farm.WaitPos(Entry)
+    return Entry.Pos or Game.Spawns[Entry.Mob]
+end
+
+function Farm.ArrivedAtSpot(Entry, From)
+    local Spot = Farm.WaitPos(Entry)
+    return Spot ~= nil and From ~= nil and (Spot - From).Magnitude <= Farm.SpotRadius
+end
+
+function Farm.CurrentEntry(From)
+    local Want = Farm.CheckLevel(Game.Level(), From)
+    if not (Want and Want.Boss) then
+        Farm.Filler = nil
+        return Want
+    end
+    if Farm.BossUp(Want, From) then
+        Farm.Filler, Farm.BossWaitAt[Want.Name] = nil, nil
+        return Want
+    end
+    local Filler = Farm.Filler
+    if Filler and Filler.Boss == Want.Name and os.clock() < Filler.Until and not Farm.IsMissing(Filler.Quest.Name) then
+        return Filler.Quest
+    end
+    Farm.Filler = nil
+    if not Farm.ArrivedAtSpot(Want, From) then
+        Farm.BossWaitAt[Want.Name] = nil
+        return Want
+    end
+    Farm.BossWaitAt[Want.Name] = Farm.BossWaitAt[Want.Name] or os.clock()
+    if os.clock() - Farm.BossWaitAt[Want.Name] < Farm.BossWait then return Want end
+    Farm.BossWaitAt[Want.Name] = nil
+    local Fallback = Farm.FindFallback(Want)
+    if not Fallback then return Want end
+    Farm.Filler = { Boss = Want.Name, Quest = Fallback, Until = os.clock() + Farm.BossHold }
+    return Fallback
+end
+
+function Farm.QuestMatches(Entry)
+    return Entry ~= nil and LocalPlayer.CurrentQuest.Value == Entry.Name
+end
+
+function Farm.CancelQuest()
+    local Remote = Game.Remote("Functions", "EtcFunction")
+    if Remote then pcall(function() Remote:InvokeServer("CancelQuest", { }) end) end
+end
+
+function Farm.AcceptQuest(Entry)
+    if os.clock() - Farm.LastTake < 1 then return end
+    Farm.LastTake = os.clock()
+    local Remote = Game.Remote("Functions", "Quest")
+    if Remote then pcall(function() Remote:InvokeServer("take", Entry.Name) end) end
+end
+
+-- คืนชื่อมอนของเควสที่ทำอยู่ + ตำแหน่งสำรอง (NPC) ไว้ลอยรอ + entry ในตาราง
 -- ถือเควสเดิมอยู่ก็ต้องคืน NPC ด้วย: มอนเกิดเฉพาะใกล้ผู้เล่น (วัดสด: Dead Troupe Captain ไม่มีในแมพเลย
 -- ตอนยืนห่าง 14k studs) - ไม่มีจุดรอ = ยืนนิ่งไม่ตี
 function Farm.QuestStep(From)
-    local Want = Farm.Pick(From)
+    local Want = Farm.CurrentEntry(From)
     local Current = LocalPlayer.CurrentQuest.Value
+    -- boss not up yet: fly to its spawn and leave the quest log alone (a half-done filler stays)
+    if Want and Want.Boss and not Farm.BossUp(Want, From) then
+        Farm.Quest = Current ~= "" and Current or nil
+        return Want.Mob, Want.Npc, Want
+    end
     if Current ~= "" then
         local Data = Game.QuestData(Current)
         local Mob = Data and type(Data.Mob) == "string" and Data.Mob
         if Mob and Current:sub(1, 5) == "Kill " then
             local Level = tonumber(Data.Level) or 0
-            local BossGone = (tonumber(Data.Ammount) or 1) == 1 and not Data.DailyQuest
-                and not Game.FindMob({ [Mob] = true }, From)
+            local IsBoss = (tonumber(Data.Ammount) or 1) == 1 and not Data.DailyQuest
+            local BossGone = IsBoss and not Game.FindMob({ [Mob] = true }, From)
             local Started = LocalPlayer.QuestProgress.Value > 0
-            if not Farm.IsMissing(Current) and (Data.DailyQuest or (not BossGone and (not Want or Started or Level >= Want.Level))) then
+            local Keep = Data.DailyQuest or not Want or Farm.QuestMatches(Want)
+                or (not Want.Boss and not BossGone and (Started or Level >= Want.Level))
+            if not Farm.IsMissing(Current) and Keep then
                 Farm.Quest = Current
-                return Mob, Current, Farm.GiverOf(Current)
+                local Entry = Farm.EntryOf(Current)
+                return Mob, Entry and Entry.Npc, Entry
             end
         end
         if not Want then return nil end
-        Farm.Cancel()
+        Farm.CancelQuest()
         task.wait(0.3)
     end
     if not Want then return nil end
-    Farm.Take(Want.Name)
+    Farm.AcceptQuest(Want)
     Farm.Quest = Want.Name
-    return Want.Mob, Want.Name, Want.Npc
+    return Want.Mob, Want.Npc, Want
+end
+
+-- normal mob: standing on its spot and not one shows up = skip it for a minute, farm the quest below
+function Farm.WatchSpot(Entry, From)
+    if not Entry or Entry.Boss or not Farm.ArrivedAtSpot(Entry, From) or Game.FindMob({ [Entry.Mob] = true }, From) then
+        Farm.Waiting = nil
+        return
+    end
+    if not Farm.Waiting or Farm.Waiting.Name ~= Entry.Name then Farm.Waiting = { Name = Entry.Name, At = os.clock() } end
+    if os.clock() - Farm.Waiting.At < Farm.MobWait then return end
+    Farm.Waiting = nil
+    Farm.SkipQuest(Entry.Name, Farm.MobSkip)
+end
+
+function Farm.LevelStep(From)
+    local Mob, Npc, Entry = Farm.QuestStep(From)
+    Farm.WatchSpot(Entry, From)
+    return Mob, Npc
 end
 
 -- จุดค้นหา: NPC ก่อน แล้ววงรัศมี 400 / 800 / 1200 วงละ 8 จุด (วัดสด: มอนเกิดเมื่อผู้เล่นเข้าใกล้ไม่กี่ร้อย studs)
@@ -2779,7 +3627,7 @@ function Farm.Step()
 
     -- Auto Boss: บอสที่เลือกเกิด = ตีก่อน (Stop Farm For Boss ปิด = รอจนไม่มีฟาร์มอื่นเปิดอยู่)
     -- บอสทะเล (Sea Event / Sea Boss / Galleon) ลอยสูงตาม Sea Boss Height + ระยะตีไกลขึ้น
-    Farm.HeightOverride, Farm.Reach, Farm.Above = nil, 40, nil
+    Farm.HeightOverride, Farm.Reach, Farm.Above, Farm.Anchor = nil, 40, nil, nil
     if Boss.Summoning then
         Farm.Target, Farm.Hover = nil, nil
         return
@@ -2796,7 +3644,7 @@ function Farm.Step()
     local Solo = Sea and Sea.SoloTentacle and Sea.SoloTentacle()
     if Solo then
         Sea.BusyAt = os.clock()
-        Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 25
+        Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 45
         Farm.Reach = Farm.HeightOverride + 160
         Farm.Target, Farm.Hover = Solo, nil
         return
@@ -2831,7 +3679,7 @@ function Farm.Step()
         if Plan.Weapon then Game.WeaponKind, Game.WeaponKindUntil = Plan.Weapon, os.clock() + 1 end
         Farm.Above = Plan.Above
         if Plan.Sea then
-            Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 25
+            Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 45
             Farm.Reach = Farm.HeightOverride + 160
         end
         if Plan.Find then
@@ -2850,11 +3698,18 @@ function Farm.Step()
         return
     end
 
+    -- boss vs farm: Priority page order (a boss category above Auto Farm Level / Mob interrupts it)
     local Busy = Config().AutoFarmLevel or Config().AutoFarmMob
-    local BossTarget = Boss.AnyOn() and (Config().BossInterrupt or not Busy) and Boss.Pick(Root.Position)
+    local Prio = Systems.Priority
+    local BossTarget
+    if Prio and Prio.Boss then
+        BossTarget = Prio.Boss(Root.Position)
+    else
+        BossTarget = Boss.AnyOn() and (Config().BossInterrupt or not Busy) and Boss.Pick(Root.Position)
+    end
     if BossTarget then
         if Boss.Current and Boss.Current.Sea then
-            Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 25
+            Farm.HeightOverride = tonumber(Config().SeaBossHeight) or 45
             Farm.Reach = Farm.HeightOverride + 160
         end
         Farm.Target, Farm.Hover = BossTarget, nil
@@ -2863,7 +3718,7 @@ function Farm.Step()
 
     local Names, Npc = { }, nil
     if Config().AutoFarmLevel then
-        local Mob, _, Giver = Farm.QuestStep(Root.Position)
+        local Mob, Giver = Farm.LevelStep(Root.Position)
         if Mob then Names[Mob] = true end
         Npc = Giver
     elseif Config().AutoFarmMob then
@@ -2872,7 +3727,10 @@ function Farm.Step()
 
     -- Sea King ออกแล้ว (UNLEASHED) แต่ยังไม่มีโมเดล = ไปหาที่โซนของมันก่อนฟาร์ม (Stop Farm For Boss ปิด = รอจนไม่มีฟาร์ม)
     local SeaKingKey = ReplicatedStorage:GetAttribute("Hydra") == true and "HydraSeaKing" or "SeaKing"
-    local SeaPoint = Config().AutoSeaEvent and (Config().BossInterrupt or not Busy)
+    local SeaFirst = not Busy
+        or (Prio and Prio.Rank and Prio.Rank("Boss:SeaEvent") < Prio.Rank("Farm"))
+        or (not Prio and Config().BossInterrupt)
+    local SeaPoint = Config().AutoSeaEvent and SeaFirst
         and Boss.SeaEventWanted()[SeaKingKey] and Boss.SeaSearchPoint()
     if SeaPoint then
         Farm.Target, Farm.Hover = nil, SeaPoint
@@ -2891,8 +3749,57 @@ end
 
 -- ไล่มอนตามชื่อ: เจอ = ตี / ไม่เจอ = ลอยรอที่จุดเกิดที่รู้ -> ถามเกม (GetEntityLocation) -> บินวนหารอบ NPC เควส
 -- Npc = ชื่อ NPC ใน AllNPC หรือ Vector3 / Quest = เควสที่ข้ามได้ถ้าหาครบทุกวงไม่เจอ
+-- Gather Mobs like Haze Sea (user 2026-11-21): mobs spread out = hit each full-health one for TagHold seconds so it
+-- aggroes and chases us; two or more within PackRadius = stand over the middle of that pack and hit them together.
+-- AggroRadius 400 not Haze's 120: King Legacy quest mobs spawn far apart (Obsidian Seeker 2026-11-21: 3 alive at
+-- 9 / 189 / 372 studs). Mobs are server-owned (isnetworkowner false) so they cannot be pulled, only aggroed.
+-- Measured on Kill 8 Obsidian Seeker: 7 kills / 40s with or without it - few mobs alive, spawn rate is the limit.
+Farm.AggroRadius, Farm.PackRadius, Farm.TagHold = 400, 20, 0.6
+Farm.Tagged = setmetatable({ }, { __mode = "k" })
+Farm.TagMob, Farm.TagUntil, Farm.Anchor = nil, 0, nil
+
+function Farm.PickPack(Names, From)
+    Farm.Anchor = nil
+    local Lead = Game.FindMob(Names, From)
+    local LeadRoot = Lead and Game.MobRoot(Lead)
+    if not (LeadRoot and Config().GatherMobs) then return Lead end
+    local List = Game.FindMobs(Names, LeadRoot.Position, Farm.AggroRadius)
+
+    local Best, BestCount, BestCenter = nil, 0, nil
+    for _, A in ipairs(List) do
+        local Sum, Count = Vector3.zero, 0
+        for _, B in ipairs(List) do
+            if (B.Root.Position - A.Root.Position).Magnitude <= Farm.PackRadius then
+                Sum, Count = Sum + B.Root.Position, Count + 1
+            end
+        end
+        if Count > BestCount then Best, BestCount, BestCenter = A, Count, Sum / Count end
+    end
+    if Best and BestCount > 1 then
+        Farm.TagMob, Farm.Anchor = nil, BestCenter
+        return Best.Model
+    end
+
+    for _, Each in ipairs(List) do
+        if Each.Full and not Farm.Tagged[Each.Model] then
+            if Farm.TagMob ~= Each.Model then
+                Farm.TagMob, Farm.TagUntil = Each.Model, os.clock() + Farm.TagHold
+            elseif os.clock() >= Farm.TagUntil then
+                Farm.Tagged[Each.Model], Farm.TagMob = true, nil
+            end
+            return Each.Model
+        end
+    end
+    Farm.TagMob = nil
+    local Weakest = nil
+    for _, Each in ipairs(List) do
+        if not Weakest or Each.Health < Weakest.Health then Weakest = Each end
+    end
+    return Weakest and Weakest.Model or Lead
+end
+
 function Farm.Chase(Names, Npc, From, Quest)
-    local Target = Game.FindMob(Names, From)
+    local Target = Farm.PickPack(Names, From)
     Farm.Target = Target
     if Target then
         Farm.Hover = nil
@@ -2925,17 +3832,15 @@ function Farm.Chase(Names, Npc, From, Quest)
         Farm.Hover = Point
         return
     end
-    if Quest then Farm.Missing[Quest] = os.clock() end
+    if Quest then Farm.SkipQuest(Quest) end
     Farm.SearchKey = nil
     Farm.Hover = Center
 end
 
 -- NPC ที่ให้เควสฆ่ามอนตัวนี้ (ไว้เป็นจุดค้นหา)
 function Farm.NpcForMob(Name)
-    for _, Quest in ipairs(Game.QuestList()) do
-        if Quest.Mob == Name then return Quest.Npc end
-    end
-    return nil
+    local Entry = Farm.FindEntryByMob(Name)
+    return Entry and Entry.Npc or nil
 end
 
 -- ตำแหน่งรอบเป้า (แบบ Anime Zero): Above / Below = ลอยบน/ใต้เป้าตาม Height Offset, Orbit = วนเป็นวงเหนือหัวเป้า
@@ -2954,10 +3859,89 @@ function Farm.StandPoint(Position, Dt)
     return Position + Vector3.new(0, Height, 0)
 end
 
+---- Footer: invisible floor under the feet while pinned (user 2026-11-22, like Anime Zero) ----
+--
+-- Pinned in the air = Humanoid in Freefall ~99% of the frames, fall animation over the farm.
+-- Collision group matters: it has to collide with our body (the Humanoid finds floors with the root's group) and not
+-- with Default, or every plain ray hits the footer (mouse aim, skills that snap to the ground = climbing on itself).
+-- Measured live: "Decoy" / "Plugin_Unselectable_Group" = 0 ray / mouse hits, Default = hit. No such group = no footer.
+-- Thin (0.2): a 1 thick one reached into the head of the mob below and was sometimes taken for a ladder (Climbing).
+-- A floor alone = missed hits (user 2026-11-22): standing, the Humanoid pulls the pitched body upright inside every
+-- physics step (24 deg) and the server aims M1 from that -> 0.35-0.64 hits a swing, 0.6-0.8 without a floor.
+-- So once it stands, EvaluateStateMachine is off until the footer goes: 0.004 deg, 0.64-1.13 hits, no fall animation.
+-- Not before it stands, FloorMaterial would freeze on Air. FooterHide puts it back (death / walk / stop / unload).
+Farm.Footer = { Size = Vector3.new(4, 0.2, 4), Groups = { "Decoy", "Plugin_Unselectable_Group" }, Picked = { } }
+
+function Farm.FooterGroup(Body)
+    local Footer = Farm.Footer
+    if Footer.Picked[Body] ~= nil then return Footer.Picked[Body] end
+    local Physics = game:GetService("PhysicsService")
+    local Found = false
+    for _, Name in ipairs(Footer.Groups) do
+        if Physics:IsCollisionGroupRegistered(Name) and Physics:CollisionGroupsAreCollidable(Name, Body)
+            and not Physics:CollisionGroupsAreCollidable(Name, "Default") then
+            Found = Name
+            break
+        end
+    end
+    Footer.Picked[Body] = Found
+    return Found
+end
+
+function Farm.FooterRelease()
+    local Held = Farm.Footer.Held
+    if Held then
+        Farm.Footer.Held = nil
+        pcall(function() Held.EvaluateStateMachine = true end)
+    end
+end
+
+function Farm.FooterHide()
+    Farm.FooterRelease()
+    local Part = Farm.Footer.Part
+    if Part then
+        Farm.Footer.Part = nil
+        pcall(Part.Destroy, Part)
+    end
+end
+
+function Farm.FooterPlace(Character, Root)
+    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+    -- seated = on a ship, the footer would shove it
+    if not Humanoid or Humanoid.Health <= 0 or Humanoid.Sit then return Farm.FooterHide() end
+    local Group = Farm.FooterGroup(Root.CollisionGroup)
+    if not Group then return Farm.FooterHide() end
+    local Footer = Farm.Footer
+    local Part = Footer.Part
+    if not (Part and Part.Parent) then
+        Part = Instance.new("Part")
+        Part.Name = "\0"
+        Part.Size = Footer.Size
+        Part.Anchored = true
+        Part.CanCollide = true
+        Part.CanTouch = false
+        Part.Transparency = 1
+        Part.CastShadow = false
+    end
+    if Part.CollisionGroup ~= Group then Part.CollisionGroup = Group end
+    -- read every frame: transformations change the hip height / root size
+    local Legs = Humanoid.RigType == Enum.HumanoidRigType.R6 and 2 or Humanoid.HipHeight
+    Part.CFrame = CFrame.new(Root.Position - Vector3.new(0, Root.Size.Y / 2 + Legs + Footer.Size.Y / 2, 0))
+    if not Part.Parent then Part.Parent = workspace end
+    Footer.Part = Part
+    if Footer.Held ~= Humanoid then
+        Farm.FooterRelease()
+        if Humanoid.FloorMaterial ~= Enum.Material.Air then
+            Footer.Held = Humanoid
+            Humanoid.EvaluateStateMachine = false
+        end
+    end
+end
+
 -- ตรึงตัวละครที่จุดรอบเป้า หันเข้าหาเป้า + ทะลุกำแพง ทุกเฟรม / ไม่มีเป้า = ลอยสูงรอที่จุดเกิด
 function Farm.Pin(Dt)
     local Character, Root = Game.Character()
-    if not Root then return end
+    if not Root then return Farm.FooterHide() end
     -- แผนนิ่ง (ตกปลา) จบแล้ว = ปลด anchor
     if Farm.Anchored and not (Farm.Plan and Farm.Plan.Still) then
         pcall(function() Farm.Anchored.Anchored = false end)
@@ -2971,6 +3955,7 @@ function Farm.Pin(Dt)
     elseif Farm.Chest and Farm.Chest.Parent then
         TargetRoot = nil
         if Boss.IslandWalk(Character, Root, Farm.Chest) then
+            Farm.FooterHide()
             Aim.Point = nil
             return
         end
@@ -2978,8 +3963,12 @@ function Farm.Pin(Dt)
     elseif TargetRoot and Dodge and Dodge.Active() then
         Goal = CFrame.lookAt(Dodge.Point(Root, TargetRoot), TargetRoot.Position)
     elseif TargetRoot then
-        local Position = TargetRoot.Position
-        Goal = CFrame.new(Farm.StandPoint(Position, Dt), Position)
+        -- pack = stand over its middle (the lead is at most PackRadius away, inside M1 / skill reach)
+        local Position = Farm.Anchor or TargetRoot.Position
+        local Stand = Farm.StandPoint(Position, Dt)
+        -- combo dodge always goes up: Attack Position "Below" would go 90 under the map / sea
+        if Farm.ComboLifted() then Stand = Stand + Vector3.new(0, Farm.Combo.Height, 0) end
+        Goal = CFrame.new(Stand, TargetRoot.Position)
     elseif Farm.Plan and Farm.Plan.SafePosition then
         Goal = CFrame.new(Farm.Plan.SafePosition)
     elseif Farm.Plan and Farm.Plan.Stand then
@@ -2992,6 +3981,7 @@ function Farm.Pin(Dt)
                 if Face then Root.CFrame = CFrame.lookAt(Spot, Vector3.new(Face.X, Spot.Y, Face.Z)) end
                 Root.Anchored, Farm.Anchored = true, Root
             end
+            Farm.FooterHide()
             for _, Part in ipairs(Character:GetChildren()) do
                 if Part:IsA("BasePart") and Part.CanCollide then Part.CanCollide = false end
             end
@@ -3009,6 +3999,7 @@ function Farm.Pin(Dt)
         Goal = CFrame.new(Farm.Hover + Vector3.new(0, (tonumber(Config().PositionHeight) or 8) + 15, 0))
     end
     if not Goal then
+        Farm.FooterHide()
         Aim.Point = nil
         return
     end
@@ -3018,19 +4009,20 @@ function Farm.Pin(Dt)
     for _, Part in ipairs(Character:GetChildren()) do
         if Part:IsA("BasePart") and Part.CanCollide then Part.CanCollide = false end
     end
+    Farm.FooterPlace(Character, Root)
     Aim.Update(Root, TargetRoot)
 end
 
 function Farm.Attack()
     local Module = Farm.AttackModule()
-    if Module then pcall(Module.M1) end
+    if Module then Game.Call(Module.M1) end
 end
 
 -- พร้อมตีไหม (มีเป้าในระยะ / ถืออาวุธ / ไม่ได้กดสกิลอยู่) -> คืนโมดูลสกิลของอาวุธ
 function Farm.AttackModule()
-    if Dodge and Dodge.Active() then return nil end
+    if (Dodge and Dodge.Active()) or Farm.ComboLifted() then return nil end
     local TargetRoot = Farm.Target and Game.MobRoot(Farm.Target)
-    local _, Root = Game.Character()
+    local Character, Root = Game.Character()
     local Chop = not TargetRoot and Farm.Plan and Farm.Plan.Chop
     if not (Root and (TargetRoot or Chop)) then return end
     if TargetRoot and (TargetRoot.Position - Root.Position).Magnitude > (Farm.Reach or 40) then return end
@@ -3039,6 +4031,7 @@ function Farm.AttackModule()
     if Skill.Casting then return end
     local Module = Game.SkillModule(Name)
     if not (Module and type(Module.M1) == "function") then return nil end
+    if TargetRoot and Farm.ComboAttack(Character, Name) then return nil end
     return Module
 end
 
@@ -3054,8 +4047,12 @@ function Farm.HookRepeat()
     Remote.OnClientInvoke = function(...)
         if Alive() and Config().AutoFarmLevel then
             local _, Root = Game.Character()
-            local Want = Farm.Pick(Root and Root.Position)
-            if Want and Want.Name == Farm.Quest then return "Repeat" end
+            local From = Root and Root.Position
+            local Want = Farm.CurrentEntry(From)
+            -- boss just died = respawning: no repeat, the filler rotation takes over
+            if Want and Want.Name == Farm.Quest and not (Want.Boss and not Farm.BossUp(Want, From)) then
+                return "Repeat"
+            end
             return nil
         end
         if Farm.OldRepeat then return Farm.OldRepeat(...) end
@@ -3230,12 +4227,111 @@ function Dodge.Start()
     end)) end
 end
 
+---- Combo dodge, like Haze Sea (user 2026-11-22: no toggle, every farm) ----
+--
+-- Combo over = float up, no M1 / skill, then back in. Haze guesses the end from a timer; here the server plays
+-- Chest.Animation.<weapon>.AT1..AT4 on us, so the last one is the real end. Measured live (Longaevus): swings 0.45s
+-- apart, the last hit lands 0.28s into its swing, the next swing is refused until 0.9-1.15s after it started
+--   -> up from 0.35s to 1.2s = the dodge sits in time that could not hit anyway.
+-- A weapon without such animations (some fruits / swords) = timer like Haze: Fallback seconds of M1, then up.
+-- Height 90, not Haze's 25 (measured on the Blackreach Scout spin, 16 hits = 10.8k in 1.8s): +25 and +60 still take
+-- every hit, +90 / +150 / +300 take only what lands in the first 0.25s.
+-- Only a dodge: no health check, no waiting to heal (user 2026-11-22: dying is fine).
+Farm.Combo = { Height = 90, Wait = 0.35, Time = 0.85, Fallback = 2.2, From = 0, Until = 0,
+    Final = { }, Seen = { }, Hooked = setmetatable({ }, { __mode = "k" }) }
+
+function Farm.ComboLifted()
+    local Now = os.clock()
+    return Now >= Farm.Combo.From and Now < Farm.Combo.Until
+end
+
+function Farm.ComboLift(Wait)
+    local Combo = Farm.Combo
+    Combo.From = os.clock() + Wait
+    Combo.Until = Combo.From + Combo.Time
+    Combo.Since = nil
+end
+
+-- last swing of every combo in the game (weapons borrow each other's) - 33k instances = 330 ms, so in slices
+function Farm.ComboScan()
+    local Combo = Farm.Combo
+    if Combo.Scanned then return end
+    local Assets = Chest:FindFirstChild("Animation")
+    if not Assets then return end
+    Combo.Scanned = true
+    task.spawn(function()
+        local Groups, Budget = { }, os.clock()
+        for _, Folder in ipairs(Assets:GetChildren()) do
+            for _, Each in ipairs(Folder:GetDescendants()) do
+                if os.clock() - Budget > 0.004 then
+                    task.wait()
+                    if not Alive() then return end
+                    Budget = os.clock()
+                end
+                if Each:IsA("Animation") then
+                    local Set, Index = Each.Name:match("^(.-AT)(%d)$")
+                    if not Set then Set, Index = Each.Name:match("^(.-CB)(%d)$") end
+                    if not Set then Set, Index = Each.Name:match("^(.-Attack)(%d)$") end
+                    if Set and Each.Parent then
+                        local Sets = Groups[Each.Parent] or { }
+                        Groups[Each.Parent] = Sets
+                        Sets[Set] = Sets[Set] or { }
+                        Sets[Set][tonumber(Index)] = tostring(Each.AnimationId):match("%d+")
+                    end
+                end
+            end
+        end
+        local Middle = { }
+        for _, Sets in pairs(Groups) do
+            for _, Swings in pairs(Sets) do
+                local Last, Count = 0, 0
+                for Index in pairs(Swings) do Last, Count = math.max(Last, Index), Count + 1 end
+                if Count >= 3 then
+                    for Index, Id in pairs(Swings) do
+                        if Index == Last then Combo.Final[Id] = true else Middle[Id] = true end
+                    end
+                end
+            end
+        end
+        for Id in pairs(Middle) do Combo.Final[Id] = nil end
+    end)
+end
+
+function Farm.ComboSwing(Track)
+    if not (Alive() and Farm.Running and Farm.Target and Track.Animation) then return end
+    local Id = tostring(Track.Animation.AnimationId):match("%d+")
+    if not (Id and Farm.Combo.Final[Id]) then return end
+    local Name = Game.WeaponName()
+    if Name then Farm.Combo.Seen[Name] = true end
+    Farm.ComboLift(Farm.Combo.Wait)
+end
+
+-- before every farm M1 / true = the timer says the combo is over, skip this one
+function Farm.ComboAttack(Character, Name)
+    local Combo = Farm.Combo
+    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+    local Animator = Humanoid and Humanoid:FindFirstChildOfClass("Animator")
+    if Animator and not Combo.Hooked[Animator] then
+        Combo.Hooked[Animator] = true
+        TrackConnection(Animator.AnimationPlayed:Connect(Farm.ComboSwing))
+    end
+    if Combo.Seen[Name] then return false end
+    local Now = os.clock()
+    if not Combo.Since or Combo.Weapon ~= Name or Now - (Combo.LastAt or 0) > 2 then Combo.Since = Now end
+    Combo.LastAt, Combo.Weapon = Now, Name
+    if Now - Combo.Since < Combo.Fallback then return false end
+    Farm.ComboLift(0)
+    return true
+end
+
 function Farm.Start()
     if Farm.Running then return end
     Farm.Running = true
     Dodge.Start()
+    pcall(Farm.ComboScan)
     Farm.Gen = (Farm.Gen or 0) + 1
-    Farm.Beat = os.clock()
+    Farm.Beat, Farm.AttackBeat, Skill.Beat = os.clock(), os.clock(), os.clock()
+    Skill.Casting = false
     local Gen = Farm.Gen
     -- hook พัง = ฟาร์มยังต้องวิ่ง (เดิม error ตรงนี้ = Running ค้าง true ไม่มีลูป)
     local HookOk, HookErr = pcall(Farm.HookRepeat)
@@ -3246,7 +4342,7 @@ function Farm.Start()
     end
 
     Farm.Connection = TrackConnection(RunService.Heartbeat:Connect(function(Dt)
-        if Farm.On() then pcall(Farm.Pin, Dt) end
+        if Farm.On() then pcall(Farm.Pin, Dt) else Farm.FooterHide() end
     end))
 
     task.spawn(function()
@@ -3262,6 +4358,7 @@ function Farm.Start()
 
     task.spawn(function()
         while Farm.On() and Gen == Farm.Gen do
+            Farm.AttackBeat = os.clock()
             pcall(Farm.Attack)
             task.wait(math.clamp(tonumber(Config().AttackDelay) or 0.15, 0.05, 2))
         end
@@ -3269,8 +4366,10 @@ function Farm.Start()
 
     task.spawn(function()
         while Farm.On() and Gen == Farm.Gen do
+            Skill.Beat = os.clock()
             -- แผนที่ห้ามสู้ (ตกปลา: กดสกิล / สลับอาวุธ = เกมยกเลิกการตก) = ไม่กดสกิล
-            if (Config().AutoSkill or Config().AutoTransform) and not Dodge.Active() and not (Farm.Plan and Farm.Plan.NoCombat) then
+            if (Config().AutoSkill or Config().AutoTransform) and not Dodge.Active() and not Farm.ComboLifted()
+                and not (Farm.Plan and Farm.Plan.NoCombat) then
                 local Ok, Err = pcall(Skill.Step)
                 if not Ok then
                     Skill.Casting = false
@@ -3291,6 +4390,7 @@ function Farm.Stop()
         pcall(function() Farm.Connection:Disconnect() end)
         Farm.Connection = nil
     end
+    Farm.FooterHide()
     Farm.UnhookRepeat()
     Aim.Point = nil
     if not Config().PlayerAim then Aim.Unhook() end
@@ -3303,12 +4403,86 @@ end
 -- กันฟาร์มไม่เริ่ม: เดิมพึ่ง callback ของ toggle ตอนสร้าง UI อย่างเดียว - build บนเว็บ (obf) โหลดแล้วฟาร์มไม่เริ่ม
 -- จนกว่าจะกด toggle ใหม่ (วัดสด 2026-11-15: ตัวนิ่งที่เดิม ทั้งที่ Auto Sea Event เปิด) -> ทุก 3 วิ ควรทำงานแต่ไม่วิ่ง
 -- (ไม่ได้เริ่ม / ลูปตายค้าง Running = true) = เริ่มใหม่
+-- "farms for a while, then stops hitting and stops using skills" (user 2026-11-21): the attack / skill loops call
+-- game code that waits on SkillAction:InvokeServer - one reply that never comes parks that loop for good, and only
+-- the Step loop had a heartbeat. Every loop has one now, plus a damage check (target in reach, HP not moving).
+-- A restart drops the parked threads (Gen), clears a stuck Casting / TotalDoing and logs why to Farm.StallLog.
+Farm.StallLog = "Valkyrie Hub/KL_stall.log"
+Farm.DamageStall = 20
+
+function Farm.StallState()
+    local Character = Game.Character()
+    local Target = Farm.Target
+    local Root, Humanoid
+    if Target then Root, Humanoid = Game.MobRoot(Target) end
+    local _, Me = Game.Character()
+    local Cooldowns = { }
+    local Env = getrenv and getrenv()
+    local G = Env and type(Env._G) == "table" and Env._G
+    local List = G and rawget(G, "Cooldowns")
+    local Meta = type(List) == "table" and getmetatable(List)
+    if type(Meta) == "table" then
+        for Key, Value in pairs(Meta) do
+            if type(Key) == "string" and Key:sub(1, 2) ~= "__" and Value then table.insert(Cooldowns, Key) end
+        end
+    end
+    local Tool = Character and Character:FindFirstChildOfClass("Tool")
+    return ("target=%s hp=%s dist=%s casting=%s doing=%s cds=%s tool=%s weapon=%s quest=%s plan=%s dodge=%s")
+        :format(Target and Target.Name or "-", Humanoid and math.floor(Humanoid.Health) or "-",
+            Root and Me and math.floor((Root.Position - Me.Position).Magnitude) or "-", tostring(Skill.Casting),
+            tostring(Character and Character:FindFirstChild("TotalDoing") ~= nil), table.concat(Cooldowns, ","),
+            Tool and Tool.Name or "-", tostring(Game.WeaponName()), LocalPlayer.CurrentQuest.Value,
+            tostring(Farm.Plan ~= nil), tostring(Dodge.Active()))
+end
+
+function Farm.Restart(Reason)
+    local Line = ("[%s] %s | %s"):format(os.date("%H:%M:%S"), Reason, select(2, pcall(Farm.StallState)) or "?")
+    warn("[ValkyrieHub] Farm restart: " .. Line)
+    pcall(function()
+        if not isfolder("Valkyrie Hub") then makefolder("Valkyrie Hub") end
+        if appendfile and isfile(Farm.StallLog) then appendfile(Farm.StallLog, Line .. "\n")
+        else writefile(Farm.StallLog, Line .. "\n") end
+    end)
+    local Character = Game.Character()
+    if Character then
+        for _, Each in ipairs(Character:GetChildren()) do
+            if Each.Name == "TotalDoing" then pcall(Each.Destroy, Each) end
+        end
+    end
+    Skill.Casting = false
+    pcall(Farm.Stop)
+end
+
+function Farm.DamageCheck()
+    -- lifted = out of reach on purpose: must not reset the no-damage timer every combo
+    if Farm.ComboLifted() then return false end
+    local Target = Farm.Target
+    local Root, Humanoid
+    if Target then Root, Humanoid = Game.MobRoot(Target) end
+    local _, Me = Game.Character()
+    local Near = Root and Humanoid and Me and (Root.Position - Me.Position).Magnitude <= (Farm.Reach or 40)
+    if not Near or Target ~= Farm.CheckTarget or Humanoid.Health ~= Farm.CheckHealth then
+        Farm.CheckTarget, Farm.CheckHealth, Farm.CheckSince = Target, Humanoid and Humanoid.Health, os.clock()
+        return false
+    end
+    return os.clock() - Farm.CheckSince > Farm.DamageStall
+end
+
 task.spawn(function()
     task.wait(3)
     while Alive() do
         local Ok, Should = pcall(Farm.On)
         if Ok and Should then
-            if Farm.Running and os.clock() - (Farm.Beat or 0) > 10 then pcall(Farm.Stop) end
+            local Now = os.clock()
+            if Farm.Running then
+                if Now - (Farm.Beat or 0) > 10 then Farm.Restart("step loop stalled")
+                elseif Now - (Farm.AttackBeat or Now) > 10 then Farm.Restart("attack loop stalled")
+                elseif Now - (Skill.Beat or Now) > 30 then Farm.Restart("skill loop stalled")
+                elseif select(2, pcall(Farm.DamageCheck)) == true then
+                    Farm.CheckSince = Now
+                    Farm.Restart("no damage for " .. Farm.DamageStall .. "s")
+                end
+            end
             if not Farm.Running then pcall(Farm.Start) end
         end
         task.wait(3)
@@ -3326,6 +4500,17 @@ FarmSection:Toggle({
         Config().AutoFarmLevel = Value
         SaveConfiguration()
         Farm.Refresh()
+    end
+})
+
+FarmSection:Toggle({
+    Name = "Gather Mobs",
+    Description = "Hit every mob once so they all chase you, then stand in the middle of the pack and hit them together",
+    Flag = "KLGatherMobs",
+    Default = Config().GatherMobs,
+    Callback = function(Value)
+        Config().GatherMobs = Value
+        SaveConfiguration()
     end
 })
 
@@ -3359,8 +4544,8 @@ FarmSection:Slider({
 -- (ผู้ใช้ 2026-10-06: Auto Executor ไม่ทำงาน) -> ใช้ loader ของเว็บเสมอ (key อยู่ในไฟล์ MyKey หลังยืนยันครั้งแรก
 -- ส่ง LicenseKey / Mode ที่ตั้งไว้ต่อให้ด้วย) / queue ตั้งแต่โหลด ไม่รอ OnTeleport: วาร์ปที่ server สั่ง
 -- (กด Leave / หมดคิว) บาง executor ไม่ยิง OnTeleport ทัน
--- วัดสด: executor เก็บ queue ได้อันเดียว อันหลังทับ (DexBridge queue ตัวเองตอน OnTeleport = ของเราหาย)
--- -> queue ซ้ำตอนเริ่มวาร์ปด้วย (หน่วง 0.3 วิ ให้เป็นอันหลังสุด) / executor ที่เก็บได้หลายอัน = โค้ดกันรันซ้ำเอง
+-- วัดสด: บาง executor เก็บ queue ได้อันเดียว อันหลังทับ (DexBridge queue ตัวเองตอน OnTeleport = ของเราหาย)
+-- -> queue ซ้ำตอนเริ่มวาร์ปด้วย (หน่วง 0.3 วิ ให้เป็นอันหลังสุด) / เก็บได้หลายอัน = Hops.Wrap ให้รันแค่อันล่าสุดของเรา
 do
 local LoaderUrl = "https://www.valkyriehub.net/api/raw/loading"
 local LoaderQueuedAt = nil
@@ -3392,10 +4577,9 @@ if genv.ValkyrieBooted == game.JobId then return end
 if not game:IsLoaded() then game.Loaded:Wait() end
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
-local TS = game:GetService("TeleportService")
-local HS = game:GetService("HttpService")
 local Me = Players.LocalPlayer
 while not Me do task.wait() Me = Players.LocalPlayer end
+pcall(Core.Mark, game.JobId)
 local Want = { }
 for Name in WantText:gmatch("[^,]+") do Want[Name] = true end
 local function Run()
@@ -3410,8 +4594,7 @@ local function Secs(T)
     return M and tonumber(M) * 60 + tonumber(S) or nil
 end
 local function Good()
-    local SK, GS = RS:GetAttribute("SeaMonsterSpawnText"), RS:GetAttribute("GhostShipSpawnText")
-    if SK == nil and GS == nil then return nil end
+    local SK, GS, T3 = RS:GetAttribute("SeaMonsterSpawnText"), RS:GetAttribute("GhostShipSpawnText"), RS:GetAttribute("ThirdSeaMonsterSpawnText")
     for _, Name in ipairs({ "SeaMonster", "GhostMonster" }) do
         local F = workspace:FindFirstChild(Name)
         if F then
@@ -3420,6 +4603,18 @@ local function Good()
             end
         end
     end
+    -- Third Sea: every boss has its own timer, the sea monster one also says which monster is next
+    if T3 ~= nil then
+        local Monster = workspace:FindFirstChild("Monster")
+        for _, F in ipairs({ workspace:FindFirstChild("MOB") or false, Monster and Monster:FindFirstChild("Boss") or false }) do
+            for _, M in ipairs(F and F:GetChildren() or { }) do
+                if Want[M.Name] then return true end
+            end
+        end
+        return #Core.Soon(Want, Minutes) > 0
+    end
+    -- ไม่มีตัวนับ Sea King / Ghost Ship (Sea 1 / Sea 3) = ไม่รู้เวลาเกิด -> ย้ายต่อ (ผู้ใช้ 2026-11-21)
+    if SK == nil and GS == nil then return false end
     local Hydra = RS:GetAttribute("Hydra") == true
     local King = (Hydra and Want.HydraSeaKing) or (not Hydra and Want.SeaKing)
     local A, B = Secs(SK), Secs(GS)
@@ -3437,45 +4632,33 @@ local function Good()
     return false
 end
 local function Hop()
-    local Request = request or http_request or (syn and syn.request) or (http and http.request)
     local Queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
-    if not (Request and Queue) then return false end
-    local Ok, Res = pcall(Request, {
-        Url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId),
-        Method = "GET",
-    })
-    if not (Ok and type(Res) == "table" and Res.Body) then return false end
-    local Fine, Data = pcall(function() return HS:JSONDecode(Res.Body) end)
-    if not (Fine and type(Data) == "table" and type(Data.data) == "table") then return false end
-    local List = { }
-    for _, S in ipairs(Data.data) do
-        local P, C = tonumber(S.playing), tonumber(S.maxPlayers)
-        if type(S.id) == "string" and S.id ~= game.JobId and not Seen:find(S.id:sub(1, 8), 1, true)
-            and P and C and P < C - 1 then table.insert(List, S.id) end
-    end
+    if not Queue then return false end
     local Q = "====="
     local Next = ("local SRC = [" .. Q .. "[%s]" .. Q .. "] loadstring(SRC)(SRC, %d, %q, %d, %q, %q)"):format(SRC, N + 1, WantText, Minutes, LOADER, Seen:sub(-360))
-    local Failed = false
-    local Conns = {
-        TS.TeleportInitFailed:Connect(function(P) if P == Me then Failed = true end end),
-        Me.OnTeleport:Connect(function(State)
-            if State == Enum.TeleportState.Started then task.delay(0.3, function() pcall(Queue, Next) end) end
-        end),
-    }
-    for _ = 1, 5 do
-        if #List == 0 then break end
-        local Id = table.remove(List, math.random(#List))
-        Failed = false
-        pcall(Queue, Next)
-        pcall(function() TS:TeleportToPlaceInstance(game.PlaceId, Id, Me) end)
-        local T = os.clock()
-        while os.clock() - T < 8 and not Failed do task.wait(0.1) end
-    end
-    for _, C in ipairs(Conns) do C:Disconnect() end
+    local Id
+    Next, Id = Core.Wrap(Next)
+    -- queued again at Started for one-slot executors (last one wins) / same id = runs once where they pile up
+    local Conn = Me.OnTeleport:Connect(function(State)
+        if State == Enum.TeleportState.Started then task.delay(0.3, function() Core.Queue(Queue, Next, Id) end) end
+    end)
+    Core.Queue(Queue, Next, Id)
+    -- same list / retry core as the hub (Boss.HopBody is pasted in front of this source)
+    Core.Run({ })
+    Conn:Disconnect()
     return false
 end
 local T = os.clock()
-while RS:GetAttribute("SeaMonsterSpawnText") == nil and RS:GetAttribute("GhostShipSpawnText") == nil and os.clock() - T < 4 do task.wait(0.1) end
+-- ตัวนับมากับ ReplicatedStorage ตอนโหลดเกม (รอสั้น ๆ พอ - ทะเลที่ไม่มีตัวนับไม่ต้องรอนาน)
+while RS:GetAttribute("SeaMonsterSpawnText") == nil and RS:GetAttribute("GhostShipSpawnText") == nil
+    and RS:GetAttribute("ThirdSeaMonsterSpawnText") == nil and os.clock() - T < 1.5 do task.wait(0.1) end
+-- Third Sea: the marker can land a moment after the attribute, without it any monster would count as the wanted one
+while RS:GetAttribute("ThirdSeaMonsterSpawnText") ~= nil and os.clock() - T < 3 do
+    local Named = false
+    for _, Each in ipairs(Core.Timers()) do Named = Named or (Each.Event and Each.Key ~= nil) end
+    if Named then break end
+    task.wait(0.1)
+end
 if N >= 30 or Good() ~= false then return Run() end
 if not Hop() then Run() end
 ]=====]
@@ -3491,7 +4674,8 @@ function Boss.QueueSeaHop(Want, Minutes)
     SeaHopQueue = {
         At = os.clock(),
         Code = ("local SRC = [" .. Q .. "[%s]" .. Q .. "] loadstring(SRC)(SRC, 0, %q, %d, %q, %q)"):format(
-            SeaHopBody, table.concat(Names, ","), math.floor(tonumber(Minutes) or 5), LoaderSource(), game.JobId:sub(1, 8)),
+            "local Core = (function()\n" .. Boss.HopBody .. "\nend)()\n" .. SeaHopBody,
+            table.concat(Names, ","), math.floor(tonumber(Minutes) or 5), LoaderSource(), game.JobId:sub(1, 8)),
     }
 end
 function QueueLoader()
@@ -3499,7 +4683,8 @@ function QueueLoader()
     local Queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
     if type(Queue) ~= "function" then return end
     local Code = (SeaHopQueue and os.clock() - SeaHopQueue.At < 60) and SeaHopQueue.Code or LoaderSource()
-    if pcall(Queue, Code) then LoaderQueuedAt = os.clock() end
+    local Wrapped, Id = Boss.Hops.Wrap(Code)
+    if Boss.Hops.Queue(Queue, Wrapped, Id) then LoaderQueuedAt = os.clock() end
 end
 
 getgenv().ValkyrieBooted = game.JobId -- รันอยู่แล้วในเซิร์ฟนี้ (executor ที่ getgenv ติดข้ามเซิร์ฟ: JobId ใหม่ = รันได้)
@@ -4131,7 +5316,8 @@ function Items.Step()
         for _, Key in ipairs(table.clone(Items.Picks())) do
             local Item = Items.ByKey[Key]
             if not Item then
-                Items.Set({ Key = Key }, false)
+                -- ของจาก Finder (Sword:/Accessory:) ยังโหลดรายการไม่เสร็จ = อย่าลบที่เลือกไว้ทิ้ง
+                if Items.FinderBuilt then Items.Set({ Key = Key }, false) end
             elseif Item.Owned() then
                 Library:Notify("Valkyrie Hub", Item.Name .. ": done", 6)
                 Items.Set(Item, false)
@@ -4461,8 +5647,11 @@ Items.Add({
 -- ฆ่าครั้งแรก = ได้ title (PlayerStats.TitleStore / _G.CheckTitleClient) - เช่น SeaDragon -> Tyrant Slayer
 function Items.Title(Name) return Items.G("CheckTitleClient", Name) and true or false end
 function Items.SeaBossTarget(Keys)
-    for _, Each in ipairs(Boss.Alive(Boss.ByKey.SeaBoss, true)) do
-        if Keys[Each.Key] then return { Target = Each.Model, Sea = true } end
+    -- บอส Sea 3 ตามตัวนับอยู่หมวด SeaEvent / Depth King-Serpent อยู่หมวด SeaBoss -> หาทั้งสองหมวด
+    for _, Kind in ipairs({ Boss.ByKey.SeaEvent, Boss.ByKey.SeaBoss }) do
+        for _, Each in ipairs(Boss.Alive(Kind, true)) do
+            if Keys[Each.Key] then return { Target = Each.Model, Sea = true } end
+        end
     end
     return nil
 end
@@ -4473,24 +5662,16 @@ function Items.HuntSeaBoss(Item, Keys, Label)
         Items.Say(Item, "Fighting " .. Boss.Display(Plan.Target.Name) .. " - " .. Label)
         return Plan
     end
-    Items.Say(Item, ("%s - next sea boss in %s"):format(Label, tostring(ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText") or "?")))
+    local Next = Boss.NextEvent()
+    Items.Say(Item, ("%s - next: %s in %s"):format(Label, Next and Next.Key and Boss.Display(Next.Key) or "sea boss",
+        tostring(ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText") or "?")))
     return { Wait = true }
 end
 -- อยู่ต่อเมื่อ: บอสที่ต้องการออกอยู่ / ตัวนับใกล้ถึง (ภายใน Spawn Within) / เพิ่ง SET SAIL (รอโมเดลโผล่ 20 วิ)
 function Items.SeaBossStay(Keys)
     if Items.SeaBossTarget(Keys) then return true end
-    local Text = ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText")
-    local Left = Boss.TimerSeconds(Text)
-    if Left then
-        Items.SeaBossSailAt = nil
-        return Left <= (tonumber(Config().SeaEventHopMinutes) or 5) * 60
-    end
-    if Text == nil then return false end
-    -- ออกแล้วแต่เป็นตัวที่ไม่ได้ต้องการ / ไม่มีโมเดล = ย้าย (รอโมเดลโผล่ก่อน 20 วิ)
-    Items.SeaBossSailAt = Items.SeaBossSailAt or os.clock()
-    return os.clock() - Items.SeaBossSailAt < 20
+    return Boss.TimerStay(Keys)
 end
-
 Items.KioruTitles = {
     { Title = "Tyrant Slayer", Model = "SeaDragon", Name = "Abyssal Tyrant" },
     { Title = "Dragonbane", Model = "ThirdSeaDragon", Name = "Drakenfyr" },
@@ -5987,6 +7168,12 @@ function Sea.Start()
         while Alive() and (Config().AutoDungeon or Config().AutoSea2 or Config().AutoSea3 or Items.AnyOn() or Config().AutoBounty
             or (Extra and Extra.AnyOn())) do
             local Ok, Plan = pcall(function()
+                -- order comes from the Priority page (Systems.Priority, defined further down)
+                local Prio = Systems.Priority
+                if Prio and Prio.Plan then
+                    local _, Root = Game.Character()
+                    return Prio.Plan(Root and Root.Position)
+                end
                 local Run = Dungeon.Step()
                 if Run == false then return nil end
                 return Run or Sea.Step() or Items.Step() or (Pvp and Pvp.Step()) or (Extra and Extra.Step())
@@ -6564,6 +7751,13 @@ function Popup.BuildSide(State, Tabs)
     local Body = New("Frame", { Parent = Panel, BackgroundTransparency = 1, Position = UDim2.new(0, 14, 0, 12), Size = UDim2.new(1, -22, 1, -24) })
 
     State.Pages, State.Tabs, State.TabTitles, State.TabIcons = { }, { }, { }, { }
+    -- แท็บที่เปิดค้างไว้ครั้งก่อน (เซฟใน config ข้ามเซิร์ฟ / รีจอย)
+    if not State.Tab then
+        local Saved = Popup.View("Tab:" .. tostring(State.Title))
+        for _, Each in ipairs(Tabs) do
+            if Each[1] == Saved then State.Tab = Saved end
+        end
+    end
     State.Tab = State.Tab or Tabs[1][1]
     function State.PaintTab(Name, On)
         local Row, Title = State.Tabs[Name], State.TabTitles[Name]
@@ -6583,9 +7777,11 @@ function Popup.BuildSide(State, Tabs)
             end
         end
     end
+    -- 7 tabs (Item Config) at the 320 minimum height: 34 rows push the last tab below the edge
+    local RowHeight = #Tabs > 6 and 30 or 34
     for Order, Each in ipairs(Tabs) do
         local Name, Build = Each[1], Each[2]
-        local Row = New("TextButton", { Parent = List, LayoutOrder = Order, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34) }, { Round(8) })
+        local Row = New("TextButton", { Parent = List, LayoutOrder = Order, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, RowHeight) }, { Round(8) })
         local Indent = Each[3] and 26 or 12
         -- Each[4] = ไอคอน (asset id) หน้าชื่อแท็บ
         if Each[4] then
@@ -6615,9 +7811,25 @@ function Popup.BuildSide(State, Tabs)
     end)
 end
 
+-- ค่าหน้าต่างแยกที่ไม่ใช่การเลือก (แท็บที่เปิด / ตัวกรอง All-Alive-Picked) = Config().PopupView[Key]
+function Popup.View(Key, Value)
+    local View = Config().PopupView
+    if type(View) ~= "table" then
+        View = { }
+        Config().PopupView = View
+    end
+    if Value == nil then return View[Key] end
+    if View[Key] ~= Value then
+        View[Key] = Value
+        SaveConfiguration()
+    end
+    return Value
+end
+
 function Popup.Show(State, Name)
     if not (State.Pages and State.Pages[Name]) then return end
     State.Tab = Name
+    Popup.View("Tab:" .. tostring(State.Title), Name)
     for Each, Info in pairs(State.Pages) do
         local On = Each == Name
         if On and not Info.Built then
@@ -6664,6 +7876,7 @@ BossArt.Images = {
     ["Sea King"] = 7788782004, ["Hydra"] = 11518150703, ["Ghost Ship"] = 8620146789, ["Serpent"] = 88523269369843,
     ["Abyssal Tyrant"] = 104776755060269, ["Chaos Kraken"] = 17583135281, ["Kraken Tentacle"] = 17583135281, ["Deepsea Crusher"] = 17583091055,
     ["Depth King"] = 126016485634121, ["Drakenfyr the Inferno King"] = 16741887011, ["Dragon"] = 16741887011,
+    ["Jack o lantern"] = 7718456369,
     ["Galleon"] = 113328809359129, ["Ghost Galleon"] = 128263505627024, ["Kraken Galleon"] = 83482344472092,
     ["Royal Galleon"] = 110180479021761, ["Shark Galleon"] = 97236799756912, ["Whale Galleon"] = 118219452269050,
 }
@@ -6742,22 +7955,17 @@ Systems.BossConfig = { Stop = function()
     Popup.Destroy(HalloweenConfig)
 end }
 
--- ย้ายเซิร์ฟเมื่อหมวดที่เปิดไม่มีบอสสักตัว (ครบ Hop Wait)
-BossUi.Hop = Loop("BossHop", "BossHop", 5, function()
+-- ย้ายเซิร์ฟเมื่อหมวดที่เปิดไม่มีบอสสักตัว: เช็คแล้วไม่เจอ = ย้ายเลย (ยังมีหีบบอสให้เก็บ = เก็บก่อน)
+BossUi.Hop = Loop("BossHop", "BossHop", 0.5, function()
     local _, Root = Game.Character()
-    if not (Boss.AnyOn() and Root) or Boss.Pick(Root.Position) then
-        Boss.NoneSince = nil
-        return
-    end
-    Boss.NoneSince = Boss.NoneSince or os.clock()
-    if os.clock() - Boss.NoneSince >= (tonumber(Config().BossHopWait) or 60) then
-        Boss.NoneSince = nil
-        Boss.Hop()
-    end
+    if not (Boss.AnyOn() and Root and Boss.HopReady()) or Boss.Pick(Root.Position) then return end
+    if Farm.Chest or Boss.ChestTarget() or Boss.ChestHoldPoint() then return end
+    Boss.Hop("No boss here - hopping server")
 end)
 -- Hop For Sea Event: แต่ละเซิร์ฟนับเวลาเกิดเอง (ReplicatedStorage attr SeaMonsterSpawnText / GhostShipSpawnText
 -- "hh:mm:ss", Hydra = true -> รอบหน้าเป็น Hydra) -> อีเวนต์ที่เลือกไม่อยู่ + จะเกิดช้ากว่า Spawn Within นาที = ย้ายเซิร์ฟ
--- ทะเลที่ไม่มีตัวนับ (ทะเลแรก) = ไม่ย้าย / Auto Sea 3 รอ Sea King's Blood = นับ Sea King (ไม่ใช่ Hydra) ด้วย
+-- Sea 3 = ดูตัวนับ ThirdSeaMonsterSpawnText (บอสทะเล) / ทะเลที่ไม่มีตัวนับเลย (Sea 1) = ย้ายเลย
+-- Auto Sea 3 รอ Sea King's Blood = นับ Sea King (ไม่ใช่ Hydra) ด้วย
 -- หีบหลังบอสทะเลตาย (workspace.Chest1..N: Model + RootPart + ChestAnim ไม่มี Prompt) -> ยืนทับ RootPart + touch
 -- เปิดเมื่อ Auto Sea Event เปิด หรือ Auto Sea 3 ยังขาด Sea King's Blood / ลองหีบละ 6 วิ ไม่หาย = ข้าม
 Boss.ChestTried = setmetatable({ }, { __mode = "k" })
@@ -6811,6 +8019,13 @@ function Boss.ChestResult(Model, Opened, Reason)
     if #Boss.ChestLog > 20 then table.remove(Boss.ChestLog, 1) end
     pcall(function() appendfile(FolderSettings .. "/KL_Chests.txt", Line .. "\n") end)
     Library:Notify("Chest", (Opened and "Opened: " or "Not opened: ") .. Boss.ChestName(Model), 5)
+    -- Opened (server ChestOpen / ChestAnim / reward) = remove the chest on our client once the animation had a
+    -- moment to play, so nothing can pick it as a target again (user 2026-11-21). Local only - others still see it.
+    if Opened then
+        task.delay(1, function()
+            if typeof(Model) == "Instance" and Model.Parent then pcall(Model.Destroy, Model) end
+        end)
+    end
 end
 
 -- เรียกทุกรอบที่ยังพยายามเปิดหีบนี้: ของเข้ากระเป๋า = เปิดแล้ว / ครบเวลา = ลองใหม่หรือยอมแพ้
@@ -7123,20 +8338,84 @@ function Boss.SeaEventWanted()
     return Wanted
 end
 
+-- Third Sea มีตัวนับเดียว ThirdSeaMonsterSpawnText (ไม่มี Sea King / Ghost Ship - วัดสด 2026-11-21) = อีเวนต์ทะเลของ Sea 3
+-- -> อีเวนต์ Sea 3 ที่เลือก (หมวด Sea Event) นับตามตัวนับนี้
+-- 2026-11-22: the marker says which monster is next + Serpent / Depth King / Galleons have their own timers (Hops.Timers)
+function Boss.ThirdWanted(Wanted)
+    local Keys = { }
+    for Name in pairs(Wanted) do
+        if Boss.Hops.Events[Name] then Keys[Name] = true end
+    end
+    if not Config().SeaEventHop then return Keys end
+    for _, Id in ipairs({ "SeaBoss", "Galleon" }) do
+        local Kind = Boss.ByKey[Id]
+        if Config()[Kind.Toggle] then
+            local List = Config()[Kind.List] or { }
+            if #List == 0 then List = Kind.Names end
+            for _, Name in ipairs(List) do Keys[Name] = true end
+        end
+    end
+    return Keys
+end
+
+-- a timer at 0 = out: the model shows up 1s later for the sea monster (measured) / no model after this long = not here
+Boss.OutAt = { }
+Boss.OutWait, Boss.OutWaitOwn = 20, 120
+function Boss.TimerStay(Keys)
+    local Minutes = tonumber(Config().SeaEventHopMinutes) or 5
+    local Stay, Out = false, { }
+    for _, Each in ipairs(Boss.Hops.Soon(Keys, Minutes)) do
+        if Each.Left then
+            Stay = true
+        else
+            local Id = Each.Key or "SeaMonster"
+            Out[Id] = Boss.OutAt[Id] or os.clock()
+            if os.clock() - Out[Id] < (Each.Event and Boss.OutWait or Boss.OutWaitOwn) then Stay = true end
+        end
+    end
+    Boss.OutAt = Out
+    return Stay
+end
+
+function Boss.ThirdHopStep(Wanted)
+    local Keys = Boss.ThirdWanted(Wanted)
+    if next(Wanted) == nil and next(Keys) == nil then return end
+    for _, Id in ipairs({ "SeaEvent", "SeaBoss", "Galleon" }) do
+        for _, Each in ipairs(Boss.Alive(Boss.ByKey[Id], true)) do
+            if Keys[Each.Key] then return end
+        end
+    end
+    if Boss.ChestTarget() or Boss.ChestHoldPoint() then return end
+    if Boss.TimerStay(Keys) then return end
+    for Key in pairs(Keys) do Wanted[Key] = true end
+    pcall(Boss.QueueSeaHop, Wanted, Config().SeaEventHopMinutes)
+    Boss.Hop(next(Keys) and "No sea boss soon - hopping server" or "No sea event timer in this sea - hopping server")
+end
 function Boss.SeaEventHopStep()
     if Sea.BusyAt and os.clock() - Sea.BusyAt < 15 then return end
+    if not Boss.HopReady() then return end
     local Wanted = Boss.SeaEventWanted()
+    if ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText") ~= nil then return Boss.ThirdHopStep(Wanted) end
     if next(Wanted) == nil then return end
     for _, Each in ipairs(Boss.Alive(Boss.ByKey.SeaEvent, true)) do
         if Wanted[Each.Key] then return end
     end
+    if Boss.ChestTarget() or Boss.ChestHoldPoint() then return end
+
+    local KingText, GhostText = ReplicatedStorage:GetAttribute("SeaMonsterSpawnText"), ReplicatedStorage:GetAttribute("GhostShipSpawnText")
+    -- ทะเลนี้ไม่มีตัวนับเลย (Sea 1) = ไม่รู้ว่าจะเกิดตอนไหน -> ย้ายเลย (ผู้ใช้ 2026-11-21)
+    if KingText == nil and GhostText == nil then
+        pcall(Boss.QueueSeaHop, Wanted, Config().SeaEventHopMinutes)
+        return Boss.Hop("No sea event timer in this sea - hopping server")
+    end
+    if next(Wanted) == nil then return end
     -- ตัวนับ SeaMonsterSpawnText ใช้ร่วม Sea King / Hydra (attr Hydra = รอบนี้เป็น Hydra) -> นับเฉพาะตัวที่เลือก
     -- ตัวที่ไม่ได้เลือกกำลังจะเกิด / ออกแล้ว = ไม่อยู่รอ ย้ายเลย (ผู้ใช้ 2026-11-15)
     local Hydra = ReplicatedStorage:GetAttribute("Hydra") == true
     local KingKey = Hydra and "HydraSeaKing" or "SeaKing"
     if Wanted[KingKey] and Boss.SeaSearchPoint() then return end
-    local Monster = Boss.TimerSeconds(ReplicatedStorage:GetAttribute("SeaMonsterSpawnText"))
-    local Ghost = Boss.TimerSeconds(ReplicatedStorage:GetAttribute("GhostShipSpawnText"))
+    local Monster = Boss.TimerSeconds(KingText)
+    local Ghost = Boss.TimerSeconds(GhostText)
     if not (Monster or Ghost) then return end
     local Soon, SoonKey = nil, nil
     if Monster and Wanted[KingKey] then Soon, SoonKey = Monster, KingKey end
@@ -7163,7 +8442,7 @@ BossUi.SeaHop = Loop("SeaEventHop", "SeaEventHop", 2, Boss.SeaEventHopStep)
 
 -- Items: ของที่เลือกเหลือแต่ "รอ" (บอสยังไม่เกิด / Hydra / Sea King / เรือผี) -> ย้ายเซิร์ฟ
 --   รออีเวนต์ทะเล = ใช้กติกาเดียวกับ Hop For Sea Event (ตัวนับใกล้เกิด / หีบยังไม่เปิด = อยู่ต่อ)
---   รอบอสอื่น = รอครบ ItemHopMinutes นาทีแล้วย้าย
+--   รอบอสอื่น (ไม่รู้เวลาเกิด) = ย้ายเลย
 function Items.HopStep()
     if not (Items.AnyOn() and Items.WaitSince and Items.StepAt and os.clock() - Items.StepAt < 5) then return end
     if Sea.BusyAt and os.clock() - Sea.BusyAt < 15 then return end
@@ -7171,7 +8450,7 @@ function Items.HopStep()
     for _, At in pairs(Items.WantSea) do
         if os.clock() - At < 10 then return Boss.SeaEventHopStep() end
     end
-    -- รอ Depth King: เซิร์ฟนี้ใกล้เกิด (ภายใน Spawn Within) / ออกแล้ว = อยู่ต่อ ไม่งั้นย้ายเลยไม่ต้องรอครบ ItemHopMinutes
+    -- รอ Depth King: เซิร์ฟนี้ใกล้เกิด (ภายใน Spawn Within) / ออกแล้ว = อยู่ต่อ ไม่งั้นย้ายเลย
     if Items.WantDepth and os.clock() - Items.WantDepth < 10 then
         if Items.DepthSoon() then return end
         return Boss.Hop("Depth King not soon - hopping server")
@@ -7180,10 +8459,11 @@ function Items.HopStep()
         if Items.SeaBossStay(Items.KioruKeys or { }) then return end
         return Boss.Hop("Sea boss not soon - hopping server")
     end
-    if os.clock() - Items.WaitSince < (tonumber(Config().ItemHopMinutes) or 3) * 60 then return end
+    -- บอสอื่นไม่มีข้อมูลว่าจะเกิดตอนไหน = ย้ายเลย ไม่ต้องรอ (ผู้ใช้ 2026-11-21)
+    if not Boss.HopReady() then return end
     Boss.Hop("Item boss not here - hopping server")
 end
-Items.Hop = Loop("ItemHop", "ItemHop", 10, Items.HopStep)
+Items.Hop = Loop("ItemHop", "ItemHop", 1, Items.HopStep)
 
 BossUi.Summon = Loop("BossSummon", "AutoSummonBoss", 5, Boss.SummonStep)
 BossUi.Skull = Loop("SkullSummon", "SummonSkullKing", 10, Boss.SkullStep)
@@ -7191,10 +8471,10 @@ BossUi.After = { AutoSummonBoss = BossUi.Summon.Start, SummonSkullKing = BossUi.
 
 BossUi.Hints = {
     Quest = "Quest bosses respawn in 30-40s",
-    Rare = "World bosses that show up rarely",
+    Rare = "World bosses that show up rarely (First / Second / Third Sea)",
     Summon = "Summoned with their item at the quest NPC (Second Sea), then fought",
-    SeaEvent = "Timed sea events (Second / Third Sea)",
-    SeaBoss = "Serpent shows up in every sea, the others in the Third Sea",
+    SeaEvent = "Sea events with a game timer: Sea King, Hydra, Ghost Ship (Second Sea) / Third Sea monster",
+    SeaBoss = "Serpent and Depth King have their own timers in the Third Sea / Kraken Tentacle is summoned at the altar",
     Galleon = "Galleons only sail in the Third Sea",
     Halloween = "Skull King can be summoned with 200 Candy (Second Sea)",
 }
@@ -7236,7 +8516,309 @@ function BossUi.SeaParts()
     }
 end
 
+function BossUi.TimerText(Left)
+    if not Left then return Library.Tr("Out now") end
+    if Left < 60 then return Library.Tr("%d sec"):format(Left) end
+    local Minutes = math.ceil(Left / 60)
+    if Minutes < 60 then return Library.Tr("%d min"):format(Minutes) end
+    return Library.Tr("%d h %d min"):format(Minutes // 60, Minutes % 60)
+end
+
+function BossUi.TimerColor(Left)
+    if not Left then return DC.Good end
+    if Left <= (tonumber(Config().SeaEventHopMinutes) or 5) * 60 then return BossUi.SoonColor end
+    return DC.Muted
+end
+BossUi.SoonColor = Color3.fromRGB(250, 204, 21)
+
+---- Status strip: on top of the Sea Event / Auto Boss / Halloween pages ----
+--
+-- The same box as a section (its colours follow the theme): the header says what the hub is doing, under it one
+-- column a boss = picture, name, time left or HP. Bright + coloured line = the hub will fight it, faded = it will not.
+BossUi.StatusMax, BossUi.StatusCell = 6, 5
+BossUi.StatusViews = {
+    Sea = { Kinds = { "SeaEvent", "SeaBoss", "Galleon" } },
+    Boss = { Kinds = { "Quest", "Rare", "Summon" }, ListPicks = true },
+    Halloween = { Kinds = { "Halloween" } },
+}
+
+function BossUi.StatusPicked(Key, Kind)
+    if not (Kind and Config()[Kind.Toggle]) then return false end
+    local List = Config()[Kind.List] or { }
+    if #List == 0 then return true end
+    if Key then return table.find(List, Key) ~= nil end
+    -- sea monster whose marker is not here yet
+    for Name in pairs(Boss.Hops.Events) do
+        if table.find(List, Name) then return true end
+    end
+    return false
+end
+
+-- every boss with a timer in this sea / { Key, Left = seconds, nil = out }
+function BossUi.StatusTimers()
+    local List = table.clone(Boss.Hops.Timers())
+    if Game.SeaIndex() ~= 2 then return List end
+    local Monster, MonsterTime, GhostTime = Boss.SeaTimers()
+    for _, Each in ipairs({ { Monster == "Hydra" and "HydraSeaKing" or "SeaKing", MonsterTime }, { "Ghost Ship", GhostTime } }) do
+        if Each[2] ~= nil then table.insert(List, { Key = Each[1], Left = Boss.Hops.Seconds(Each[2]) }) end
+    end
+    return List
+end
+
+-- one pass over the mob folders (Boss.Alive a category = 3 passes: 15ms a second in the obf build)
+function BossUi.StatusAlive(InView)
+    local ByName, Out = { }, { }
+    for _, Kind in pairs(InView) do
+        for _, Name in ipairs(Kind.Names or { }) do ByName[Name] = Kind end
+    end
+    for _, Folder in ipairs(Boss.Folders()) do
+        local Where = Folder.Name
+        local Quest = Where == "Boss" and InView.Quest
+        local Crew = Where == "GhostMonster"
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Key = Crew and "Ghost Ship" or Model.Name
+            local Kind = ByName[Key] or (Quest and not Boss.KindOf[Key] and not Key:find("^Dummy") and Quest)
+            if Kind then
+                local Root, Humanoid = Game.MobRoot(Model)
+                if Root then table.insert(Out, { Key = Key, Kind = Kind, Humanoid = Humanoid }) end
+            end
+        end
+    end
+    return Out
+end
+
+function BossUi.StatusData(View)
+    local ById, InView = { }, { }
+    local On, EventUp = false, false
+    local function Add(Key, Kind)
+        local Id = Key or "SeaMonster"
+        if not ById[Id] then ById[Id] = { Id = Id, Key = Key, Kind = Kind, Picked = BossUi.StatusPicked(Key, Kind) } end
+        return ById[Id]
+    end
+    for _, Name in ipairs(View.Kinds) do
+        local Kind = Boss.ByKey[Name]
+        InView[Name] = Kind
+        if Config()[Kind.Toggle] then
+            On = true
+            if View.ListPicks then
+                for _, Key in ipairs(Config()[Kind.List] or { }) do Add(Key, Kind) end
+            end
+        end
+    end
+    for _, Each in ipairs(BossUi.StatusAlive(InView)) do
+        local Item = Add(Each.Key, Each.Kind)
+        local Health = Each.Humanoid and Each.Humanoid.Health / math.max(Each.Humanoid.MaxHealth, 1) or 1
+        Item.Percent = math.max(Item.Percent or 0, math.clamp(math.ceil(Health * 100), 0, 100))
+        if Boss.Hops.Events[Each.Key] then EventUp = true end
+    end
+    if View == BossUi.StatusViews.Halloween then
+        if Config().SummonSkullKing then On = true end
+        if Game.SeaIndex() == 2 then Add("Skull King", InView.Halloween).Candy = tonumber(Game.Stat("Candy")) or 0 end
+    end
+    for _, Each in ipairs(BossUi.StatusTimers()) do
+        local Kind = InView[Each.Key and Boss.KindOf[Each.Key] or "SeaEvent"]
+        if Kind and (Each.Key or not EventUp) then
+            local Item = Add(Each.Key, Kind)
+            Item.Timed, Item.Left = true, Each.Left
+        end
+    end
+
+    local List = { }
+    for _, Item in pairs(ById) do
+        Item.Out = Item.Percent ~= nil or (Item.Timed and not Item.Left) or false
+        Item.Rank = Item.Out and -1 or (Item.Left or math.huge)
+        Item.Name = Item.Key and Boss.Display(Item.Key) or "Sea Monster"
+        Item.Level = View.ListPicks and Item.Key and Game.MobLevel(Item.Key) or 0
+        table.insert(List, Item)
+    end
+    table.sort(List, function(A, B)
+        if A.Rank ~= B.Rank then return A.Rank < B.Rank end
+        if A.Picked ~= B.Picked then return A.Picked end
+        -- many quest bosses up at once = the highest levels are the ones shown
+        if A.Level ~= B.Level then return A.Level > B.Level end
+        return A.Id < B.Id
+    end)
+    local First
+    for _, Item in ipairs(List) do
+        if Item.Picked and Item.Rank ~= math.huge then
+            First = Item
+            break
+        end
+    end
+    -- no room = the latest one the hub will not fight goes first
+    while #List > BossUi.StatusMax do
+        local Drop = #List
+        for Index = #List, 1, -1 do
+            if not List[Index].Picked then
+                Drop = Index
+                break
+            end
+        end
+        table.remove(List, Drop)
+    end
+
+    local Fighting
+    local Target = Farm.Running and Farm.Target
+    if Target and Target.Parent then
+        for _, Kind in pairs(InView) do
+            if Boss.Match(Kind, Target) then Fighting = Boss.KeyOf(Target) end
+        end
+    end
+    return { List = List, First = First, On = On, Fighting = Fighting }
+end
+
+-- header text, its theme colour role / Color
+function BossUi.StatusLine(View, Data)
+    if Data.Fighting then return Library.Tr("Fighting %s"):format(Boss.Display(Data.Fighting)), DC.Good end
+    if View == BossUi.StatusViews.Sea and Farm.Running and Farm.Chest then return Library.Tr("Opening chest"), DC.Good end
+    if not Data.On then return Library.Tr("Off"), "text_info" end
+    if Boss.Hops.Busy then return Library.Tr("Changing server"), "accent" end
+    local First = Data.First
+    if not First then return Library.Tr("No picked boss here"), "text_info" end
+    local Name = Library.Tr(First.Name)
+    if First.Out then return Name .. "  ·  " .. Library.Tr("Out now"), DC.Good end
+    return Library.Tr("Waiting for %s"):format(Name) .. "  ·  " .. BossUi.TimerText(First.Left), "accent"
+end
+
+function BossUi.BuildStatus(Page, View)
+    local New, Label = Ui.New, Ui.Label
+    local Root = Page.Columns[1].items["column"].Parent.Parent
+    -- written in the library's base colours (create turns them into the theme), Render repaints them: the library only
+    -- holds them weakly, so its own repaint lost them on a theme change
+    local function Box(Props, Radius)
+        Props.Name, Props.BorderSizePixel = "\0", 0
+        local Frame = LibraryMilenium:create("Frame", Props)
+        if Radius then Ui.Round(Radius).Parent = Frame end
+        return Frame
+    end
+    local Outline = Box({ Parent = Root, LayoutOrder = -1, BackgroundColor3 = Color3.fromRGB(25, 25, 29), Size = UDim2.new(1, 0, 0, 122) }, 10)
+    New("UIFlexItem", { Parent = Outline, FlexMode = Enum.UIFlexMode.None })
+    local Inline = Box({ Parent = Outline, BackgroundColor3 = Color3.fromRGB(22, 22, 24), Position = UDim2.new(0, 1, 0, 1), Size = UDim2.new(1, -2, 1, -2) }, 10)
+    local Head = Box({ Parent = Inline, BackgroundColor3 = Color3.fromRGB(19, 19, 21), Size = UDim2.new(1, 0, 0, 28) }, 7)
+    local Rule = Box({ Parent = Head, BackgroundColor3 = Color3.fromRGB(36, 36, 37), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 1) })
+
+    local Title = Label({ Parent = Head, Text = "Status", TextSize = 12, Position = UDim2.new(0, 12, 0, 1), Size = UDim2.new(0.3, 0, 1, 0) })
+    local Doing = Label({
+        Parent = Head, Text = "", TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Right,
+        AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 1), Size = UDim2.new(0.7, -16, 1, 0),
+    })
+    local Empty = Label({
+        Parent = Inline, Text = "", TextSize = 12, Visible = false, TextXAlignment = Enum.TextXAlignment.Center,
+        Position = UDim2.new(0, 0, 0, 29), Size = UDim2.new(1, 0, 0, 31),
+    })
+    local Row = New("Frame", { Parent = Inline, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 4, 0, 29), Size = UDim2.new(1, -8, 1, -29) }, {
+        New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+    })
+
+    local Cells = { }
+    local function Cell(Item)
+        local Frame = New("Frame", { Parent = Row, BackgroundTransparency = 1, BorderSizePixel = 0 })
+        local Picture = New("Frame", {
+            Parent = Frame, BackgroundColor3 = RX.Bg, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 7), Size = UDim2.new(0, 42, 0, 42),
+        }, { Ui.Round(8) })
+        BossArt.Draw(Picture, Item.Key or "Sea Monster")
+        local Each = { Frame = Frame, Picture = Picture, Art = { } }
+        for _, Child in ipairs(Picture:GetChildren()) do
+            if Child:IsA("ImageLabel") or Child:IsA("ViewportFrame") then table.insert(Each.Art, Child) end
+        end
+        Each.Name = Label({
+            Parent = Frame, Text = "", TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Center,
+            Position = UDim2.new(0, 3, 0, 51), Size = UDim2.new(1, -6, 0, 14),
+        })
+        Each.Value = Label({
+            Parent = Frame, Text = "", FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Center,
+            Position = UDim2.new(0, 3, 0, 66), Size = UDim2.new(1, -6, 0, 16),
+        })
+        Each.Track = New("Frame", {
+            Parent = Frame, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.new(0, 42, 0, 2),
+        })
+        Each.Fill = New("Frame", { Parent = Each.Track, BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, 0) })
+        Cells[Item.Id] = Each
+        return Each
+    end
+
+    local function Render()
+        local _, Theme = LibraryMilenium:get_theme()
+        local Data = BossUi.StatusData(View)
+        local Text, Color = BossUi.StatusLine(View, Data)
+        Outline.BackgroundColor3, Inline.BackgroundColor3 = Theme.section_outline, Theme.section
+        Head.BackgroundColor3, Rule.BackgroundColor3 = Theme.section_header, Theme.separator
+        Title.Text, Title.TextColor3 = Library.Tr("Status"), Theme.text
+        Doing.Text = Text
+        Doing.TextColor3 = type(Color) == "string" and Theme[Color] or Color
+
+        local Count, Seen = #Data.List, { }
+        Outline.Size = UDim2.new(1, 0, 0, Count > 0 and 122 or 62)
+        Empty.Visible, Row.Visible = Count == 0, Count > 0
+        Empty.Text, Empty.TextColor3 = Library.Tr("No boss right now"), Theme.text_info
+        for Order, Item in ipairs(Data.List) do
+            local Each = Cells[Item.Id] or Cell(Item)
+            Seen[Item.Id] = true
+            Each.Frame.Visible, Each.Frame.LayoutOrder = true, Order
+            Each.Frame.Size = UDim2.new(1 / math.max(Count, BossUi.StatusCell), 0, 1, 0)
+
+            local Value, Tint
+            if Item.Percent then
+                Value, Tint = Item.Percent .. "%", DC.Good
+            elseif Item.Timed then
+                Value, Tint = BossUi.TimerText(Item.Left), BossUi.TimerColor(Item.Left)
+            elseif Item.Candy then
+                Value = ("%d/%d"):format(Item.Candy, Boss.SkullCandy)
+                Tint = Item.Candy >= Boss.SkullCandy and DC.Good or DC.Muted
+            else
+                Value, Tint = Library.Tr("Not spawned"), DC.Muted
+            end
+            if Tint == DC.Muted then Tint = Item.Picked and Theme.text or Theme.text_info end
+            Each.Value.Text, Each.Value.TextColor3 = Value, Tint
+            Each.Name.Text = Library.Tr(Item.Name)
+            Each.Name.TextColor3 = Item.Picked and Theme.text or Theme.text_info
+
+            local Fade = (Item.Picked or Item.Out) and 0 or 0.5
+            for _, Art in ipairs(Each.Art) do Art.ImageTransparency = Fade end
+            Each.Picture.BackgroundTransparency = Fade
+            -- alive = HP / else the line only marks what will be fought
+            Each.Track.BackgroundColor3 = Theme.separator
+            Each.Track.BackgroundTransparency = Item.Percent and 0 or 1
+            Each.Fill.Visible = Item.Percent ~= nil or Item.Picked
+            Each.Fill.BackgroundColor3 = Item.Percent and DC.Good or Theme.accent
+            Each.Fill.Size = UDim2.new((Item.Percent or 100) / 100, 0, 1, 0)
+        end
+        for Id, Each in pairs(Cells) do
+            if not Seen[Id] then Each.Frame.Visible = false end
+        end
+    end
+
+    local Last = -math.huge
+    local function Redraw() Last = -math.huge end
+    if type(LibraryMilenium.language_callbacks) == "table" then table.insert(LibraryMilenium.language_callbacks, Redraw) end
+    if type(LibraryMilenium.theme_callbacks) == "table" then table.insert(LibraryMilenium.theme_callbacks, Redraw) end
+    task.spawn(function()
+        local WasShown = false
+        while Alive() do
+            local Gui = LibraryMilenium["items"]
+            local Shown = typeof(Gui) == "Instance" and Gui.Enabled and Root:IsDescendantOf(Gui)
+            -- only the open page works: right away when it opens, then once a second
+            if Shown and (not WasShown or os.clock() - Last >= 1) then
+                Last = os.clock()
+                local Ok, Err = pcall(Render)
+                if not Ok then
+                    warn("[ValkyrieHub] Status: " .. tostring(Err))
+                    task.wait(10)
+                end
+            end
+            WasShown = Shown
+            task.wait(0.15)
+        end
+    end)
+end
+
 function BossUi.SeaLine()
+    local Next = Boss.NextEvent()
+    if Next then
+        return ("%s: %s  ·  %s"):format(Library.Tr("Next spawn"), Next.Key and Boss.Display(Next.Key) or Library.Tr("Sea Monster"),
+            BossUi.TimerText(Next.Left))
+    end
     local Parts = { }
     for _, Each in ipairs(BossUi.SeaParts()) do
         if Each[2] then table.insert(Parts, Library.Tr(Each[1]) .. " " .. tostring(Each[2])) end
@@ -7295,7 +8877,8 @@ function BossUi.BuildKind(State, Page, Kind)
     local New, Tween, Label = Ui.New, Ui.Tween, Ui.Label
     local Key = Kind.List
     local Names = Boss.KindNames(Kind)
-    local View = { Filter = "All", Search = "" }
+    local FilterKey = "Filter:Boss:" .. Kind.Key
+    local View = { Filter = Popup.View(FilterKey) or "All", Search = "" }
     local Cards = { }
     local function Picked() return Config()[Key] or { } end
     local function Save(List)
@@ -7303,6 +8886,7 @@ function BossUi.BuildKind(State, Page, Kind)
         SaveConfiguration()
     end
 
+    local Timed = { }
     local RenderSwitch = BossUi.Header(Page, Kind.Name, BossUi.Hints[Kind.Key], Kind.Toggle)
     local Top, RenderInfo = BossUi.InfoBar(Page, 48, Kind)
 
@@ -7402,6 +8986,10 @@ function BossUi.BuildKind(State, Page, Kind)
     end
 
     function RenderCards()
+        table.clear(Timed)
+        for _, Each in ipairs(Boss.Hops.Timers()) do
+            if Each.Key then Timed[Each.Key] = Each end
+        end
         local Live, Shown = BossUi.Live or { }, 0
         local Query = string.lower(View.Search)
         for _, Card in ipairs(Cards) do
@@ -7411,7 +8999,7 @@ function BossUi.BuildKind(State, Page, Kind)
                 and (Query == "" or string.find(string.lower(Boss.Display(Card.Name)), Query, 1, true) ~= nil)
             Card.Frame.Visible = Visible
             if Visible then Shown = Shown + 1 end
-            Card.Render(At, Percent)
+            Card.Render(At, Percent, Timed[Card.Name])
         end
         NoMatch.Visible = Shown == 0
     end
@@ -7433,7 +9021,7 @@ function BossUi.BuildKind(State, Page, Kind)
         local Mark = Label({ Parent = Badge, Text = "", FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Bg, TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
         local Plus = Label({ Parent = Card, Text = "+", FontFace = DC.Bold, TextSize = 16, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 20, 0, 20) })
         local Hovered = false
-        local function Render(At, Percent)
+        local function Render(At, Percent, Timer)
             local On = At ~= nil
             Tween(Edge, { Transparency = On and 0.45 or 0.92 })
             Tween(Card, { BackgroundColor3 = On and RX.Hover or (Hovered and RX.Lift or RX.Raised) })
@@ -7444,9 +9032,14 @@ function BossUi.BuildKind(State, Page, Kind)
             Dot.BackgroundColor3 = Percent and DC.Good or DC.Dim
             State2.Text = Percent and (Library.Tr("Alive") .. " · " .. Percent .. "%") or Library.Tr("Not spawned")
             State2.TextColor3 = Percent and DC.Good or DC.Dim
+            if Timer and not Percent then
+                State2.Text = BossUi.TimerText(Timer.Left)
+                State2.TextColor3 = BossUi.TimerColor(Timer.Left)
+                Dot.BackgroundColor3 = State2.TextColor3
+            end
             if Summon then Sub.Text = Summon.Material .. " x" .. Boss.MaterialCount(Summon.Material) end
         end
-        local function Refresh() Render(table.find(Picked(), Name), (BossUi.Live or { })[Name]) end
+        local function Refresh() Render(table.find(Picked(), Name), (BossUi.Live or { })[Name], Timed[Name]) end
         Card.MouseEnter:Connect(function() Hovered = true Refresh() end)
         Card.MouseLeave:Connect(function() Hovered = false Refresh() end)
         Card.MouseButton1Click:Connect(function()
@@ -7463,6 +9056,7 @@ function BossUi.BuildKind(State, Page, Kind)
         Get = function() return View.Filter end,
         Set = function(Value)
             View.Filter = Value
+            Popup.View(FilterKey, Value)
             RenderCards()
             ToTop()
         end,
@@ -7501,77 +9095,159 @@ function BossUi.BuildKind(State, Page, Kind)
     end)
 end
 
--- Overview: ทุกหมวดในหน้าเดียว - เปิด/ปิด + ลำดับ (บนสุดตีก่อน) + เลือกกี่ตัว / เกิดอยู่กี่ตัว
-function BossUi.BuildOverview(State, Page)
+-- Priority window: drag a row to reorder (mouse: anywhere on the row / touch: the number grip, so swiping the list still
+-- scrolls). Near the top / bottom edge the list scrolls by itself, so the last row can go to the top in one drag.
+function BossUi.BuildPriority(State, Page)
     local New, Tween, Label = Ui.New, Ui.Tween, Ui.Label
-    BossUi.Header(Page, "Overview", "Turn categories on and set which goes first when several have a boss up")
-    local Step = 60
-    local Scroll = Ui.Scroller(Page, New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }), 50)
-    local Holder = New("Frame", { Parent = Scroll, BackgroundTransparency = 1, Size = UDim2.new(1, -2, 0, #Boss.Kinds * Step) })
-    local Items = { }
-    local function Normalize()
-        local Keys = { }
-        for _, Kind in ipairs(Boss.Order()) do table.insert(Keys, Kind.Key) end
-        Config().BossKindOrder = Keys
+    local P = Systems.Priority
+    local UIS = game:GetService("UserInputService")
+    local Tr = Library.Tr
+    Label({ Parent = Page, Text = "Priority", FontFace = DC.Bold, TextSize = 17, Size = UDim2.new(1, -6, 0, 22) })
+    local Step = 52
+    local Scroll = Ui.Scroller(Page, New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }), 30)
+    local Holder = New("Frame", { Parent = Scroll, BackgroundTransparency = 1, Size = UDim2.new(1, -2, 0, #P.Units * Step) })
+    local Rows, Order, Drag = { }, P.Keys(), nil
+    -- drag colors: the held row glows green, the empty slot it will drop into shows red
+    local Held, Drop = DC.Good, Color3.fromRGB(239, 68, 68)
+    local HeldFill = RX.Raised:Lerp(Held, 0.22)
+    local Slot = New("Frame", { Parent = Holder, Visible = false, ZIndex = 0, BackgroundColor3 = Drop, BackgroundTransparency = 0.82, Size = UDim2.new(1, -4, 0, Step - 6) }, { Ui.Round(10) })
+    New("UIStroke", { Parent = Slot, Color = Drop, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+    local function Detail(Unit)
+        if not P.On(Unit) then return Tr("Off"), DC.Dim end
+        if Unit.Key == P.NowKey() then return Tr("RUNNING"), DC.Good end
+        if Unit.Boss then
+            local Alive = #Boss.Alive(Unit.Boss)
+            return Tr("On") .. "  ·  " .. Alive .. " " .. Tr("alive"), Alive > 0 and DC.Good or DC.Muted
+        end
+        if Unit.Farm then return Config().AutoFarmLevel and Tr("Farm Level") or Tr("Farm Mob"), DC.Muted end
+        return Tr("On"), DC.Muted
     end
-    local function Render(Instant)
-        Normalize()
-        local Live = BossUi.Status()
-        for Position, Key in ipairs(Config().BossKindOrder) do
-            local Item = Items[Key]
-            if Item then
-                local Kind = Boss.ByKey[Key]
-                local Goal = { Position = UDim2.new(0, 0, 0, (Position - 1) * Step) }
-                if Instant then Item.Frame.Position = Goal.Position else Tween(Item.Frame, Goal, 0.18) end
-                Item.Number.Text = tostring(Position)
-                local On = Config()[Kind.Toggle]
-                Item.Title.TextColor3 = On and DC.Text or DC.Muted
-                local Count = 0
-                for _, Name in ipairs(Boss.KindNames(Kind)) do
-                    if Live[Name] then Count = Count + 1 end
+
+    local function Place(Instant)
+        for Position, Key in ipairs(Order) do
+            local Row = Rows[Key]
+            if Row then
+                Row.Number.Text = tostring(Position)
+                if Drag and Drag.Key == Key then
+                    local Goal = { Position = UDim2.new(0, 0, 0, (Position - 1) * Step) }
+                    if Instant or not Slot.Visible then Slot.Position = Goal.Position else Tween(Slot, Goal, 0.12) end
+                else
+                    local Goal = { Position = UDim2.new(0, 0, 0, (Position - 1) * Step) }
+                    if Instant then Row.Frame.Position = Goal.Position else Tween(Row.Frame, Goal, 0.12) end
                 end
-                local PickCount = #(Config()[Kind.List] or { })
-                local Pick = PickCount > 0 and (PickCount .. " " .. Library.Tr("picked")) or Library.Tr("All bosses")
-                Item.Sub.Text = Pick .. "  ·  " .. Count .. " " .. Library.Tr("alive")
-                Item.Sub.TextColor3 = Count > 0 and DC.Good or DC.Dim
-                Item.Switch()
             end
         end
     end
-    local function Move(Key, Delta)
-        Normalize()
-        local List = Config().BossKindOrder
-        local At = table.find(List, Key)
-        local To = At and math.clamp(At + Delta, 1, #List)
-        if not At or To == At then return end
-        List[At], List[To] = List[To], List[At]
-        SaveConfiguration()
+
+    local function Render()
+        if not Drag then Order = P.Keys() end
+        Place()
+        for _, Key in ipairs(Order) do
+            local Row, Unit = Rows[Key], P.ByKey[Key]
+            if Row and Unit then
+                local Text, Color = Detail(Unit)
+                Row.Sub.Text, Row.Sub.TextColor3 = Text, Color
+                Row.Title.TextColor3 = P.On(Unit) and DC.Text or DC.Muted
+                if not (Drag and Drag.Key == Key) then Row.Stroke.Color = Unit.Key == P.NowKey() and DC.Good or RX.Raised end
+                if Row.Switch then Row.Switch() end
+            end
+        end
+    end
+
+    local function Begin(Key, Input, Grip)
+        if Drag then return end
+        local Row = Rows[Key]
+        Drag = { Key = Key, Row = Row, Input = Input, From = Input.Position, Pointer = Input.Position,
+            StartY = Row.Frame.Position.Y.Offset, Canvas = Scroll.CanvasPosition.Y,
+            Abs = Grip.AbsolutePosition.Y + Grip.AbsoluteSize.Y / 2 }
+        Scroll.ScrollingEnabled = false
+        Row.Frame.ZIndex = 5
+        Row.Stroke.Color, Row.Stroke.Thickness = Held, 2
+        Tween(Row.Frame, { BackgroundColor3 = HeldFill }, 0.1)
+        Place(true)
+        Slot.Visible = true
+    end
+
+    local function Finish()
+        if not Drag then return end
+        local Row = Drag.Row
+        Drag = nil
+        Slot.Visible = false
+        Scroll.ScrollingEnabled = true
+        Row.Frame.ZIndex = 1
+        Row.Stroke.Thickness = 1
+        Tween(Row.Frame, { BackgroundColor3 = RX.Raised }, 0.1)
+        P.Save(Order)
         Render()
     end
-    for _, Kind in ipairs(Boss.Kinds) do
-        local Frame = New("Frame", { Parent = Holder, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -4, 0, Step - 8) }, { Ui.Round(10), Ui.Border() })
-        local Number = Label({ Parent = Frame, Text = "", FontFace = DC.Bold, TextSize = 14, TextColor3 = DC.Muted, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(0, 40, 1, 0) })
-        local Title = Label({ Parent = Frame, Text = Kind.Name, FontFace = DC.Bold, TextSize = 13, Position = UDim2.new(0, 40, 0, 8), Size = UDim2.new(1, -170, 0, 18) })
-        local Sub = Label({ Parent = Frame, Text = "", TextSize = 11, TextColor3 = DC.Dim, Position = UDim2.new(0, 40, 0, 27), Size = UDim2.new(1, -170, 0, 16) })
-        for Index, Each in ipairs({ { "▲", -1 }, { "▼", 1 } }) do
-            local Button = New("TextButton", { Parent = Frame, AutoButtonColor = false, BackgroundColor3 = RX.Hover, Text = Each[1], FontFace = DC.Bold, TextSize = 11, TextColor3 = DC.Muted,
-                AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10 - (2 - Index) * 34, 0.5, 0), Size = UDim2.new(0, 30, 0, 26) }, { Ui.Round(6) })
-            Button.MouseEnter:Connect(function() Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = RX.Text }) end)
-            Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = RX.Hover, TextColor3 = DC.Muted }) end)
-            Button.MouseButton1Click:Connect(function() Move(Kind.Key, Each[2]) end)
+
+    for _, Unit in ipairs(P.Units) do
+        local Frame = New("Frame", { Parent = Holder, Active = true, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -4, 0, Step - 6) }, { Ui.Round(10) })
+        local Stroke = New("UIStroke", { Parent = Frame, Color = RX.Raised, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+        local Grip = New("TextButton", { Parent = Frame, AutoButtonColor = false, BackgroundColor3 = RX.Hover, Text = "", Size = UDim2.new(0, 44, 1, 0) }, { Ui.Round(10) })
+        local Number = Label({ Parent = Grip, Text = "", FontFace = DC.Bold, TextSize = 15, TextColor3 = RX.Text, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 1, 0) })
+        local Title = Label({ Parent = Frame, Text = Unit.Name, FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 56, 0, 7), Size = UDim2.new(1, -128, 0, 18) })
+        local Sub = Label({ Parent = Frame, Text = "", TextSize = 11, TextColor3 = DC.Muted, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 56, 0, 26), Size = UDim2.new(1, -128, 0, 14) })
+        local Switch
+        if #Unit.Toggles == 1 then
+            local SwitchBox = New("Frame", { Parent = Frame, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(0, 46, 0, 30) })
+            Switch = select(2, Ui.Switch(SwitchBox, Unit.Toggles[1], function(Value)
+                P.SetToggle(Unit.Toggles[1], Value)
+                Render()
+            end))
         end
-        local SwitchBox = New("Frame", { Parent = Frame, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -82, 0.5, 0), Size = UDim2.new(0, 46, 0, 30) })
-        local _, Switch = Ui.Switch(SwitchBox, Kind.Toggle, function(Value)
-            BossUi.SetToggle(Kind.Toggle, Value)
-            Render()
+        Grip.InputBegan:Connect(function(Input)
+            if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                Begin(Unit.Key, Input, Grip)
+            end
         end)
-        Items[Kind.Key] = { Frame = Frame, Number = Number, Title = Title, Sub = Sub, Switch = Switch }
+        Frame.InputBegan:Connect(function(Input)
+            if Input.UserInputType == Enum.UserInputType.MouseButton1 then Begin(Unit.Key, Input, Grip) end
+        end)
+        Rows[Unit.Key] = { Frame = Frame, Stroke = Stroke, Number = Number, Title = Title, Sub = Sub, Switch = Switch }
     end
-    Render(true)
+
+    TrackConnection(UIS.InputChanged:Connect(function(Input)
+        if not Drag then return end
+        if Input.UserInputType == Enum.UserInputType.MouseMovement or Input == Drag.Input then Drag.Pointer = Input.Position end
+    end))
+    TrackConnection(UIS.InputEnded:Connect(function(Input)
+        if not Drag then return end
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input == Drag.Input then Finish() end
+    end))
+    TrackConnection(RunService.Heartbeat:Connect(function(Dt)
+        if not Drag then return end
+        if not (State.Gui and State.Gui.Enabled and Page.Visible) then Finish() return end
+        local Scale = (State.Scale and State.Scale.Scale) or 1
+        local Moved = Drag.Pointer.Y - Drag.From.Y
+        -- pointer near an edge of the list = scroll it (faster the closer to the edge)
+        local Pointer = Drag.Abs + Moved
+        local Top, Bottom, Edge = Scroll.AbsolutePosition.Y, Scroll.AbsolutePosition.Y + Scroll.AbsoluteSize.Y, 56 * Scale
+        local Push = 0
+        if Pointer < Top + Edge then Push = -(Top + Edge - Pointer) elseif Pointer > Bottom - Edge then Push = Pointer - (Bottom - Edge) end
+        if Push ~= 0 then
+            local Max = math.max(0, Holder.AbsoluteSize.Y / Scale - Scroll.AbsoluteSize.Y / Scale + 8)
+            local Y = math.clamp(Scroll.CanvasPosition.Y + Push / Scale * Dt * 12, 0, Max)
+            Scroll.CanvasPosition = Vector2.new(0, Y)
+        end
+        local Y = math.clamp(Drag.StartY + Moved / Scale + (Scroll.CanvasPosition.Y - Drag.Canvas), 0, (#Order - 1) * Step)
+        Drag.Row.Frame.Position = UDim2.new(0, 0, 0, Y)
+        local Target = math.clamp(math.floor(Y / Step + 0.5) + 1, 1, #Order)
+        local At = table.find(Order, Drag.Key)
+        if At and Target ~= At then
+            table.remove(Order, At)
+            table.insert(Order, Target, Drag.Key)
+            Place()
+        end
+    end))
+
+    Place(true)
+    Render()
     task.spawn(function()
         while Alive() and Page.Parent do
             task.wait(1)
-            if State.Gui and State.Gui.Enabled and Page.Visible then Render() end
+            if not Drag and State.Gui and State.Gui.Enabled and Page.Visible then pcall(Render) end
         end
     end)
 end
@@ -7587,7 +9263,8 @@ function BossUi.BuildRules(State, Page)
         return Frame
     end
     Ui.Segment(Row(1, "When Equal", "Several bosses of the same pick are up - which one goes first"), "BossTieRule", { "Most HP", "Least HP", "Nearest" })
-    Ui.Switch(Row(2, "Stop Farm For Boss", "Bosses interrupt Auto Farm Level / Mob - off = Auto Boss waits until those are off"), "BossInterrupt")
+    -- category order + boss vs farm moved to the Priority page (Stop Farm For Boss = a category above Auto Farm there)
+    Row(2, "Category Order", "Which category goes first, and whether bosses stop Auto Farm, is set on the Priority page (General)")
 end
 
 function BossUi.KindTab(State, Key)
@@ -7600,7 +9277,6 @@ end
 function BossConfig.MakeTabs()
     BossConfig.Count = #Boss.Names()
     return {
-        { "Overview", function(Page) BossUi.BuildOverview(BossConfig, Page) end },
         BossUi.KindTab(BossConfig, "Quest"),
         BossUi.KindTab(BossConfig, "Rare"),
         BossUi.KindTab(BossConfig, "Summon"),
@@ -7641,6 +9317,7 @@ end
 ---- ============ Auto Boss Tab ============ ----
 
 local BossPage = Window:Page({ Name = "Auto Boss", Icon = "skull", Columns = 2 })
+BossUi.BuildStatus(BossPage, BossUi.StatusViews.Boss)
 
 local BossSection = BossPage:Section({ Name = "Boss", Icon = "skull", Side = 1 })
 BossToggle(BossSection, "Auto Quest Boss", "AutoBoss", "Fight the picked quest bosses when they spawn, other farms wait meanwhile")
@@ -7650,33 +9327,19 @@ BossSection:Button({
     Name = "Boss Config",
     Callback = function() BossUi.Open(BossConfig) end
 })
-BossSection:Label("Pick bosses, their order and the category order", false)
+BossSection:Label("Pick bosses and their order - category order is on the Priority page", false)
 
 local HopSection = BossPage:Section({ Name = "Server Hop", Icon = "shuffle", Side = 2 })
 HopSection:Toggle({
     Name = "Hop When No Boss",
-    Description = "Change server when no boss of the enabled categories (Boss, Sea Event, Halloween) is alive in this one",
+    Description = "Change server right away when no boss of the enabled categories (Boss, Sea Event, Halloween) is alive in this one",
     Flag = "KLBossHop",
     Default = Config().BossHop,
-    Seperator = true,
+    Seperator = false,
     Callback = function(Value)
         Config().BossHop = Value
         SaveConfiguration()
         if Value then BossUi.Hop.Start() end
-    end
-})
-HopSection:Slider({
-    Name = "Hop Wait",
-    Description = "Seconds to wait for a boss before changing server",
-    Flag = "KLBossHopWait",
-    Min = 10,
-    Max = 300,
-    Default = Config().BossHopWait,
-    Suffix = "s",
-    Seperator = false,
-    Callback = function(Value)
-        Config().BossHopWait = Value
-        SaveConfiguration()
     end
 })
 
@@ -7685,8 +9348,8 @@ HopSection:Slider({
 local SeaEventPage = Window:Page({ Name = "Sea Event", Icon = "waves", Columns = 2 })
 
 local SeaEventSection = SeaEventPage:Section({ Name = "Sea Event", Icon = "waves", Side = 1 })
-BossToggle(SeaEventSection, "Auto Sea Event", "AutoSeaEvent", "Fight Sea King / Hydra / Ghost Ship when the sea event spawns")
-BossToggle(SeaEventSection, "Auto Sea Boss", "AutoSeaBoss", "Fight Serpent, Abyssal Tyrant, Chaos Kraken, Drakenfyr, Deepsea Crusher and Depth King")
+BossToggle(SeaEventSection, "Auto Sea Event", "AutoSeaEvent", "Fight timed sea events: Sea King / Hydra / Ghost Ship, Abyssal Tyrant / Drakenfyr / Deepsea Crusher / Chaos Kraken")
+BossToggle(SeaEventSection, "Auto Sea Boss", "AutoSeaBoss", "Fight Serpent, Kraken Tentacle and Depth King")
 BossToggle(SeaEventSection, "Auto Galleon", "AutoGalleon", "Fight Galleon bosses (Third Sea)", true)
 SeaEventSection:Button({
     Name = "Sea Config",
@@ -7694,10 +9357,12 @@ SeaEventSection:Button({
 })
 SeaEventSection:Label("Pick sea bosses and their order", false)
 
+BossUi.BuildStatus(SeaEventPage, BossUi.StatusViews.Sea)
+
 local SeaHopSection = SeaEventPage:Section({ Name = "Server Hop", Icon = "shuffle", Side = 2 })
 SeaHopSection:Toggle({
     Name = "Hop For Sea Event",
-    Description = "Change server until one has the picked sea event up or spawning soon (also Sea King for Auto Sea 3)",
+    Description = "Change server until a picked boss is up or due soon (Third Sea: each boss has its own timer)",
     Flag = "KLSeaEventHop",
     Default = Config().SeaEventHop,
     Seperator = true,
@@ -7709,7 +9374,7 @@ SeaHopSection:Toggle({
 })
 SeaHopSection:Slider({
     Name = "Spawn Within",
-    Description = "Stay when the sea event spawns within this many minutes",
+    Description = "Stay when a picked boss spawns within this many minutes",
     Flag = "KLSeaEventHopMinutes",
     Min = 1,
     Max = 30,
@@ -7740,6 +9405,7 @@ SeaSettingSection:Slider({
 ---- ============ Halloween Tab ============ ----
 
 local HalloweenPage = Window:Page({ Name = "Halloween", Icon = "ghost", Columns = 2 })
+BossUi.BuildStatus(HalloweenPage, BossUi.StatusViews.Halloween)
 
 local HalloweenSection = HalloweenPage:Section({ Name = "Halloween", Icon = "ghost", Side = 1 })
 BossToggle(HalloweenSection, "Auto Halloween Boss", "AutoHalloweenBoss", "Fight Skull King and Jack o lantern when they are up")
@@ -7896,7 +9562,8 @@ end
 function ItemUi.BuildGroup(State, Page, Group)
     local New, Tween, Label = Ui.New, Ui.Tween, Ui.Label
     local List = ItemUi.List(Group.Key)
-    local View = { Filter = "All", Search = "" }
+    local FilterKey = "Filter:Item:" .. tostring(Group.Key)
+    local View = { Filter = Popup.View(FilterKey) or "All", Search = "" }
     local Cards = { }
 
     local RenderSwitch = BossUi.Header(Page, Group.Name, Group.Hint, "ItemAuto")
@@ -8058,6 +9725,7 @@ function ItemUi.BuildGroup(State, Page, Group)
         Get = function() return View.Filter end,
         Set = function(Value)
             View.Filter = Value
+            Popup.View(FilterKey, Value)
             RenderCards()
             ToTop()
         end,
@@ -8105,6 +9773,8 @@ function ItemConfig.MakeTabs()
             return Config().ItemAuto, Count
         end, Group.Icon })
     end
+    -- Materials tab (built further down, next to Material Farm): its own switch, nothing to do with Auto Get Items
+    if ItemUi.MaterialTab then table.insert(Tabs, ItemUi.MaterialTab(ItemConfig)) end
     return Tabs
 end
 
@@ -8130,34 +9800,21 @@ ItemSection:Toggle({
 })
 ItemSection:Toggle({
     Name = "Hop Server",
-    Description = "Change server when the picked items only wait for a boss (Hydra, Sea King, Ghost Ship, rare bosses)",
+    Description = "Change server right away when the picked items only wait for a boss that is not up (sea events use Spawn Within)",
     Flag = "KLItemHop",
     Default = Config().ItemHop,
+    Seperator = true,
     Callback = function(Value)
         Config().ItemHop = Value
         SaveConfiguration()
         if Value then Items.Hop.Start() end
     end
 })
-ItemSection:Slider({
-    Name = "Hop Wait",
-    Description = "Minutes to wait for a rare boss before hopping (sea events use Spawn Within)",
-    Flag = "KLItemHopMinutes",
-    Min = 1,
-    Max = 15,
-    Default = Config().ItemHopMinutes,
-    Suffix = "m",
-    Seperator = true,
-    Callback = function(Value)
-        Config().ItemHopMinutes = Value
-        SaveConfiguration()
-    end
-})
 ItemSection:Button({
     Name = "Item Config",
     Callback = function() Popup.Open(ItemConfig) end
 })
-ItemSection:Label("Pick swords, melee, accessories, haki and race", false)
+ItemSection:Label("Pick swords, melee, accessories, haki, race and materials", false)
 ItemSection:Label("Quest steps that cost Beli / gems / materials wait until these are on", true)
 ItemSection:Toggle({ Name = "Pay Beli For Quests", Flag = "KLQuestPayBeli", Default = Config().QuestPayBeli,
     Callback = function(Value) Config().QuestPayBeli = Value SaveConfiguration() end })
@@ -8228,7 +9885,7 @@ SkillSection:Dropdown({
     Name = "Skills",
     Description = "Which skill keys Auto Skill presses (locked skills are skipped)",
     Flag = "KLSkillKeys",
-    Items = { "Z", "X", "C", "V", "B", "E" },
+    Items = Skill.Keys,
     KeepOrder = true,
     Multi = true,
     Default = Config().SkillKeys,
@@ -8236,19 +9893,25 @@ SkillSection:Dropdown({
     Callback = Setting("SkillKeys")
 })
 
--- Slider
-SkillSection:Slider({
-    Name = "Hold Time",
-    Description = "Seconds each skill key is held before release (charge skills)",
-    Flag = "KLSkillHold",
-    Min = 0,
-    Max = 3,
-    Decimals = 0.05,
-    Default = Config().SkillHold,
-    Suffix = "s",
-    Seperator = false,
-    Callback = Setting("SkillHold")
-})
+-- Slider (one per key)
+for Index, Key in ipairs(Skill.Keys) do
+    SkillSection:Slider({
+        Name = "Hold " .. Key,
+        Flag = "KLSkillHold" .. Key,
+        Min = 0,
+        Max = 3,
+        Decimals = 0.05,
+        Default = Skill.HoldOf(Key),
+        Suffix = "s",
+        Seperator = Index < #Skill.Keys,
+        Callback = function(Value)
+            local C = Config()
+            if type(C.SkillHolds) ~= "table" then C.SkillHolds = { } end
+            C.SkillHolds[Key] = Value
+            SaveConfiguration()
+        end
+    })
+end
 
 ---- Haki ----
 
@@ -8589,8 +10252,8 @@ function Pvp.Step()
     end
     if not Pvp.Target then
         Pvp.IdleSince = Pvp.IdleSince or os.clock()
-        local Wait = tonumber(Config().BountyHopWait) or 30
-        if Config().BountyHop and os.clock() - Pvp.IdleSince >= Wait then
+        -- ไม่มีเป้า = ย้ายเลย (ผู้ใช้ 2026-11-21: เช็คแล้วไม่เจอย้ายได้เลย)
+        if Config().BountyHop and Boss.HopReady() then
             pcall(Boss.Hop, "No bounty target here - hopping server")
         end
         Sea.Say(("Auto Bounty: no target (%ds)"):format(math.floor(os.clock() - Pvp.IdleSince)))
@@ -8640,7 +10303,7 @@ function Pvp.StaffCheck(Player)
             if Config()[Key] and Set then pcall(Set, false) end
         end
         Library:Notify("Valkyrie Hub", ("Staff joined (%s, rank %d) - farms off, hopping server"):format(Player.Name, Rank), 8)
-        Boss.HoppedAt = 0
+        Boss.HopAgainAt = 0
         pcall(Boss.Hop, "Staff in server - hopping")
     end)
 end
@@ -9046,6 +10709,9 @@ end)
 
 ---- ============ PvP Tab ============ ----
 
+-- Priority = last page of General (user 2026-11-21) - its controls are added further down, once Systems.Priority exists
+BossUi.PriorityPage = Window:Page({ Name = "Priority", Icon = "list-ordered", Columns = 2 })
+
 Window:Category("Player")
 
 local PvpPage = Window:Page({ Name = "PvP", Icon = "crosshair", Columns = 2 })
@@ -9149,9 +10815,7 @@ BountySection:Slider({ Name = "Min Level", Description = "Skip players below thi
 BountySection:Slider({ Name = "Level Gap", Description = "Skip players this many levels above you (0 = no limit)", Flag = "KLBountyLevelGap",
     Min = 0, Max = 3000, Decimals = 50, Default = Config().BountyLevelGap, Callback = Setting("BountyLevelGap") })
 BountySection:Slider({ Name = "Give Up After", Description = "Seconds of fighting one player before skipping them for 15 minutes", Flag = "KLBountyGiveUp",
-    Min = 15, Max = 300, Default = Config().BountyGiveUp, Suffix = "s", Callback = Setting("BountyGiveUp") })
-BountySection:Slider({ Name = "Hop Wait", Description = "Seconds without a target before hopping", Flag = "KLBountyHopWait",
-    Min = 10, Max = 300, Default = Config().BountyHopWait, Suffix = "s", Seperator = false, Callback = Setting("BountyHopWait") })
+    Min = 15, Max = 300, Default = Config().BountyGiveUp, Suffix = "s", Seperator = false, Callback = Setting("BountyGiveUp") })
 
 local SafetySection = PvpPage:Section({ Name = "Safety", Icon = "shield", Side = 1 })
 
@@ -10163,46 +11827,15 @@ end
 ---- Server ----
 local Server = { }
 
--- เซิร์ฟที่ไปได้ (ไม่ใช่เซิร์ฟนี้ / ไม่เต็ม) เรียงตาม Mode: "Players" = คนน้อยสุด / "Ping" = ปิงต่ำสุด
-function Server.Pick(List, Mode, Current)
-    local Out = { }
-    for _, Each in ipairs(type(List) == "table" and List or { }) do
-        local Playing, Cap = tonumber(Each.playing), tonumber(Each.maxPlayers)
-        if type(Each.id) == "string" and Each.id ~= Current and Playing and Cap and Playing < Cap then
-            table.insert(Out, Each)
-        end
-    end
-    table.sort(Out, function(A, B)
-        if Mode == "Ping" then return (tonumber(A.ping) or 9999) < (tonumber(B.ping) or 9999) end
-        return (tonumber(A.playing) or 0) < (tonumber(B.playing) or 0)
-    end)
-    return Out[1] and Out[1].id or nil
-end
-
-function Server.List()
-    local Request = request or http_request or (syn and syn.request) or (http and http.request)
-    if not Request then return nil end
-    local Ok, Response = pcall(Request, { Method = "GET",
-        Url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId) })
-    if not (Ok and type(Response) == "table" and Response.Body) then return nil end
-    local Fine, Data = pcall(function() return HttpService:JSONDecode(Response.Body) end)
-    return Fine and type(Data) == "table" and Data.data or nil
-end
-
 function Server.Join(JobId)
     if type(JobId) ~= "string" or JobId == "" then return end
     pcall(QueueLoader)
     pcall(function() game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, JobId, LocalPlayer) end)
 end
 
-function Server.Hop(Mode)
-    local Id = Server.Pick(Server.List(), Mode, game.JobId)
-    if not Id then
-        Library:Notify("Valkyrie Hub", "No other server found", 4)
-        return
-    end
-    Library:Notify("Valkyrie Hub", "Hopping server", 3)
-    Server.Join(Id)
+-- Mode = nil (any) / "Players" (smallest) / "Ping" / "Age" + Keep
+function Server.Hop(Mode, Keep)
+    Boss.Hop("Hopping server", { Mode = Mode, Keep = Keep })
 end
 
 function Server.Rejoin()
@@ -10223,7 +11856,7 @@ function Server.Start()
         while Alive() and Config().AutoHopTimer do
             if os.clock() - Server.Since >= (tonumber(Config().AutoHopMinutes) or 30) * 60 then
                 Server.Since = os.clock()
-                Server.Hop("Players")
+                Server.Hop()
             end
             task.wait(5)
         end
@@ -10476,10 +12109,18 @@ end })
 
 ---- ============ Server Tab ============ ----
 
+Library:AddLanguage("th", {
+    ["Joining"] = "กำลังเข้าเซิร์ฟ",
+    ["Server full - trying another"] = "เซิร์ฟเต็ม - ลองอันอื่น",
+    ["Join failed - trying another"] = "เข้าไม่ได้ - ลองอันอื่น",
+    ["Waiting for a server you haven't been to"] = "รอเซิร์ฟที่ยังไม่เคยไป",
+    ["Goes straight to a server of that age"] = "ย้ายตรงไปเซิร์ฟที่อายุตรง",
+})
+
 local ServerPage = Window:Page({ Name = "Server", Icon = "server", Columns = 2 })
 local ServerSection = ServerPage:Section({ Name = "Server", Icon = "server", Side = 1 })
 ServerSection:Button({ Name = "Rejoin", Callback = Server.Rejoin })
-ServerSection:Button({ Name = "Hop Server", Callback = function() task.spawn(Server.Hop, "Random") end })
+ServerSection:Button({ Name = "Hop Server", Callback = function() task.spawn(Server.Hop) end })
 ServerSection:Button({ Name = "Hop To Smallest Server", Callback = function() task.spawn(Server.Hop, "Players") end })
 ServerSection:Button({ Name = "Hop To Lowest Ping", Callback = function() task.spawn(Server.Hop, "Ping") end })
 ServerSection:Toggle({ Name = "Auto Hop", Description = "Hop to another server on a timer", Flag = "KLAutoHopTimer", Default = Config().AutoHopTimer,
@@ -10504,6 +12145,20 @@ end })
 
 -- Sea Event tab: ผลเปิดหีบล่าสุด (เปิดแล้ว / ยังไม่เปิด + เหตุผล) - บันทึกลงไฟล์ Valkyrie Hub/KingLegacy/KL_Chests.txt ด้วย
 Library:AddLanguage("th", { ["Chests: none yet"] = "หีบ: ยังไม่มี" })
+Library:AddLanguage("th", {
+    ["Fighting %s"] = "กำลังตี %s",
+    ["Waiting for %s"] = "รอ %s",
+    ["Changing server"] = "กำลังย้ายเซิร์ฟ",
+    ["No picked boss here"] = "ไม่มีตัวที่เลือก",
+    ["No boss right now"] = "ตอนนี้ไม่มีบอส",
+    ["Out now"] = "เกิดแล้ว",
+    ["%d sec"] = "%d วิ",
+    ["%d min"] = "%d นาที",
+    ["%d h %d min"] = "%d ชม. %d นาที",
+    ["Change server until a picked boss is up or due soon (Third Sea: each boss has its own timer)"] = "ย้ายจนเจอบอสที่เลือกเกิดอยู่ / ใกล้เกิด (ทะเล 3 ดูเวลาแยกทีละตัว)",
+    ["Serpent and Depth King have their own timers in the Third Sea / Kraken Tentacle is summoned at the altar"] = "Serpent / Depth King มีเวลาของตัวเองในทะเล 3 · Kraken Tentacle เรียกที่แท่น",
+    ["Stay when a picked boss spawns within this many minutes"] = "อยู่รอเมื่อบอสที่เลือกจะเกิดภายในกี่นาที",
+})
 local ChestLogLabel = SeaSettingSection:Label("Chests: none yet")
 task.spawn(function()
     local Shown = 0
@@ -11112,7 +12767,7 @@ function Daily.Step()
             return { Mobs = { [Data.Mob] = true }, Npc = Daily.MobCenter(Data.Mob) or (Daily.Last and Game.NpcPosition(Daily.Last)) }
         end
         if Daily.Last then Daily.Bad[Daily.Last] = Current end
-        Farm.Cancel()
+        Farm.CancelQuest()
         return { }
     end
     local _, Root = Game.Character()
@@ -11128,7 +12783,7 @@ function Daily.Step()
             else
                 if Near and Daily.Last ~= Part.Name then
                     Daily.Last, Daily.TalkedAt = Part.Name, os.clock()
-                    if LocalPlayer.CurrentQuest.Value ~= "" then Farm.Cancel() end
+                    if LocalPlayer.CurrentQuest.Value ~= "" then Farm.CancelQuest() end
                 end
                 Sea.Say("Daily: taking quest from " .. Part.Name)
                 return Items.TalkPart(Part, true, 30)
@@ -11222,7 +12877,7 @@ function Aura.Step()
     if not (Module and type(Module.M1) == "function") then return end
     local Look = Vector3.new(TargetRoot.Position.X, Root.Position.Y, TargetRoot.Position.Z)
     if (Look - Root.Position).Magnitude > 0.5 then Root.CFrame = CFrame.lookAt(Root.Position, Look) end
-    pcall(Module.M1)
+    Game.Call(Module.M1)
 end
 Loop("KillAura", "KillAura", 0.15, Aura.Step)
 
@@ -11302,12 +12957,12 @@ function Fruit.HopStep()
     local C = Config()
     if not C.FruitFinderHop then return end
     if #Fruit.OnMap() > 0 then Fruit.SeenAt = os.clock() return end
-    if os.clock() - Fruit.SeenAt >= (tonumber(C.FruitHopWait) or 20) then
-        Fruit.SeenAt = os.clock()
-        Server.Hop("Players")
+    -- ไม่มีผลบนแมพ = ย้ายเลย / เพิ่งเก็บผลไป 2 วิ = รอให้เก็บเสร็จก่อน
+    if Boss.HopReady() and os.clock() - Fruit.SeenAt >= 2 then
+        Server.Hop()
     end
 end
-Loop("FruitHop", "FruitFinderHop", 2, Fruit.HopStep)
+Loop("FruitHop", "FruitFinderHop", 0.5, Fruit.HopStep)
 function Fruit.Permanent()
     local Folder = LocalPlayer:FindFirstChild("fruitsbought")
     local List = { }
@@ -11316,9 +12971,14 @@ function Fruit.Permanent()
     return List
 end
 
----- อายุเซิร์ฟ: workspace.DistributedGameTime = วินาทีตั้งแต่เซิร์ฟเปิด
+---- อายุเซิร์ฟ: ReplicatedStorage attr ServerCreatedAt (= CreatedAt ใน Server Browser)
+-- not workspace.DistributedGameTime: on the client it is not the server's age (measured 84 min on a 42 hour server)
 local ServerAge = { }
-function ServerAge.Minutes() return math.floor(workspace.DistributedGameTime / 60) end
+function ServerAge.Minutes()
+    local Born = tonumber(ReplicatedStorage:GetAttribute("ServerCreatedAt"))
+    if Born then return math.max(0, math.floor((workspace:GetServerTimeNow() - Born) / 60)) end
+    return math.floor(workspace.DistributedGameTime / 60)
+end
 function ServerAge.Text(Minutes)
     return Minutes >= 60 and ("%dh %dm"):format(Minutes // 60, Minutes % 60) or ("%dm"):format(Minutes)
 end
@@ -11329,7 +12989,11 @@ function ServerAge.Wrong(Minutes, C)
 end
 function ServerAge.Step()
     if os.clock() < 15 + (ServerAge.LoadedAt or 0) then return end
-    if ServerAge.Wrong(ServerAge.Minutes(), Config()) then Server.Hop("Players") end
+    if ServerAge.Wrong(ServerAge.Minutes(), Config()) then Server.Hop("Age", ServerAge.Keep) end
+end
+-- the Server Browser tells every server's age: go straight to one that matches
+function ServerAge.Keep(Each)
+    return Each.born ~= nil and not ServerAge.Wrong(math.floor((workspace:GetServerTimeNow() - Each.born) / 60), Config())
 end
 ServerAge.LoadedAt = os.clock()
 Loop("ServerAge", "ServerAgeHop", 10, ServerAge.Step)
@@ -11540,6 +13204,221 @@ table.insert(Extra.Providers, RaceRoll.Step)
 table.insert(Extra.MoreKeys, "AutoGodlyTree")
 table.insert(Extra.MoreKeys, "AutoRaceReroll")
 
+---- Priority (user 2026-11-21): one ordered list over every system in the hub ----
+-- Everything can be on at once. Top of the list wins: the first system that has work right now runs, the rest wait.
+--   plan systems (Dungeon, Auto Sea, Items, Bounty, Daily, Godly, Fruit, Upgrade, Shop, Fish, Material, Race) give
+--     Farm.Plan from the Sea.Start loop (1 s)
+--   boss categories win while one of their bosses is alive (Farm.Step, every 0.2 s)
+--   Auto Farm Level / Mob always has work, so while it is on nothing below it runs
+-- Fixed above the list (they finish in seconds and can't wait): avoid players, our own Tentacle, opening chests.
+-- Replaces the boss-only category order (Boss Config > Overview) and the "Stop Farm For Boss" rule.
+Systems.Priority = { PlanKey = nil, DungeonOutAt = -1e9 }
+do
+    local P = Systems.Priority
+    local function DungeonPlan()
+        local Run = Dungeon.Step()
+        if Run == false then
+            P.DungeonOutAt = os.clock()
+            return nil
+        end
+        return Run
+    end
+    P.Units = {
+        { Key = "Dungeon", Name = "Auto Dungeon", Page = "Personal Dungeon", Toggles = { "AutoDungeon" }, Plan = DungeonPlan,
+            Info = "Stands on the dungeon pad and clears every floor" },
+        { Key = "Sea", Name = "Auto Sea 2 / 3", Page = "Main", Toggles = { "AutoSea2", "AutoSea3" }, Plan = Sea.Step,
+            Info = "Unlocks and travels to the next sea once your level allows it" },
+        { Key = "Items", Name = "Auto Get Items", Page = "Items", Toggles = { "ItemAuto" }, Plan = Items.Step,
+            Info = "Gets the items picked in Item Config (swords, styles, race, haki...)" },
+        { Key = "Bounty", Name = "Auto Bounty", Page = "PvP", Toggles = { "AutoBounty" }, Plan = function() return Pvp and Pvp.Step() end,
+            Info = "Hunts other players for bounty" },
+        { Key = "Daily", Name = "Auto Daily Quests", Page = "Quests", Toggles = { "AutoDaily" }, Plan = Daily.Step,
+            Info = "Takes the daily kill quests and finishes them" },
+        { Key = "Godly", Name = "Auto Godly Tree", Page = "Quests", Toggles = { "AutoGodlyTree" }, Plan = Godly.Step,
+            Info = "Collects the Godly Tree blessing" },
+        { Key = "Fruit", Name = "Auto Collect Fruit", Page = "Fruits", Toggles = { "AutoCollectFruit" }, Plan = Fruit.Step,
+            Info = "Flies to spawned and dropped fruits and picks them up" },
+        { Key = "Upgrade", Name = "Auto Upgrade", Page = "Shop", Toggles = { "AutoUpgradeSword", "AutoUpgradeAccessory" },
+            Plan = Upgrade.Step, Info = "Upgrades your sword and accessories at the NPC" },
+        { Key = "Shop", Name = "Auto Buy", Page = "Shop", Toggles = { "AutoBuyAbilities", "AutoBuySwords", "AutoBuyStyles" },
+            Plan = Shop.NpcStep, Info = "Buys the picked abilities, swords and fighting styles" },
+        { Key = "Fish", Name = "Auto Fish", Page = "Fishing", Toggles = { "AutoFish" }, Plan = Fish.Step,
+            Info = "Goes fishing at the picked spot" },
+        { Key = "Material", Name = "Auto Material Farm", Page = "Items", Toggles = { "AutoMaterialFarm" }, Plan = MaterialFarm.Step,
+            Info = "Farms the mobs and bosses that drop the picked materials" },
+        { Key = "RaceRoll", Name = "Auto Race Reroll", Page = "Quests", Toggles = { "AutoRaceReroll" }, Plan = RaceRoll.Step,
+            Info = "Rerolls your race until you get a picked one" },
+    }
+    for _, Kind in ipairs(Boss.Kinds) do
+        table.insert(P.Units, { Key = "Boss:" .. Kind.Key, Name = Kind.Name, Page = "Auto Boss", Toggles = { Kind.Toggle }, Boss = Kind,
+            Info = Kind.Sea and "Fights the picked sea bosses while one is up" or "Fights the picked bosses while one is up" })
+    end
+    table.insert(P.Units, { Key = "Farm", Name = "Auto Farm Level / Mob", Page = "Main", Toggles = { "AutoFarmLevel", "AutoFarmMob" },
+        Farm = true, Info = "Always has work - nothing below it runs while it is on" })
+    P.ByKey = { }
+    for _, Unit in ipairs(P.Units) do P.ByKey[Unit.Key] = Unit end
+    -- unit names double as Run First dropdown options, so they must stay unique
+
+    -- default = how the hub ran before: plan systems, then bosses (old category order), then farming
+    function P.Default()
+        local List = { }
+        for _, Unit in ipairs(P.Units) do
+            if not Unit.Boss and not Unit.Farm then table.insert(List, Unit.Key) end
+        end
+        local Seen = { }
+        for _, Key in ipairs(Config().BossKindOrder or { }) do
+            if Boss.ByKey[Key] and not Seen[Key] then Seen[Key] = true table.insert(List, "Boss:" .. Key) end
+        end
+        for _, Kind in ipairs(Boss.Kinds) do
+            if not Seen[Kind.Key] then table.insert(List, "Boss:" .. Kind.Key) end
+        end
+        table.insert(List, "Farm")
+        return List
+    end
+
+    -- saved order (dragged in the Priority window) cleaned up: unknown keys dropped, systems it lacks go in
+    -- before Auto Farm (or at the end)
+    function P.Keys()
+        local Saved = Config().PriorityOrder
+        if type(Saved) ~= "table" or #Saved == 0 then return P.Default() end
+        local List, Seen = { }, { }
+        for _, Key in ipairs(Saved) do
+            if P.ByKey[Key] and not Seen[Key] then Seen[Key] = true table.insert(List, Key) end
+        end
+        for _, Key in ipairs(P.Default()) do
+            if not Seen[Key] then
+                table.insert(List, table.find(List, "Farm") or #List + 1, Key)
+                Seen[Key] = true
+            end
+        end
+        return List
+    end
+
+    function P.Save(List)
+        Config().PriorityOrder = table.clone(List)
+        SaveConfiguration()
+    end
+
+    function P.Order()
+        local List = { }
+        for _, Key in ipairs(P.Keys()) do table.insert(List, P.ByKey[Key]) end
+        return List
+    end
+
+    function P.Rank(Key)
+        return table.find(P.Keys(), Key) or math.huge
+    end
+
+    function P.Reset()
+        Config().PriorityOrder = { }
+        SaveConfiguration()
+    end
+
+    function P.On(Unit)
+        for _, Key in ipairs(Unit.Toggles) do
+            if Config()[Key] then return true end
+        end
+        return false
+    end
+
+    -- Sea.Start loop: plan of the first plan system with work, unless a boss / farm ranked above it has work
+    function P.Plan(From)
+        From = From or Vector3.zero
+        P.PlanKey = nil
+        for _, Unit in ipairs(P.Order()) do
+            if Unit.Boss then
+                if Config()[Unit.Boss.Toggle] and Boss.PickKind(Unit.Boss, From) then return nil end
+            elseif Unit.Farm then
+                if P.On(Unit) then return nil end
+            elseif Unit.Plan then
+                local Ok, Plan = pcall(Unit.Plan)
+                if not Ok then
+                    warn("[ValkyrieHub] " .. Unit.Name .. ": " .. tostring(Plan))
+                elseif Plan then
+                    P.PlanKey = Unit.Key
+                    return Plan
+                elseif os.clock() - P.DungeonOutAt < 2 and Unit.Key == "Dungeon" then
+                    -- Auto Dungeon left the run for a boss (Leave For Boss) - let Farm.Step fight it
+                    return nil
+                end
+            end
+        end
+        return nil
+    end
+
+    -- Farm.Step: boss of the highest ranked category that has one up - stops at Auto Farm while that is on
+    -- (Auto Dungeon's Leave For Boss lets bosses past the farm for a moment)
+    function P.Boss(From)
+        local Leaving = os.clock() - P.DungeonOutAt < 3
+        for _, Unit in ipairs(P.Order()) do
+            if Unit.Boss then
+                if Config()[Unit.Boss.Toggle] then
+                    local Model = Boss.PickKind(Unit.Boss, From)
+                    if Model then
+                        Boss.Current = Unit.Boss
+                        return Model
+                    end
+                end
+            elseif Unit.Farm and P.On(Unit) and not Leaving then
+                break
+            end
+        end
+        Boss.Current = nil
+        return nil
+    end
+
+    function P.SetToggle(Key, Value)
+        BossUi.SetToggle(Key, Value)
+        if Value then pcall(Sea.Start) end
+        pcall(Farm.Refresh)
+    end
+
+    -- what runs right now (for the Priority page)
+    function P.NowKey()
+        if not Farm.Running then return nil end
+        if Farm.Chest or (Boss.ChestHoldPoint and Boss.ChestHoldPoint()) then return "Chest" end
+        if Farm.Plan and P.PlanKey then return P.PlanKey end
+        if Boss.Current and Farm.Target then return "Boss:" .. Boss.Current.Key end
+        if Config().AutoFarmLevel or Config().AutoFarmMob then return "Farm" end
+        return nil
+    end
+
+    ---- Priority page (last page of General): button to the drag-and-drop window + the live order ----
+    BossUi.PriorityConfig = { Title = "Priority", Subtitle = "Drag to reorder", SideWidth = 150 }
+    function BossUi.PriorityConfig.MakeTabs()
+        return { { "Order", function(Page) BossUi.BuildPriority(BossUi.PriorityConfig, Page) end } }
+    end
+    local Page = BossUi.PriorityPage
+    local Main = Page:Section({ Name = "Priority", Icon = "list-ordered", Side = 1 })
+    Main:Button({ Name = "Open Priority", Callback = function() Popup.Open(BossUi.PriorityConfig) end })
+    Main:Button({ Name = "Reset Order", Callback = function()
+        P.Reset()
+        Library:Notify("Priority", "Order reset to default", 4)
+    end })
+
+    local Live = Page:Section({ Name = "Order", Icon = "list", Side = 2 })
+    P.NowLabel = Live:Label("Running now: -", false)
+    P.ListLabel = Live:Label("-", true)
+    task.spawn(function()
+        while Alive() do
+            pcall(function()
+                local Tr = Library.Tr
+                local Now = P.NowKey()
+                local NowUnit = Now and P.ByKey[Now]
+                local NowText = Now == "Chest" and Tr("Opening chest") or (NowUnit and Tr(NowUnit.Name)) or Tr("nothing")
+                P.NowLabel:SetText(Tr("Running now") .. ": " .. NowText)
+                local Lines = { }
+                for Index, Unit in ipairs(P.Order()) do
+                    local Mark = Unit.Key == Now and "▶" or (P.On(Unit) and "●" or "○")
+                    table.insert(Lines, ("%d. %s %s"):format(Index, Mark, Tr(Unit.Name)))
+                end
+                P.ListLabel:SetText(table.concat(Lines, "\n"))
+            end)
+            task.wait(2)
+        end
+    end)
+end
+
 
 ---- ============ Fishing Tab ============ ----
 
@@ -11695,12 +13574,372 @@ B4.Daily:Dropdown({ Name = "Skip Quests", Flag = "KLDailySkip", Multi = true, It
     Callback = B4List("DailySkip") })
 B4.DailyStatus = B4.Daily:Label("Done today: -", false)
 
+-- Material Farm = one config, two places (user 2026-11-21): a tab of its own inside Item Config (user 2026-11-22: same
+-- window, only for farming a material by itself - Auto Get Items gathers what its items need without it) + the Quests
+-- page controls. MatSyncing = a handle is being updated from code, so its callback must not write back: the dropdown
+-- hands its list back re-sorted and that would lose the farm order
+Library:AddLanguage("th", {
+    ["Material Farm"] = "ฟาร์มวัตถุดิบ",
+    ["Materials"] = "วัตถุดิบ",
+    ["Tap to farm separately"] = "แตะรูปเพื่อฟาร์มแยก",
+    ["Pick materials in Item Config first"] = "เลือกวัตถุดิบก่อน",
+    ["Stop At"] = "หยุดที่",
+    ["0 = never stop"] = "0 = ไม่หยุด",
+    ["Never stop"] = "ไม่หยุด",
+    ["Queue"] = "คิว",
+    ["Here"] = "ทะเลนี้",
+    ["Have"] = "มี",
+    ["Full"] = "ครบแล้ว",
+    ["Not in this sea"] = "ไม่มีในทะเลนี้",
+})
+
+B4.MatHandles = { List = { }, Goal = { }, On = { } }
+function B4.MatSync(Kind, Value, From)
+    if B4.MatSyncing then return end
+    B4.MatSyncing = true
+    for _, Handle in ipairs(B4.MatHandles[Kind]) do
+        if Handle ~= From and Handle.setValue then pcall(Handle.setValue, Handle, Value) end
+    end
+    B4.MatSyncing = false
+end
+
+function B4.MatSet(Kind, Key, Value, From)
+    Config()[Key] = Value
+    SaveConfiguration()
+    B4.MatSync(Kind, Value, From)
+end
+
+function B4.MatPicks() return Config().MaterialFarmList or { } end
+
+-- a dropdown has no order of its own: keep the order already set, new picks go last
+function B4.MatMerge(Value)
+    local Out = { }
+    for _, Name in ipairs(B4.MatPicks()) do
+        if table.find(Value, Name) then table.insert(Out, Name) end
+    end
+    for _, Name in ipairs(Value) do
+        if not table.find(Out, Name) then table.insert(Out, Name) end
+    end
+    return Out
+end
+
+function B4.MatToggle(Section, Flag, Description)
+    local Handle
+    Handle = Section:Toggle({ Name = "Auto Material Farm", Description = Description, Flag = Flag,
+        Default = Config().AutoMaterialFarm, Callback = function(Value)
+            if B4.MatSyncing then return end
+            B4.MatSet("On", "AutoMaterialFarm", Value, Handle)
+            if Value then
+                if #B4.MatPicks() == 0 then Library:Notify("Valkyrie Hub", "Pick materials in Item Config first", 5) end
+                Sea.Start()
+            end
+        end })
+    table.insert(B4.MatHandles.On, Handle)
+end
+
+function B4.MatQuestUi(Section)
+    local List, Goal
+    List = Section:Dropdown({ Name = "Materials", Description = "Farms the mobs and bosses that drop them in this sea",
+        Flag = "KLMaterialFarmList", Multi = true, KeepOrder = true, Items = MaterialFarm.Names(),
+        Default = Config().MaterialFarmList, Callback = function(Value)
+            if B4.MatSyncing then return end
+            B4.MatSet("List", "MaterialFarmList", B4.MatMerge(Value), List)
+        end })
+    Goal = Section:Slider({ Name = "Stop At", Description = "0 = never stop", Flag = "KLMaterialFarmGoal",
+        Min = 0, Max = B4.MatMax, Default = Config().MaterialFarmGoal, Callback = function(Value)
+            if B4.MatSyncing then return end
+            B4.MatSet("Goal", "MaterialFarmGoal", Value, Goal)
+        end })
+    table.insert(B4.MatHandles.List, List)
+    table.insert(B4.MatHandles.Goal, Goal)
+    B4.MatToggle(Section, "KLAutoMaterialFarm", "Candy, Rotten Handle and every other drop work here")
+end
+
+---- Materials tab of Item Config ----
+
+B4.MatMax = 2000
+B4.MatWarn = Color3.fromRGB(250, 204, 21)
+
+-- every living mob name / boss key in one scan (Items.Present rescans per source: 111 ms for the whole list)
+function B4.MatLive()
+    local Live = { }
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Game.MobRoot(Model) then
+                Live[Boss.KeyOf(Model)] = true
+            end
+        end
+    end
+    return Live
+end
+
+-- Here = Items.Obtain can farm it in this server (same sea, or the mob is up right now)
+function B4.MatWhere(Sources, Live)
+    local Current, Far = Sea.Current(), nil
+    for _, Source in ipairs(Sources) do
+        if Source.Sea == Current or Live[Items.SourceModel[Source.Mob] or Source.Mob] then
+            return { Here = true, Text = ("%s · %s%%"):format(Items.SourceLabel(Source.Mob), tostring(Source.Chance)) }
+        end
+        Far = Far or Source.Sea
+    end
+    return { Here = false, Text = Far and Sea.Names[Far] or "Not in this sea" }
+end
+
+-- game modules are read here in one go, through ItemUi.Safe (they drop the thread identity CoreGui needs)
+function B4.MatEntries()
+    local Data, List, Live = Game.Module("MaterialList") or { }, { }, B4.MatLive()
+    for _, Name in ipairs(MaterialFarm.Names()) do
+        local Info = type(Data[Name]) == "table" and Data[Name] or { }
+        local Sources = Items.AllSources(Name)
+        table.insert(List, { Name = Name, Image = type(Info.Image) == "string" and Info.Image or nil, Tier = Info.Tier,
+            Color = ItemUi.TierColor(Info.Tier), Sources = Sources, Where = B4.MatWhere(Sources, Live) })
+    end
+    table.sort(List, function(A, B)
+        if A.Where.Here ~= B.Where.Here then return A.Where.Here end
+        local RankA, RankB = Items.Ranks[A.Tier] or 0, Items.Ranks[B.Tier] or 0
+        if RankA ~= RankB then return RankA > RankB end
+        return A.Name < B.Name
+    end)
+    return List
+end
+
+function B4.BuildMaterials(State, Page)
+    local New, Label, Tr = Ui.New, Ui.Label, Library.Tr
+    local List = ItemUi.Safe(B4.MatEntries) or { }
+    local FilterKey = "Filter:Material"
+    local View = { Filter = Popup.View(FilterKey) or "All", Search = "" }
+    local Cards, ByName = { }, { }
+    for _, Entry in ipairs(List) do ByName[Entry.Name] = Entry end
+
+    local RenderSwitch = BossUi.Header(Page, "Materials", nil, "AutoMaterialFarm")
+
+    ---- stop at: next to the switch, empty = never stop ----
+    local GoalFrame = New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -148, 0, 3), Size = UDim2.new(0, 116, 0, 34) }, { Ui.Round(8), Ui.Border() })
+    Label({ Parent = GoalFrame, Text = "Stop At", TextSize = 12, Position = UDim2.new(0, 10, 0, 0), Size = UDim2.new(0, 46, 1, 0) })
+    local GoalBox = New("TextBox", {
+        Parent = GoalFrame, BackgroundColor3 = RX.Bg, ClearTextOnFocus = false, Text = "", PlaceholderText = Tr("Never stop"),
+        PlaceholderColor3 = DC.Muted, TextColor3 = DC.Good, FontFace = DC.Bold, TextSize = 12,
+        AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.new(0, 56, 0, 26),
+    }, { Ui.Round(6) })
+    local function RenderGoal()
+        if GoalBox:IsFocused() then return end
+        local Goal = tonumber(Config().MaterialFarmGoal) or 0
+        GoalBox.Text = Goal > 0 and tostring(Goal) or ""
+    end
+
+    ---- queue: the picks in farm order ----
+    local Strip = New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised, Position = UDim2.new(0, 0, 0, 48), Size = UDim2.new(1, -6, 0, 46) }, { Ui.Round(8), Ui.Border() })
+    Label({ Parent = Strip, Text = "Queue", FontFace = DC.Bold, TextSize = 12, Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(0, 52, 1, 0) })
+    local Chips = New("ScrollingFrame", {
+        Parent = Strip, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 66, 0, 0), Size = UDim2.new(1, -72, 1, 0),
+        ScrollBarThickness = 2, ScrollBarImageColor3 = DC.Dim, ScrollingDirection = Enum.ScrollingDirection.X,
+        AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(),
+    }, { New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local Empty = Label({ Parent = Strip, Text = "Tap to farm separately", TextSize = 12, TextColor3 = DC.Dim, Position = UDim2.new(0, 66, 0, 0), Size = UDim2.new(1, -78, 1, 0) })
+
+    ---- filter / search / clear ----
+    local Bar = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 102), Size = UDim2.new(1, -6, 0, 30) })
+    local FilterBox = New("Frame", { Parent = Bar, BackgroundTransparency = 1, Size = UDim2.new(0, 226, 1, 0) })
+    local Search = New("TextBox", {
+        Parent = Bar, BackgroundColor3 = RX.Raised, ClearTextOnFocus = false, Text = "", PlaceholderText = Tr("Search"),
+        PlaceholderColor3 = DC.Dim, TextColor3 = DC.Text, FontFace = DC.Font, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+        Position = UDim2.new(0, 232, 0, 0), Size = UDim2.new(1, -232 - 84, 1, 0),
+    }, { Ui.Round(8), Ui.Border(), New("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) })
+    local Clear = BossUi.Button(Bar, "Clear", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 76, 1, 0) })
+
+    ---- cards ----
+    local Top = 140
+    local Grid = New("UIGridLayout", { CellSize = UDim2.new(0, 132, 0, 84), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+    local Scroll = Ui.Scroller(Page, Grid, Top)
+    local NoMatch = Label({ Parent = Page, Text = "Nothing matches", TextSize = 12, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Position = UDim2.new(0, 0, 0, Top + 20), Size = UDim2.new(1, -6, 0, 18) })
+    local function Columns()
+        local Width = Scroll.AbsoluteSize.X / math.max(State.Scale and State.Scale.Scale or 1, 0.01) - 9
+        local Count = math.max(2, math.floor((Width + 8) / 208))
+        Grid.CellSize = UDim2.new(1 / Count, -math.ceil(8 * (Count - 1) / Count), 0, 84)
+    end
+    Scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(Columns)
+    local function ToTop()
+        Scroll.CanvasPosition = Vector2.zero
+        task.delay(0.1, function() Scroll.CanvasPosition = Vector2.zero end)
+    end
+    task.defer(function()
+        Columns()
+        ToTop()
+    end)
+
+    local Changed, Drawn
+
+    local function Save(Picks)
+        B4.MatSet("List", "MaterialFarmList", Picks)
+        Changed()
+    end
+
+    local function Flip(Name)
+        local Picks = table.clone(B4.MatPicks())
+        local At = table.find(Picks, Name)
+        if At then table.remove(Picks, At) else table.insert(Picks, Name) end
+        Save(Picks)
+    end
+
+    local function Move(Name, Step)
+        local Picks = table.clone(B4.MatPicks())
+        local At = table.find(Picks, Name)
+        local To = At and math.clamp(At + Step, 1, #Picks)
+        if not At or To == At then return end
+        Picks[At], Picks[To] = Picks[To], Picks[At]
+        Save(Picks)
+    end
+
+    -- redrawn only when the picks change, so a chip is never destroyed under the finger by the 1s refresh
+    local function RenderChips()
+        local Picks = B4.MatPicks()
+        local Sign = table.concat(Picks, "|")
+        if Drawn == Sign then return end
+        Drawn = Sign
+        for _, Child in ipairs(Chips:GetChildren()) do
+            if Child:IsA("GuiObject") then Child:Destroy() end
+        end
+        Empty.Visible = #Picks == 0
+        for Index, Name in ipairs(Picks) do
+            local Chip = New("Frame", { Parent = Chips, LayoutOrder = Index, BackgroundColor3 = RX.Bg, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 32) }, {
+                Ui.Round(8), Ui.Border(0.8),
+                New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+                New("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+            })
+            local Badge = New("Frame", { Parent = Chip, LayoutOrder = 1, BackgroundColor3 = RX.Text, Size = UDim2.new(0, 20, 0, 20) }, { Ui.Round(10) })
+            Label({ Parent = Badge, Text = tostring(Index), FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Bg, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+            if ByName[Name] and ByName[Name].Image then
+                New("ImageLabel", { Parent = Chip, LayoutOrder = 2, BackgroundTransparency = 1, Image = ByName[Name].Image, ScaleType = Enum.ScaleType.Fit, Size = UDim2.new(0, 24, 0, 24) })
+            end
+            Label({ Parent = Chip, LayoutOrder = 3, Text = Name, TextSize = 12, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0) })
+            for Order, Each in ipairs({ { "‹", -1 }, { "›", 1 }, { "×", 0 } }) do
+                local Button = New("TextButton", { Parent = Chip, LayoutOrder = 3 + Order, AutoButtonColor = false, BackgroundColor3 = RX.Raised, Text = Each[1], FontFace = DC.Bold, TextSize = 14, TextColor3 = DC.Muted, Size = UDim2.new(0, 22, 0, 22) }, { Ui.Round(6) })
+                Button.MouseEnter:Connect(function() Ui.Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = RX.Text }) end)
+                Button.MouseLeave:Connect(function() Ui.Tween(Button, { BackgroundColor3 = RX.Raised, TextColor3 = DC.Muted }) end)
+                Button.MouseButton1Click:Connect(function()
+                    if Each[2] == 0 then Flip(Name) else Move(Name, Each[2]) end
+                end)
+            end
+        end
+    end
+
+    local function RenderCards()
+        local Have, Picks = Shop.Material(), B4.MatPicks()
+        local Goal = tonumber(Config().MaterialFarmGoal) or 0
+        local Query, Shown = string.lower(View.Search), 0
+        for _, Card in ipairs(Cards) do
+            local Entry = Card.Entry
+            local At = table.find(Picks, Entry.Name)
+            local Visible = (View.Filter == "All" or (View.Filter == "Here" and Entry.Where.Here) or (View.Filter == "Picked" and At ~= nil))
+                and (Query == "" or string.find(string.lower(Entry.Name), Query, 1, true) ~= nil)
+            Card.Frame.Visible = Visible
+            if Visible then
+                Shown = Shown + 1
+                -- same count as Items.Count, without decoding the stat once per card
+                local Count = tonumber(Have[Entry.Name]) or 0
+                if Count <= 0 then Count = tonumber(Game.Stat(Entry.Name)) or 0 end
+                Card.Render(At, Count, Goal)
+            end
+        end
+        NoMatch.Visible = Shown == 0
+    end
+
+    function Changed()
+        RenderChips()
+        RenderCards()
+        RenderGoal()
+        if State.SideRender then State.SideRender() end
+    end
+
+    GoalBox.FocusLost:Connect(function()
+        local Value = GoalBox.Text:match("^%s*$") and 0 or tonumber(GoalBox.Text)
+        -- NaN is the only number that is not equal to itself
+        if Value and Value == Value then B4.MatSet("Goal", "MaterialFarmGoal", math.clamp(math.floor(Value), 0, B4.MatMax)) end
+        Changed()
+    end)
+
+    for Index, Entry in ipairs(List) do
+        local Card = New("TextButton", { Parent = Scroll, LayoutOrder = Index, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised }, { Ui.Round(10) })
+        local Edge = Ui.Border()
+        Edge.Parent = Card
+        local Portrait = New("Frame", { Parent = Card, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.new(0, 64, 0, 64) }, { Ui.Round(8) })
+        New("UIStroke", { Parent = Portrait, Color = Entry.Color, Transparency = 0.55, Thickness = 1 })
+        ItemUi.Draw(Portrait, Entry)
+        Label({ Parent = Card, Text = Entry.Name, FontFace = DC.Bold, TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 84, 0, 11), Size = UDim2.new(1, -116, 0, 30) })
+        local Place = Label({ Parent = Card, Text = "", TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 84, 0, 43), Size = UDim2.new(1, -94, 0, 14) })
+        local Status = Label({ Parent = Card, Text = "", TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 84, 1, -24), Size = UDim2.new(1, -94, 0, 18) })
+        local Badge = New("Frame", { Parent = Card, BackgroundColor3 = DC.Good, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 20, 0, 20) }, { Ui.Round(10) })
+        local Mark = Label({ Parent = Badge, Text = "", FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Bg, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+        local Plus = Label({ Parent = Card, Text = "+", FontFace = DC.Bold, TextSize = 16, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 20, 0, 20) })
+
+        -- green edge + number = picked / yellow place = picked but it cannot be farmed in this sea
+        local function Render(At, Count, Goal)
+            local On, Where = At ~= nil, Entry.Where
+            Edge.Color, Edge.Transparency = On and DC.Good or DC.Line, On and 0.25 or 0.92
+            Card.BackgroundColor3 = On and RX.Hover or RX.Raised
+            Badge.Visible, Plus.Visible = On, not On
+            Mark.Text = On and tostring(At) or ""
+            Place.Text = Where.Here and Where.Text or Tr(Where.Text)
+            Place.TextColor3 = Where.Here and DC.Muted or (On and B4.MatWarn or DC.Dim)
+            local Text = Tr("Have") .. " " .. Count
+            if On and Goal > 0 then Text = Text .. " / " .. Goal end
+            local Full = On and Goal > 0 and Count >= Goal
+            Status.Text = Full and ("✓ " .. Tr("Full") .. " · " .. Count) or Text
+            Status.TextColor3 = Full and DC.Good or (On and DC.Text or DC.Dim)
+        end
+        Card.MouseButton1Click:Connect(function() Flip(Entry.Name) end)
+        table.insert(Cards, { Entry = Entry, Frame = Card, Render = Render })
+    end
+
+    Ui.Segment(FilterBox, nil, { "All", "Here", "Picked" }, 216, {
+        Get = function() return View.Filter end,
+        Set = function(Value)
+            View.Filter = Value
+            Popup.View(FilterKey, Value)
+            RenderCards()
+            ToTop()
+        end,
+    })
+    Search:GetPropertyChangedSignal("Text"):Connect(function()
+        View.Search = Search.Text
+        RenderCards()
+    end)
+    Clear.MouseButton1Click:Connect(function() Save({ }) end)
+    Page:GetPropertyChangedSignal("Visible"):Connect(function()
+        if not Page.Visible then return end
+        ToTop()
+        Changed()
+    end)
+
+    Changed()
+    task.spawn(function()
+        local Tick = 0
+        while Alive() and Page.Parent do
+            task.wait(1)
+            if State.Gui and State.Gui.Enabled and Page.Visible then
+                Tick = Tick + 1
+                -- a boss coming up makes its drops farmable here
+                if Tick % 10 == 0 then
+                    local Live = ItemUi.Safe(B4.MatLive) or { }
+                    for _, Entry in ipairs(List) do Entry.Where = ItemUi.Safe(B4.MatWhere, Entry.Sources, Live) or Entry.Where end
+                end
+                RenderChips()
+                RenderCards()
+                RenderGoal()
+                if RenderSwitch then RenderSwitch() end
+            end
+        end
+    end)
+end
+
+-- package icon / dot = its own switch / number = picked
+function ItemUi.MaterialTab(State)
+    return { "Materials", function(Page) B4.BuildMaterials(State, Page) end,
+        function() return Config().AutoMaterialFarm, #B4.MatPicks() end, 10734909540 }
+end
+
 B4.Material = B4.QuestPage:Section({ Name = "Material Farm", Icon = "package", Side = 1 })
-B4.Material:Dropdown({ Name = "Materials", Description = "Farms the mobs and bosses that drop them in this sea", Flag = "KLMaterialFarmList",
-    Multi = true, KeepOrder = true, Items = MaterialFarm.Names(), Default = Config().MaterialFarmList, Callback = B4List("MaterialFarmList") })
-B4.Material:Slider({ Name = "Stop At", Description = "0 = never stop", Flag = "KLMaterialFarmGoal", Min = 0, Max = 2000,
-    Default = Config().MaterialFarmGoal, Callback = Setting("MaterialFarmGoal") })
-B4Toggle(B4.Material, "Auto Material Farm", "AutoMaterialFarm", "Candy, Rotten Handle and every other drop work here", Sea.Start)
+B4.MatQuestUi(B4.Material)
 
 B4.Aura = B4.QuestPage:Section({ Name = "Kill Aura", Icon = "target", Side = 2 })
 B4Toggle(B4.Aura, "Kill Aura", "KillAura", "Hits the nearest mob in range with your weapon without moving you",
@@ -11744,8 +13983,6 @@ B4Toggle(B4.Collect, "Auto Collect Fruit", "AutoCollectFruit", "Flies to spawned
 B4.Collect:Toggle({ Name = "Notify Fruit Spawn", Flag = "KLNotifyFruit", Default = Config().NotifyFruit, Callback = Setting("NotifyFruit") })
 B4Toggle(B4.Collect, "Fruit Finder Hop", "FruitFinderHop", "Hops to another server when no fruit is on the map",
     function() if Systems.FruitHop then Systems.FruitHop.Start() end end)
-B4.Collect:Slider({ Name = "Wait Before Hop", Flag = "KLFruitHopWait", Min = 5, Max = 120, Default = Config().FruitHopWait, Suffix = "s",
-    Seperator = false, Callback = Setting("FruitHopWait") })
 
 B4.Switch = B4.FruitPage:Section({ Name = "Permanent Fruit", Icon = "refresh-cw", Side = 2 })
 B4.Switch:Dropdown({ Name = "Permanent Fruit", Flag = "KLPermanentFruit", Items = Fruit.Permanent(), Default = Config().PermanentFruit,
@@ -11811,7 +14048,7 @@ B4.Age:Dropdown({ Name = "Want Server", Flag = "KLServerAgeMode", Items = { "You
     Default = Config().ServerAgeMode, Callback = Setting("ServerAgeMode") })
 B4.Age:Slider({ Name = "Age", Flag = "KLServerAgeLimit", Min = 5, Max = 720, Default = Config().ServerAgeLimit, Suffix = "m",
     Callback = Setting("ServerAgeLimit") })
-B4Toggle(B4.Age, "Hop Until Age Matches", "ServerAgeHop", "Roblox does not tell the region or age of other servers, so this hops and checks each one",
+B4Toggle(B4.Age, "Hop Until Age Matches", "ServerAgeHop", "Goes straight to a server of that age",
     function() if Systems.ServerAge then Systems.ServerAge.Start() end end)
 task.spawn(function()
     while Alive() do
