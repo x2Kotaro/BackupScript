@@ -347,8 +347,11 @@ local DefaultSettings = {
         ["OneClickStory"] = false,
         ["OneClickDaily"] = false,
         ["FocusFarming"] = true,
-        ["AutoUpgradeBuff"] = false,
-        ["BuffUpgradeUnits"] = { },
+        ["PlaceMode"] = "Auto",
+        ["PlacePriority"] = { },
+        ["UpgradeMode"] = "Auto",
+        ["UpgradePriority"] = { },
+        ["UnitUpgrade"] = { },
         ["HoloAutoPlay"] = false,
         ["HoloShow"] = false,
         ["HoloGroundPath"] = 50, ["HoloGroundSize"] = 18,
@@ -447,6 +450,23 @@ if getgenv().Configuration and next(getgenv().Configuration) then
         end
     end
 end
+
+-- Auto Upgrade Buff Units + its picker are now the switches in Unit Config. Units that were being upgraded stay on.
+-- A loader Configuration can still carry the two old keys.
+function MigrateBuffUpgrade(Main, Loader)
+    Loader = type(Loader) == "table" and Loader or { }
+    local On, List = Main.AutoUpgradeBuff, Main.BuffUpgradeUnits
+    if Loader.AutoUpgradeBuff ~= nil then On = Loader.AutoUpgradeBuff end
+    if Loader.BuffUpgradeUnits ~= nil then List = Loader.BuffUpgradeUnits end
+    if On == true and type(List) == "table" then
+        if type(Main.UnitUpgrade) ~= "table" then Main.UnitUpgrade = { } end
+        for _, Id in pairs(List) do
+            if type(Id) == "string" and type(Main.UnitUpgrade[Id]) ~= "boolean" then Main.UnitUpgrade[Id] = true end
+        end
+    end
+    Main.AutoUpgradeBuff, Main.BuffUpgradeUnits = nil, nil
+end
+MigrateBuffUpgrade(getgenv().Settings.Main, getgenv().Configuration)
 
 SaveSetting()
 
@@ -666,7 +686,7 @@ do
             if Card.HasProgress and Card.Progress then
                 local Done, Total = Card.Progress[1], Card.Progress[2]
                 local Filled = (Total > 0) and math.clamp(math.floor((Done / Total) * 10 + 0.5), 0, 10) or 0
-                table.insert(Lines, string.rep("▰", Filled) .. string.rep("▱", 10 - Filled)
+                table.insert(Lines, string.rep("●", Filled) .. string.rep("○", 10 - Filled)
                     .. string.format("  %d/%d", Done, Total))
             end
 
@@ -1313,11 +1333,14 @@ Library.Patterns = {
     { "^No stage for (.+)$", "ไม่พบด่าน %1" },
     { "^Error: (.+)$", "ผิดพลาด: %1" },
     { "^Waiting for money (.+)$", "รอเงิน %1" },
+    { "^Reached max depth (%d+)$", "ถึงชั้น %1 ที่ตั้งไว้แล้ว" },
+    { "^Stop loss: (%d+) lives left$", "แพ้จนเหลือ %1 หัวใจ" },
     { "^Step (%d+) / (%d+)$", "ขั้นที่ %1 / %2" },
     { "^Waiting for wave (%d+)$", "รอเวฟ %1" },
     { "^Next in (%d+)s$", "ตัวถัดไปใน %1 วิ" },
     { "^Buffed %((%d+) placed%)$", "บัฟแล้ว (วางอยู่ %1 ตัว)" },
     { "^Chaining %((%d+) placed%)$", "กำลังวนบัฟ (วางอยู่ %1 ตัว)" },
+    { "^Waiting for (%d+) placed %((%d+)/%d+%)$", "รอวางครบ %1 ตัว (%2/%1)" },
     { "^Wave (%d+) / (%d+)$", "เวฟ %1 / %2" },
     { "^Loaded (%d+) settings$", "โหลดแล้ว %1 ค่า" },
     { "^Copied code %((%d+) characters%)$", "คัดลอกโค้ดแล้ว (%1 ตัวอักษร)" },
@@ -1330,11 +1353,6 @@ local function ApplyLanguage(Name)
 end
 
 Library:AddLanguage("th", {
-    ["Buff Upgrade"] = "อัปเกรดตัวบัฟ",
-    ["Auto Upgrade Buff Units"] = "อัปเกรดตัวบัฟอัตโนมัติ",
-    ["Buff Unit Config"] = "ตั้งค่าตัวบัฟ",
-    ["Pick the buff units to upgrade. Nothing picked means no buff units are upgraded"] = "เลือกตัวบัฟที่ต้องการอัปเกรด ถ้าไม่เลือกจะไม่อัปเกรดตัวบัฟ",
-    ["Upgrades only the selected buff units already placed, lowest upgrade first. Pauses during Macro playback"] = "อัปเกรดเฉพาะตัวบัฟที่เลือกและวางแล้ว เริ่มจากขั้นต่ำสุด หยุดระหว่างเล่น Macro",
     ["Webhook Language"] = "ภาษา Webhook",
     ["Auto (UI language)"] = "อัตโนมัติ (ตามภาษาเมนู)",
     ["Choose Thai or English, or follow the menu language automatically"] = "เลือกไทยหรืออังกฤษ หรือตามภาษาเมนูอัตโนมัติ",
@@ -1395,6 +1413,23 @@ Library:AddLanguage("th", {
     ["Curses to deny are picked in Dungeon Config"] = "เลือกคำสาปที่ไม่เอาได้ใน Dungeon Config",
     ["Open Chest"] = "เปิดหีบ",
     ["No dungeon keys"] = "กุญแจดันเจี้ยนหมด",
+    ["Dungeon Run"] = "รอบดันเจี้ยน",
+    ["Lives"] = "หัวใจ",
+    ["Run Money"] = "เงินในรอบ",
+    ["Chests"] = "หีบที่เก็บไว้",
+    ["Keys"] = "กุญแจ",
+    ["Next Room"] = "ห้องถัดไป",
+    ["Stop Reason"] = "หยุดเพราะ",
+    ["Died"] = "ตาย",
+    ["Depth"] = "ชั้น",
+    ["Choosing room"] = "กำลังเลือกห้อง",
+    ["Not started"] = "ยังไม่เริ่มรอบ",
+    ["Other modes keep running"] = "โหมดอื่นในคิวยังเล่นต่อ",
+    ["How Auto Dungeon works"] = "Auto Dungeon ทำงานยังไง",
+    ["Turn on Auto Dungeon in the lobby. It uses one dungeon key per run and picks the next room by your Prefer / Ignore rooms"] = "เปิด Auto Dungeon ที่ล็อบบี้ ใช้กุญแจ 1 อันต่อรอบ แล้วเลือกห้องถัดไปตามห้อง Prefer / Ignore ที่ตั้งไว้",
+    ["Shop, Shrine and Open Chest screens are handled for you (set them on the right). Chests pile up and open at the depth you pick"] = "หน้าร้านค้า ศาล และเปิดหีบ hub จัดการให้ (ตั้งได้ทางขวา) หีบจะสะสมไว้แล้วเปิดที่ความลึกที่เลือก",
+    ["Max Depth and Stop Loss in Dungeon Config stop the run by themselves. The reason stays in Dungeon Run above"] = "Max Depth กับ Stop Loss ใน Dungeon Config จะหยุดรอบให้เอง เหตุผลที่หยุดค้างไว้ใน รอบดันเจี้ยน ด้านบน",
+    ["No keys left: Dungeon is skipped and the other modes in your queue keep running"] = "กุญแจหมด: ข้าม Dungeon ไป โหมดอื่นในคิวยังเล่นต่อ",
     ["No room to enter"] = "ไม่มีห้องให้เข้า",
     ["Friends Only"] = "เฉพาะเพื่อน",
     ["Only friends can join rooms you make (Story / Legend / Raid / Infinite)"] = "ห้องที่สร้างให้เข้าได้เฉพาะเพื่อน (สตอรี่ / ตำนาน / เรด / อินฟินิต)",
@@ -1501,6 +1536,92 @@ Library:AddLanguage("th", {
     ["Loads this team before entering the room (D is the Dungeon team)"] = "โหลดทีมนี้ก่อนเข้าห้อง (D คือทีมของ Dungeon)",
     ["Dungeon team"] = "ทีม Dungeon",
     ["Run configuration"] = "ตั้งค่ารอบเล่น",
+    ["Tap to pick, saves itself"] = "แตะเลือก เซฟให้เอง",
+    ["Turn on and it plays by itself. 1 key per run"] = "เปิดแล้วเล่นเองทั้งหมด ใช้กุญแจรอบละ 1",
+    ["Team, rooms, chests, shop: all in this button"] = "ทีม ห้อง หีบ ร้าน อยู่ในปุ่มนี้หมด",
+    ["Right now"] = "ตอนนี้",
+    ["Fight room"] = "ห้องสู้ธรรมดา",
+    ["Choose path"] = "เลือกทาง",
+    ["When to stop"] = "หยุดเมื่อไหร่",
+    ["Path splits: which room?"] = "เจอทางแยก ไปห้องไหน?",
+    ["Last room"] = "ห้องสุดท้าย",
+    ["Get chests"] = "ได้หีบ",
+    ["Get money"] = "ได้เงิน",
+    ["Open your chests"] = "เปิดหีบที่เก็บ",
+    ["Buy items"] = "ซื้อของ",
+    ["Free item + curse"] = "ของฟรี + คำสาป",
+    ["Harder fight"] = "สู้ยากขึ้น",
+    ["Avoid"] = "เลี่ยง",
+    ["Any"] = "เฉยๆ",
+    ["Go first"] = "ไปก่อน",
+    ["Use recommended"] = "ใช้ค่าแนะนำ",
+    ["On"] = "เปิด",
+    ["Open chests from which floor?"] = "เริ่มเปิดหีบชั้นไหน?",
+    ["Open chests for me"] = "เปิดหีบให้",
+    ["Gold chests open first"] = "เปิดหีบทองก่อน",
+    ["Chests stay closed"] = "ไม่เปิดหีบ",
+    ["Floor"] = "ชั้น",
+    ["Opens soonest"] = "เปิดไวสุด",
+    ["Saves a little"] = "เก็บนิดหน่อย",
+    ["Saves more"] = "เก็บเยอะ",
+    ["Saves the most"] = "เก็บเยอะสุด",
+    ["Will open on floor"] = "จะเปิดที่ชั้น",
+    ["Stops before floor 5"] = "หยุดก่อนถึงชั้น 5",
+    ["Opens earlier: you stop at floor"] = "เปิดเร็วขึ้น เพราะตั้งหยุดที่ชั้น",
+    ["Tap what to buy, in order"] = "ซื้ออะไร? แตะตามลำดับ",
+    ["Buy everything"] = "ซื้อทุกอย่าง",
+    ["Buy for me"] = "ซื้อของให้",
+    ["Buys nothing"] = "ไม่ซื้ออะไรเลย",
+    ["Buys everything"] = "ซื้อทุกอย่าง",
+    ["Buys everything it can afford"] = "ซื้อทุกอย่างที่เงินพอ",
+    ["Buys by the numbers, 1 first"] = "ซื้อตามเลข เบอร์ 1 ก่อน",
+    ["picked items"] = "ชิ้นที่เลือก",
+    ["Clear red X"] = "ล้าง X แดง",
+    ["Tap curses you refuse"] = "คำสาปไหนไม่รับ? แตะให้เป็น X",
+    ["Take free shrine items"] = "รับของฟรีจากศาล",
+    ["Takes it unless it has a red X curse"] = "รับหมด ยกเว้นที่มี X แดง",
+    ["Refuses every shrine"] = "ไม่รับจากศาลเลย",
+    ["Takes all"] = "รับหมด",
+    ["Refuse"] = "ไม่รับ",
+    ["Tap curses to avoid"] = "คำสาปไหนเลี่ยง? แตะให้เป็น X",
+    ["Enter curse rooms"] = "เข้าห้องคำสาป",
+    ["Avoids only rooms with a red X curse"] = "เข้าได้ เลี่ยงแค่ที่มี X แดง",
+    ["Avoids all, unless it is the only path"] = "เลี่ยงหมด ยกเว้นไม่มีทางอื่น",
+    ["Enters all"] = "เข้าหมด",
+    ["Which team fights?"] = "ใช้ทีมไหน?",
+    ["Same team for all"] = "ทีมเดียวทุกห้อง",
+    ["Main team"] = "ทีมหลัก",
+    ["Equipped team"] = "ทีมที่ใส่อยู่",
+    ["When to stop?"] = "ให้หยุดเมื่อไหร่?",
+    ["Play to the end"] = "เล่นจนจบ",
+    ["Play up to floor"] = "เล่นถึงชั้นไหน",
+    ["Losing: stop with how many lives left?"] = "แพ้จนเหลือกี่หัวใจ ให้หยุด?",
+    ["Never stop"] = "ไม่หยุด",
+    ["Attack"] = "โจมตี",
+    ["Phys Crit Chance"] = "คริกายภาพ",
+    ["Attack Cooldown"] = "คูลดาวน์โจมตี",
+    ["Chest Luck"] = "โชคหีบ",
+    ["Placement/Upgrade Cost"] = "ค่าวาง/อัป",
+    ["True Damage"] = "ดาเมจจริง",
+    ["Range"] = "ระยะ",
+    ["Physical Damage"] = "ดาเมจกายภาพ",
+    ["Magic Damage"] = "ดาเมจเวท",
+    ["Boss Damage"] = "ดาเมจใส่บอส",
+    ["Enemy Speed"] = "ความเร็วศัตรู",
+    ["Enemy Health"] = "เลือดศัตรู",
+    ["Enemy Regen"] = "ศัตรูฟื้นเลือด",
+    ["Enemy Shield"] = "โล่ศัตรู",
+    ["Burst Enemies Chance"] = "เจอศัตรู Burst",
+    ["Armored Enemies Chance"] = "เจอศัตรูเกราะ",
+    ["Flying Enemies Chance"] = "เจอศัตรูบิน",
+    ["Explosive Deaths Range"] = "ศัตรูตายระเบิด",
+    ["Shop Prices"] = "ราคาของในร้าน",
+    ["Hoard Money Drops"] = "เงินห้องสมบัติ",
+    ["+1 Treasure Chest (Instant)"] = "ได้หีบ +1 ทันที",
+    ["All chests become Rare"] = "หีบที่มีเป็นหีบแรร์หมด",
+    ["+1 Star Remnant to each Chest you open"] = "เปิดหีบได้ Star Remnant +1",
+    ["You cannot see this Curse!"] = "คำสาปลับ มองไม่เห็น",
+    ["All Curses are random"] = "คำสาปทุกอันสุ่ม",
     ["Rooms, shop items, curses, team per room and stop rules"] = "ห้อง, ของในร้าน, คำสาป, ทีมต่อห้อง และเงื่อนไขหยุด",
     ["Rooms"] = "ห้อง",
     ["Curses"] = "คำสาป",
@@ -1791,7 +1912,7 @@ Library:AddLanguage("th", {
     ["Send Dungeon Reports"] = "ส่งรายงาน Dungeon",
     ["Chest rewards and depth while Auto Dungeon runs, and a ping at 1 life left"] = "รางวัลหีบและความลึกตอน Auto Dungeon และ ping เมื่อเหลือ 1 ชีวิต",
     ["Upgrades placed units with spare money"] = "อัปยูนิตที่วางไว้ด้วยเงินที่เหลือ",
-    ["Upgrades money units first until they are maxed, then attackers. Off is attackers first"] = "อัปยูนิตฟาร์มก่อนจนเต็ม แล้วค่อยอัปตัวตี ปิด คือ อัปตัวตีก่อน",
+    ["Upgrades money units first until they are maxed, then attackers. Off is attackers first. Not used when Upgrade Priority is My order"] = "อัปยูนิตฟาร์มก่อนจนเต็ม แล้วค่อยอัปตัวตี ปิด คือ อัปตัวตีก่อน ไม่ใช้เมื่อความสำคัญในการอัปเป็นแบบจัดเอง",
     ["Focus Farming"] = "เน้นฟาร์ม",
     ["Placement Settings"] = "ตั้งค่าการวาง",
     ["Upgrade Order"] = "ลำดับการอัป",
@@ -1845,6 +1966,7 @@ Library:AddLanguage("th", {
     ["Min Artifact Grade"] = "เกรด Artifact ขั้นต่ำ",
     ["Artifacts below this grade are never applied"] = "Artifact ที่เกรดต่ำกว่านี้จะไม่ใส่",
     ["Following the party owner"] = "ตามหัว Party",
+    ["No spot to place Air in this circle"] = "ไม่เจอจุดที่ต้องวาง Air",
     ["1% is enemy spawn, 100% is your base"] = "1% คือ จุดเกิดมอน 100% คือ ฐานเรา",
     ["Plays the whole match by itself: learns the map, places money units first, then attackers just ahead of the leading enemy, then upgrades. No spots to set, never sells"] = "เล่นเองทั้งแมตช์: เรียนรู้แมพ วางตัวเงินก่อน แล้ววางตัวตีดักหน้ามอนตัวหน้าสุด แล้วอัป ไม่ต้องตั้งจุดวาง ไม่ขายยูนิต",
     ["Places all units first and upgrades with money left over after the next placement. Auto Placement pauses while it plays, Match tab features keep working. Play Macro takes over when it is on"] = "วางยูนิตให้ครบก่อน เงินที่เหลือจากค่าวางตัวถัดไปเอาไปอัป ระหว่างเล่น Auto Placement จะหยุด ฟีเจอร์แท็บ Match ยังทำงานปกติ ถ้าเปิด Play Macro มาโครจะคุมแทน",
@@ -1975,23 +2097,36 @@ Library:AddLanguage("th", {
     ["Leader"] = "หัวตี้",
     ["Member"] = "ลูกตี้",
     ["Place Money Units First"] = "วางตัวทำเงินก่อน",
-    ["Places every money unit before the attackers"] = "วางตัวทำเงินให้ครบก่อนตัวตี",
+    ["Places every money unit before the attackers. Not used when Place Order is My order"] = "วางตัวทำเงินให้ครบก่อนตัวตี ไม่ใช้เมื่อความสำคัญในการวางเป็นแบบจัดเอง",
     ["Unit Config"] = "ตั้งค่ายูนิต",
-    ["Rules for each team slot"] = "กฎแยกของแต่ละช่องในทีม",
+    ["Rules for each unit"] = "ตั้งค่าแยกรายตัว",
     ["Used by Auto Placement, Quick Auto Play and Hologram Auto Play"] = "ใช้กับ Auto Placement, Quick Auto Play และ Hologram Auto Play",
-    ["Place Order"] = "ลำดับการวาง",
-    ["Lower goes first. Auto keeps the usual order. Units take turns, one copy each round"] = "เลขน้อยวางก่อน Auto คือลำดับปกติ ยูนิตผลัดกันวางรอบละตัว",
-    ["Place From Wave"] = "วางตั้งแต่เวฟ",
-    ["Waits until this wave before placing this unit"] = "รอถึงเวฟนี้ก่อนค่อยวางตัวนี้",
-    ["Upgrade From Wave"] = "อัปเกรดตั้งแต่เวฟ",
-    ["Waits until this wave before upgrading this unit"] = "รอถึงเวฟนี้ก่อนค่อยอัปเกรดตัวนี้",
+    ["Max"] = "สุด",
+    ["Place Order"] = "ความสำคัญในการวาง",
+    ["Upgrade Priority"] = "ความสำคัญในการอัป",
+    ["Skill & Buff"] = "สกิลและบัฟ",
+    ["Drag to reorder. Set the wave each unit gets placed on"] = "ลากเพื่อจัดลำดับ ตั้งเวฟที่จะวางของแต่ละตัว",
+    ["Drag to reorder. Switch off units that should never upgrade"] = "ลากเพื่อจัดลำดับ ปิดสวิตช์ตัวที่ไม่ต้องอัป",
+    ["Who gets placed first"] = "ใครวางก่อน",
+    ["The hub picks: money units first, then units take turns"] = "ฮับเลือกให้: ตัวเงินก่อน แล้วผลัดกันวาง",
+    ["Places number 1 until full, saving money for it, then number 2"] = "เก็บเงินวางเบอร์ 1 จนครบก่อน แล้วค่อยเบอร์ 2",
+    ["A unit waiting for its wave lets the next one go"] = "ตัวที่ยังไม่ถึงเวฟ ตัวถัดไปทำก่อนได้",
+    ["Who upgrades first"] = "ใครอัปก่อน",
+    ["The hub picks by Focus Farming. Buff units switched on upgrade alongside"] = "ฮับเลือกตาม Focus Farming ตัวบัฟที่เปิดสวิตช์จะอัปไปพร้อมกัน",
+    ["Saves money for number 1 until it reaches its level, then number 2. Replaces Focus Farming"] = "เก็บเงินอัปเบอร์ 1 จนถึงขั้นที่ตั้ง แล้วค่อยเบอร์ 2",
+    ["All units are placed first, then upgraded"] = "วางครบก่อน แล้วค่อยอัป",
+    ["My order"] = "จัดเอง",
+    ["Attacker"] = "ตัวตี",
+    ["No upgrade"] = "ไม่อัป",
+    ["Upgrades to max"] = "อัปจนสุด",
+    ["Stops at UPG"] = "หยุดที่ขั้น",
+    ["Place at wave"] = "วางตอนเวฟ",
+    ["Upgrade at wave"] = "เริ่มอัปเวฟ",
+    ["Upgrade to"] = "อัปถึงขั้น",
     ["Skill"] = "สกิล",
-    ["Auto uses the Ability tab rules. Wave casts whenever ready from the wave below. Off never casts"] = "Auto คือใช้ตามแท็บ Ability, Wave คือกดทุกครั้งที่พร้อมตั้งแต่เวฟด้านล่าง, Off คือไม่กดเลย",
-    ["Skill From Wave"] = "กดสกิลตั้งแต่เวฟ",
-    ["Only used when Skill is set to Wave"] = "ใช้เฉพาะตอนเลือกสกิลเป็น Wave",
-    ["Buff From Wave"] = "บัฟตั้งแต่เวฟ",
-    ["Starts the buff rotation of this unit from this wave"] = "เริ่มหมุนบัฟของตัวนี้ตั้งแต่เวฟนี้",
-    ["Only for buff units (Commander, Windsong, Elfy)"] = "ใช้กับตัวบัฟเท่านั้น (Commander, Windsong, Elfy)",
+    ["Skill at wave"] = "กดสกิลเวฟ",
+    ["Buff at wave"] = "เริ่มบัฟเวฟ",
+    ["Auto follows the Ability tab. Wave casts from its wave. Off never casts"] = "Auto ตามแท็บ Ability, Wave กดตั้งแต่เวฟที่ตั้ง, Off ไม่กดเลย",
     ["Tools"] = "เครื่องมือ",
     ["Delete Portal"] = "ลบ Portal",
     ["Delete Charm"] = "ลบ Charm",
@@ -2835,7 +2970,7 @@ end
 
 ---- Dungeon (วัดสดผ่าน dex 2026-10-24 + decompile GUI ของดันเจี้ยน) ----
 local Dungeon = {
-    Types = { Curse = { 0 }, Shop = { 1 }, Hoard = { 2 }, Chest = { 3, 4 }, Boss = { 5 }, ["Open Chest"] = { 6 }, Shrine = { 7 } },
+    Types = { Curse = { 0 }, Shop = { 1 }, Hoard = { 2 }, Chest = { 3, 4 }, ["Gold Chest"] = { 3 }, Boss = { 5 }, ["Open Chest"] = { 6 }, Shrine = { 7 } },
     MatchThread = nil,
 }
 
@@ -2875,11 +3010,13 @@ local function RoomScore(Room)
     for _, Name in ipairs(Settings().DungeonPreferRooms or { }) do
         if RoomHas(Room, Name) then Score = Score + 10 end
     end
+    -- Gold only breaks ties here, also for the look-ahead. PickRoom handles gold vs normal chest.
+    if RoomHas(Room, "Gold Chest") then Score = Score + 1 end
     return Score
 end
 
 function Dungeon.PickRoom(Data)
-    local Best, BestScore
+    local Best, BestScore, Gold, GoldScore
     for Index = 1, 3 do
         local Key = tostring(Index)
         local Score = RoomScore(type(Data.next) == "table" and Data.next[Key])
@@ -2891,7 +3028,12 @@ function Dungeon.PickRoom(Data)
             end
             Score = Score + (Ahead or 0) / 2
             if not BestScore or Score > BestScore then Best, BestScore = Key, Score end
+            if RoomHas(Data.next[Key], "Gold Chest") and (not GoldScore or Score > GoldScore) then Gold, GoldScore = Key, Score end
         end
+    end
+    -- A gold chest replaces a normal one whatever the bonuses. A gap of 250+ can only come from Ignore (-1000, -500 ahead).
+    if Gold and RoomHas(Data.next[Best], "Chest") and not RoomHas(Data.next[Best], "Gold Chest") and BestScore - GoldScore < 250 then
+        return Gold
     end
     return Best
 end
@@ -3015,8 +3157,97 @@ local RoomPriority = { "Boss", "Curse", "Shop", "Shrine", "Open Chest", "Chest",
 function Dungeon.Stop(Why)
     Settings().AutoDungeon = false
     SaveSetting()
+    Dungeon.LastStop = Why
     if Dungeon.Toggle then pcall(Dungeon.Toggle.setValue, Dungeon.Toggle, false) end
-    pcall(function() Library:Notify("Dungeon", Why, nil, 6) end)
+    pcall(function() Library:Notify("Dungeon", Library.Tr(Why), nil, 6) end)
+    pcall(Dungeon.ShowStatus)
+end
+
+---- QOL: การ์ดสถานะสด (ผู้ใช้ 2026-11-21) ให้ลูกค้าเห็นว่ารอบดันเจี้ยนอยู่ตรงไหน ทำอะไรอยู่ หยุดเพราะอะไร ----
+Dungeon.StatusOrder = { "State", "Lives", "Run Money", "Chests", "Keys", "Next Room", "Stop Reason" }
+Dungeon.StatusRows = { State = "State", Lives = "Lives", ["Run Money"] = "Money", Chests = "Chests", Keys = "Keys", ["Next Room"] = "Next", ["Stop Reason"] = "Stopped" }
+
+function Dungeon.Keys(Profile)
+    local Items = Profile and Profile.inventory and Profile.inventory.normal_items
+    return Items and tonumber(Items.dungeon_key) or 0
+end
+
+function Dungeon.RoomNames(Room)
+    local Names = { }
+    if type(Room) ~= "table" then return Names end
+    for _, Name in ipairs(GameData.Rooms) do
+        if RoomHas(Room, Name) then table.insert(Names, Library.Tr(Name)) end
+    end
+    return Names
+end
+
+function Dungeon.ScreenName(Type)
+    return ({ ["1"] = "Shop", ["6"] = "Open Chest", ["7"] = "Shrine" })[tostring(Type)] or "Rewards"
+end
+
+function Dungeon.StatusInfo()
+    local Data, Profile = Dungeon.Data()
+    local Info = { Keys = tostring(Dungeon.Keys(Profile)) }
+    if Dungeon.LastStop then Info.Stopped = Library.Tr(Dungeon.LastStop) end
+    if type(Data) ~= "table" then
+        Info.State = Library.Tr("No data")
+        return Info
+    end
+    local Screen = type(Data.current_shops) == "table" and Data.current_shops[1]
+    local Started = Data._started or Data._dead or Screen
+    if Data._dead then
+        Info.State = Library.Tr("Died") .. " · " .. Library.Tr("Depth") .. " " .. tostring(Data._dead.depth_reached or "?")
+    elseif Screen then
+        Info.State = Library.Tr(Dungeon.ScreenName(Screen._t))
+    elseif Data._started then
+        Info.State = Library.Tr(IsLobby and "Choosing room" or "In room")
+    else
+        Info.State = Library.Tr(Dungeon.Keys(Profile) > 0 and "Not started" or "No dungeon keys")
+    end
+    if not Started then return Info end
+    local Rooms = (Dungeon.Core() or { }).NUM_ROOMS or 20
+    local Next = type(Data.next) == "table" and type(Data.next["1"]) == "table" and tonumber(Data.next["1"]._d)
+    Info.Done, Info.Total = Next and Next - 1 or Rooms, Rooms
+    local Lives = Data.selected_next and tonumber(Data.selected_next.lives)
+    if Lives then Info.Lives = Lives .. "/5" end
+    local Resources = type(Data._resources) == "table" and Data._resources or { }
+    Info.Money = tostring(tonumber(Resources.money) or 0)
+    Info.Chests = string.format("%d · %s %d", tonumber(Resources.treasure) or 0, Library.Tr("Gold"), tonumber(Resources.treasure_gold) or 0)
+    if Data._started and not Data._dead and not Screen then
+        local Choice = Data.selected_next and Data.selected_next.choice_str or Dungeon.PickRoom(Data)
+        local Room = Choice and type(Data.next) == "table" and Data.next[Choice]
+        if Room then
+            local Names = Dungeon.RoomNames(Room)
+            Info.Next = (#Names > 0 and table.concat(Names, " + ") or Library.Tr("Fight room")) .. " · " .. Library.Tr("Depth") .. " " .. tostring(Room._d or "?")
+        end
+    end
+    return Info
+end
+
+function Dungeon.ShowStatus()
+    local Card = Dungeon.Status
+    if not Card then return end
+    local Info = Dungeon.StatusInfo()
+    for Row, Key in pairs(Dungeon.StatusRows) do
+        if Card.Values[Row] ~= Info[Key] then Card:Set(Row, Info[Key]) end
+    end
+    if Info.Total then
+        if not Card.Progress or Card.Progress[1] ~= Info.Done or Card.Progress[2] ~= Info.Total then Card:SetProgress(Info.Done, Info.Total) end
+    elseif Card.Progress then
+        Card.Progress = nil
+        Card:Set("State", Info.State)
+    end
+end
+
+function Dungeon.StatusLoop()
+    if Dungeon.StatusThread then return end
+    Dungeon.StatusThread = task.spawn(function()
+        while getgenv().ValkyrieSession == SessionToken do
+            pcall(Dungeon.ShowStatus)
+            task.wait(1)
+        end
+        Dungeon.StatusThread = nil
+    end)
 end
 
 function Dungeon.EnterNext(Data)
@@ -3100,7 +3331,15 @@ function Join.Try(Mode)
         if not Data._started then
             local Items = Profile.inventory and Profile.inventory.normal_items
             local Keys = Items and tonumber(Items.dungeon_key) or 0
-            if Keys < 1 then return false, "No dungeon keys", 60 end
+            if Keys < 1 then
+                -- Tell the customer once instead of skipping Dungeon silently every minute.
+                if not Dungeon.KeysWarned then
+                    Dungeon.KeysWarned = true
+                    pcall(function() Library:Notify("Dungeon", Library.Tr("No dungeon keys") .. " · " .. Library.Tr("Other modes keep running"), nil, 6) end)
+                end
+                return false, "No dungeon keys", 60
+            end
+            Dungeon.KeysWarned = nil
             Join.SetStatus(Mode, "Key x" .. Keys, "Starting")
             Join.Invoke("dungeon_start")
             task.wait(1)
@@ -4320,7 +4559,7 @@ pcall(function()
 end)
 
 ---- ============ Dungeon Config (หน้าต่างแยก แบบ ReaperX) ============ ----
-local DungeonConfig = { Gui = nil, Tab = nil, Pages = { }, Tabs = { }, TeamRoom = "Boss", Models = { } }
+local DungeonConfig = { Gui = nil, Tab = nil, Pages = { }, Tabs = { }, TeamRoom = "Main", Models = { } }
 local RoomIconNames = {
     Boss = "bossfinal", Chest = "treasure", Hoard = "money", ["Open Chest"] = "chestopen",
     Shop = "shop", Shrine = "shrine", Curse = "Curse",
@@ -4418,6 +4657,11 @@ end
 
 local function RoomImage(Game, Name)
     local Ok, Image = pcall(function()
+        if Name == "Curse" then
+            -- the game's own curse room picture is a copy of the shop one
+            local Asset = Game.Assets:FindFirstChild("_curse_health")
+            if Asset then return Asset.Image end
+        end
         return Game.GUI.dungeon_ui.MainRow.Configuration.Frame.Main.LevelAttributes[RoomIconNames[Name]].Image
     end)
     return Ok and Image or ""
@@ -4458,170 +4702,139 @@ local function Scroller(Page, Layout, Top)
     return Scroll
 end
 
----- หน้า Rooms: แถวละห้อง + ปุ่ม 3 ช่อง ----
-function DungeonConfig.BuildRooms(Page, Game)
-    PageHeader(Page, "Prefer is picked first when the path splits. Ignore is never entered if there is another way", "Reset", function()
-        Settings().DungeonPreferRooms, Settings().DungeonIgnoreRooms = { }, { }
-        SaveSetting()
-        for _, Render in ipairs(DungeonConfig.RoomRenders or { }) do Render() end
-    end, { RX.Hover, RX.Lift })
-    local Scroll = Scroller(Page, New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }))
-    DungeonConfig.RoomRenders = { }
-    local Hints = {
-        Boss = "Final boss room", Chest = "Chest rewards (normal and gold)", Hoard = "Extra money",
-        ["Open Chest"] = "Opens the chests you collected", Shop = "Buy items with run money",
-        Shrine = "Free item offer, may carry a curse", Curse = "Harder room with a curse",
-    }
-    for Index, Name in ipairs(GameData.Rooms) do
-        local Row = New("Frame", { Parent = Scroll, LayoutOrder = Index, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, 0, 0, 50) }, { Round(10), Border() })
-        New("ImageLabel", { Parent = Row, BackgroundTransparency = 1, Image = RoomImage(Game, Name), ScaleType = Enum.ScaleType.Fit, Position = UDim2.new(0, 10, 0.5, -15), Size = UDim2.new(0, 30, 0, 30) })
-        Label({ Parent = Row, Text = Name, FontFace = DC.Bold, TextSize = 13, Position = UDim2.new(0, 50, 0, 8), Size = UDim2.new(0.5, 0, 0, 18) })
-        Label({ Parent = Row, Text = Hints[Name] or "", TextSize = 11, TextColor3 = DC.Dim, Position = UDim2.new(0, 50, 0, 26), Size = UDim2.new(0.5, 0, 0, 16) })
+---- Dungeon Config: what the window shows and saves (the runner reads the same settings) ----
+DungeonConfig.Renders, DungeonConfig.Notes = { }, { }
 
-        local Segment = New("Frame", { Parent = Row, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0, 222, 0, 30) }, { Round(8), Border() })
-        local Knob = New("Frame", { Parent = Segment, BackgroundColor3 = RX.Lift, Size = UDim2.new(1 / 3, -4, 1, -4), Position = UDim2.new(0, 2, 0, 2) }, { Round(6) })
-        local Options = { "Ignore", "Normal", "Prefer" }
-        local Buttons = { }
-        local function State()
-            local S = Settings()
-            if table.find(S.DungeonPreferRooms or { }, Name) then return "Prefer" end
-            if table.find(S.DungeonIgnoreRooms or { }, Name) then return "Ignore" end
-            return "Normal"
-        end
-        local function Render(Instant)
-            local Current = State()
-            local Slot = table.find(Options, Current) - 1
-            local Goal = { Position = UDim2.new(Slot / 3, 2, 0, 2), BackgroundColor3 = Current == "Ignore" and Color3.fromRGB(62, 24, 30) or (Current == "Prefer" and RX.Text or RX.Lift) }
-            if Instant then
-                Knob.Position, Knob.BackgroundColor3 = Goal.Position, Goal.BackgroundColor3
-            else
-                Tween(Knob, Goal, 0.2)
-            end
-            for Option, Button in pairs(Buttons) do
-                local On = Option == Current
-                Tween(Button, { TextColor3 = On and (Option == "Ignore" and Color3.fromRGB(252, 165, 165) or (Option == "Prefer" and RX.Bg or RX.Text)) or DC.Dim })
-            end
-        end
-        for Order, Option in ipairs(Options) do
-            local Button = New("TextButton", {
-                Parent = Segment, AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 2, Text = Library.Tr(Option),
-                FontFace = DC.Bold, TextSize = 12, TextColor3 = DC.Dim, Position = UDim2.new((Order - 1) / 3, 0, 0, 0), Size = UDim2.new(1 / 3, 0, 1, 0),
-            })
-            Buttons[Option] = Button
-            Button.MouseButton1Click:Connect(function()
-                local S = Settings()
-                S.DungeonPreferRooms, S.DungeonIgnoreRooms = S.DungeonPreferRooms or { }, S.DungeonIgnoreRooms or { }
-                for _, List in ipairs({ S.DungeonPreferRooms, S.DungeonIgnoreRooms }) do
-                    local At = table.find(List, Name)
-                    if At then table.remove(List, At) end
-                end
-                if Option == "Prefer" then table.insert(S.DungeonPreferRooms, Name) end
-                if Option == "Ignore" then table.insert(S.DungeonIgnoreRooms, Name) end
-                SaveSetting()
-                Render()
-            end)
-        end
-        Render(true)
-        table.insert(DungeonConfig.RoomRenders, function() Render() end)
+function DungeonConfig.Changed()
+    SaveSetting()
+    DungeonConfig.Refresh()
+end
+
+function DungeonConfig.Refresh()
+    for _, Render in pairs(DungeonConfig.Renders) do pcall(Render) end
+    for _, Paint in pairs(DungeonConfig.Notes) do pcall(Paint) end
+end
+
+function DungeonConfig.RoomState(Name)
+    local S = Settings()
+    if table.find(S.DungeonPreferRooms or { }, Name) then return "Prefer" end
+    if table.find(S.DungeonIgnoreRooms or { }, Name) then return "Ignore" end
+    return "Normal"
+end
+
+function DungeonConfig.SetRoom(Name, State)
+    local S = Settings()
+    for Key, Wanted in pairs({ DungeonPreferRooms = "Prefer", DungeonIgnoreRooms = "Ignore" }) do
+        local List = table.clone(type(S[Key]) == "table" and S[Key] or { })
+        local At = table.find(List, Name)
+        if At then table.remove(List, At) end
+        if State == Wanted then table.insert(List, Name) end
+        S[Key] = List
     end
 end
 
----- หน้า Shop / Curses: กริดการ์ด เลือกได้หลายอัน ----
-function DungeonConfig.BuildItems(Page, Game, Curses)
-    local Key = Curses and "DungeonCurseIgnore" or "DungeonShopItems"
-    local Renders = { }
-    local function RenderAll() for _, Render in ipairs(Renders) do Render() end end
-    local Top = 34
-    if Curses then
-        Top = 64
-        local Hints = {
-            DungeonCurseIgnore = "Curse rooms with a picked curse are never entered",
-            DungeonShrineIgnore = "Shrine offers with a picked curse are denied",
-        }
-        local Hint = Label({ Parent = Page, TextSize = 12, TextColor3 = DC.Muted, Position = UDim2.new(0, 0, 0, 36), Size = UDim2.new(1, -6, 0, 20) })
+function DungeonConfig.ResetRooms()
+    local Default = HttpService:JSONDecode(DefaultMainJson)
+    Settings().DungeonPreferRooms, Settings().DungeonIgnoreRooms = Default.DungeonPreferRooms, Default.DungeonIgnoreRooms
+end
 
-        local Segment = New("Frame", { Parent = Page, BackgroundColor3 = RX.Bg, Size = UDim2.new(0, 220, 0, 30) }, { Round(8), Border() })
-        local Knob = New("Frame", { Parent = Segment, BackgroundColor3 = RX.Lift, Size = UDim2.new(0.5, -4, 1, -4), Position = UDim2.new(0, 2, 0, 2) }, { Round(6) })
-        local Buttons = { }
-        local function Pick(NewKey, Instant)
-            Key = NewKey
-            local Slot = NewKey == "DungeonShrineIgnore" and 1 or 0
-            if Instant then Knob.Position = UDim2.new(Slot / 2, 2, 0, 2) else Tween(Knob, { Position = UDim2.new(Slot / 2, 2, 0, 2) }, 0.2) end
-            for Each, Button in pairs(Buttons) do Tween(Button, { TextColor3 = Each == NewKey and RX.Text or DC.Dim }) end
-            Hint.Text = Library.Tr(Hints[NewKey])
-            RenderAll()
-        end
-        for Order, Each in ipairs({ { "Curse Rooms", "DungeonCurseIgnore" }, { "Shrine", "DungeonShrineIgnore" } }) do
-            local Button = New("TextButton", {
-                Parent = Segment, AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 2, Text = Library.Tr(Each[1]),
-                FontFace = DC.Bold, TextSize = 12, TextColor3 = DC.Dim, Position = UDim2.new((Order - 1) / 2, 0, 0, 0), Size = UDim2.new(0.5, 0, 1, 0),
-            })
-            Buttons[Each[2]] = Button
-            Button.MouseButton1Click:Connect(function() Pick(Each[2]) end)
-        end
-        task.defer(Pick, Key, true)
+function DungeonConfig.Toggle(Key, Name)
+    local List = table.clone(type(Settings()[Key]) == "table" and Settings()[Key] or { })
+    local At = table.find(List, Name)
+    if At then table.remove(List, At) else table.insert(List, Name) end
+    Settings()[Key] = List
+    -- picking something to buy means buy it
+    if Key == "DungeonShopItems" and not At then Settings().DungeonAutoShop = true end
+end
 
-        local Clear = New("TextButton", {
-            Parent = Page, AutoButtonColor = false, Text = Library.Tr("Clear"), FontFace = DC.Font, TextSize = 12, TextColor3 = DC.Muted,
-            BackgroundColor3 = RX.Hover, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.new(0, 72, 0, 24),
-        }, { Round(6), Border() })
-        Clear.MouseEnter:Connect(function() Tween(Clear, { BackgroundColor3 = RX.Lift, TextColor3 = RX.Text }) end)
-        Clear.MouseLeave:Connect(function() Tween(Clear, { BackgroundColor3 = RX.Hover, TextColor3 = DC.Muted }) end)
-        Clear.MouseButton1Click:Connect(function()
-            Settings()[Key] = { }
-            SaveSetting()
-            RenderAll()
-        end)
-    else
-        PageHeader(Page, "Buys in the picked order (1 first) until the money runs out. Nothing picked is anything you can afford", "Clear", function()
-            Settings()[Key] = { }
-            SaveSetting()
-            RenderAll()
-        end, { RX.Hover, RX.Lift })
+-- The depths where chests get opened, same clamp as Dungeon.ChestReady.
+function DungeonConfig.ChestPlan()
+    local S = Settings()
+    if not S.DungeonOpenChests then return { }, false end
+    local Max, Wanted = tonumber(S.DungeonMaxDepth) or 20, tonumber(S.DungeonOpenChestsAt) or 5
+    local From = math.min(Wanted, math.max(5, math.floor(Max / 5) * 5))
+    local Out = { }
+    for Depth = 5, math.min(20, Max), 5 do
+        if Depth >= From then table.insert(Out, Depth) end
     end
-    local Scroll = Scroller(Page, New("UIGridLayout", { CellSize = UDim2.new(0, 100, 0, 112), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder }), Top)
-    local List = { }
-    for Id, Item in pairs(Game.Core.ITEMS) do
-        if type(Item) == "table" and type(Item.name) == "string" and (tostring(Id):sub(1, 1) == "_") == (Curses and true or false) then
-            table.insert(List, { Id = Id, Item = Item })
+    return Out, From < Wanted
+end
+
+-- 0 = never stop, 1-4 = stop when this many lives are left.
+function DungeonConfig.StopLives()
+    if not Settings().DungeonStopLoss then return 0 end
+    return math.clamp(tonumber(Settings().DungeonMinLives) or 0, 0, 4)
+end
+
+function DungeonConfig.SetStopLives(Lives)
+    Settings().DungeonStopLoss = Lives > 0
+    if Lives > 0 then Settings().DungeonMinLives = Lives end
+end
+
+-- "+80% Enemy Health" reads "เลือดศัตรู +80%" in Thai. Effects without a translation stay as the game writes them.
+function DungeonConfig.Effect(Text)
+    if type(Text) ~= "string" then return "" end
+    -- the game's sentence does not fit on a card
+    if Text == "Instantly converts all current Chests to Rare Chests" then Text = "All chests become Rare" end
+    local Whole = Library.Tr(Text)
+    if Whole ~= Text then return Whole end
+    local Amount, What = Text:match("^([%+%-][%d%.]+%%?) (.+)$")
+    if not Amount then return Text end
+    local Word = Library.Tr(What)
+    if Word == What then return Text end
+    return Word .. " " .. Amount
+end
+
+-- Older versions could save the translated word.
+function DungeonConfig.Canon(Value, Options, Default)
+    for _, Option in ipairs(Options) do
+        if Option == Value then return Option end
+        for _, Dict in pairs(Library.Dicts) do
+            if Value ~= nil and Dict[Option] == Value then return Option end
         end
     end
-    table.sort(List, function(A, B)
-        if (A.Item.cost or 0) ~= (B.Item.cost or 0) then return (A.Item.cost or 0) > (B.Item.cost or 0) end
-        return A.Item.name < B.Item.name
-    end)
-    for Index, Each in ipairs(List) do
-        local Card = New("TextButton", { Parent = Scroll, LayoutOrder = Index, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised }, { Round(10) })
-        local Edge = Border()
-        Edge.Parent = Card
-        local Icon = New("ImageLabel", { Parent = Card, BackgroundTransparency = 1, Image = ItemImage(Game, Each.Id), ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(0, 50, 0, 50) })
-        Label({ Parent = Card, Text = Each.Item.name, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 6, 0, 64), Size = UDim2.new(1, -12, 0, 26) })
-        if not Curses then
-            Label({ Parent = Card, Text = tostring(Each.Item.cost or "?"), TextSize = 11, TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, 0, 0, 14) })
-        end
-        local Badge = New("Frame", { Parent = Card, BackgroundColor3 = Curses and DC.Danger or RX.Text, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -7, 0, 7), Size = UDim2.new(0, 18, 0, 18), BackgroundTransparency = 1 }, { Round(9) })
-        local Mark = Label({ Parent = Badge, Text = Curses and "X" or "", FontFace = DC.Bold, TextSize = 11, TextColor3 = Curses and Color3.new(1, 1, 1) or RX.Bg, TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
-        local function Render()
-            local At = table.find(Settings()[Key] or { }, Each.Item.name)
-            local On = At ~= nil
-            Tween(Edge, { Transparency = On and (Curses and 0 or 0.45) or 0.92, Color = On and Curses and DC.Danger or DC.Line })
-            Tween(Card, { BackgroundColor3 = On and RX.Hover or RX.Raised })
-            Tween(Badge, { BackgroundTransparency = On and 0 or 1 })
-            Tween(Mark, { TextTransparency = On and 0 or 1 })
-            Tween(Icon, { ImageTransparency = On and Curses and 0.5 or 0 })
-            if At and not Curses then Mark.Text = tostring(At) end
-        end
-        Card.MouseEnter:Connect(function() if not table.find(Settings()[Key] or { }, Each.Item.name) then Tween(Card, { BackgroundColor3 = RX.Lift }) end end)
-        Card.MouseLeave:Connect(Render)
-        Card.MouseButton1Click:Connect(function()
-            Settings()[Key] = Settings()[Key] or { }
-            Flip(Settings()[Key], Each.Item.name)
-            SaveSetting()
-            RenderAll()
-        end)
-        Render()
-        table.insert(Renders, Render)
+    return Default
+end
+
+-- The line under each tab: everything that is set, without opening the tab. Second value = switched on.
+function DungeonConfig.Summary(Tab)
+    local S, Tr = Settings(), Library.Tr
+    if Tab == "Rooms" then
+        return ("%s %d  ·  %s %d"):format(Tr("Go first"), #(S.DungeonPreferRooms or { }), Tr("Avoid"), #(S.DungeonIgnoreRooms or { })), true
+    elseif Tab == "Chests" then
+        if not S.DungeonOpenChests then return Tr("Off"), false end
+        local Plan = DungeonConfig.ChestPlan()
+        if #Plan == 0 then return Tr("Stops before floor 5"), false end
+        return Tr("Floor") .. " " .. table.concat(Plan, ", "), true
+    elseif Tab == "Shop" then
+        if not S.DungeonAutoShop then return Tr("Off"), false end
+        local Count = #(S.DungeonShopItems or { })
+        return Count == 0 and Tr("Buys everything") or Count .. " " .. Tr("picked items"), true
+    elseif Tab == "Shrine" then
+        if S.DungeonShrine ~= "Accept" then return Tr("Off"), false end
+        local Count = #(S.DungeonShrineIgnore or { })
+        return Count == 0 and Tr("Takes all") or Tr("Refuse") .. " " .. Count, true
+    elseif Tab == "Curses" then
+        if DungeonConfig.RoomState("Curse") == "Ignore" then return Tr("Avoid"), false end
+        local Count = #(S.DungeonCurseIgnore or { })
+        return Count == 0 and Tr("Enters all") or Tr("Avoid") .. " " .. Count, true
+    elseif Tab == "Teams" then
+        local Count = 0
+        for _ in pairs(type(S.DungeonRoomTeams) == "table" and S.DungeonRoomTeams or { }) do Count = Count + 1 end
+        local Main = DungeonConfig.TeamText(S.DungeonTeam)
+        return Count == 0 and Main or Main .. "  +" .. Count, true
+    elseif Tab == "Stop" then
+        local Max, Lives = tonumber(S.DungeonMaxDepth) or 20, DungeonConfig.StopLives()
+        local Text = Max >= 20 and Tr("Play to the end") or Tr("Floor") .. " " .. Max
+        return Lives > 0 and Text .. "  ·  " .. Lives .. " ♥" or Text, true
     end
+    return "", false
+end
+
+function DungeonConfig.TeamText(Pick)
+    local Slot = type(Pick) == "string" and Pick:match("^Team (%d)$")
+    if Slot then return Library.Tr("Team") .. " " .. Slot end
+    return Library.Tr(Pick == nil and "Main team" or "Equipped team")
 end
 
 ---- หน้า Teams: ทีมตามห้อง + 3D ----
@@ -4704,7 +4917,7 @@ function DungeonConfig.ShowModels(Game, Caption, Pick)
     local Old = DungeonConfig.Models
     DungeonConfig.Models = { }
     local Units = DungeonConfig.TeamUnits(Game, Pick)
-    Caption.Text = (Pick == nil and Library.Tr("Dungeon team") or tostring(Pick):gsub("^Team", Library.Tr("Team"))) .. "  ·  " .. #Units .. " " .. Library.Tr("units")
+    Caption.Text = DungeonConfig.TeamText(Pick)
     local Token = { }
     DungeonConfig.ModelToken = Token
     for Index, Card in ipairs(DungeonConfig.Cards) do
@@ -4719,10 +4932,15 @@ function DungeonConfig.ShowModels(Game, Caption, Pick)
     end
 
     task.spawn(function()
+        -- the game's own code fails at the executor's identity 8; only the parenting into CoreGui needs that
+        pcall(function() setthreadidentity(2) end)
         local Made = { }
         for Index, UnitId in ipairs(Units) do
             local Ok, Model = pcall(Game.UnitCore.get_unit_model, UnitId)
-            if Ok and typeof(Model) == "Instance" then table.insert(Made, { Card = DungeonConfig.Cards[Index], Id = UnitId, Model = Model }) end
+            if Ok and typeof(Model) == "Instance" then
+                pcall(Game.GUI.play_unit_idle, UnitId, Model)
+                table.insert(Made, { Card = DungeonConfig.Cards[Index], Id = UnitId, Model = Model })
+            end
         end
         Elevated(function()
             for _, Model in ipairs(Old) do pcall(function() Model:Destroy() end) end
@@ -4732,7 +4950,6 @@ function DungeonConfig.ShowModels(Game, Caption, Pick)
                     Each.Model:PivotTo(CFrame.Angles(0, math.rad(180), 0))
                 end)
                 if Placed then
-                    pcall(Game.GUI.play_unit_idle, Each.Id, Each.Model)
                     local Ok, Box, Size = pcall(Each.Model.GetBoundingBox, Each.Model)
                     if Ok then Each.Card.Center, Each.Card.Radius = Box.Position, math.max(Size.Magnitude / 2, 0.5) end
                     Each.Card.Model = Each.Model
@@ -4746,129 +4963,403 @@ function DungeonConfig.ShowModels(Game, Caption, Pick)
     end)
 end
 
-function DungeonConfig.BuildTeams(Page, Game)
-    PageHeader(Page, "Loads this team before entering the room (D is the Dungeon team)")
-    local List = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 34), Size = UDim2.new(0, 290, 1, -34) },
-        { New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+---- Dungeon Config pages (2026-11-22): one question per tab, pictures and colours before words ----
+-- A function, not a do block: the main chunk is near the local limit.
+function DungeonConfig.Setup()
+    local Good, Bad, Gold = Color3.fromRGB(74, 222, 128), DC.Danger, Color3.fromRGB(250, 204, 21)
+    local Ink = Color3.fromRGB(8, 20, 12)
+    local GoodFill, BadFill = RX.Raised:Lerp(Good, 0.13), RX.Raised:Lerp(Bad, 0.16)
+    local Tr = Library.Tr
+    local Changed = DungeonConfig.Changed
 
-    local Side = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 300, 0, 34), Size = UDim2.new(1, -300, 1, -34) })
-    local Caption = Label({ Parent = Side, TextSize = 12, TextColor3 = DC.Muted, Size = UDim2.new(1, 0, 0, 16) })
-    local Grid = New("Frame", { Parent = Side, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 22), Size = UDim2.new(1, 0, 1, -22) }, {
-        New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0.5, -4), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-    })
-    local Cards = { }
-    DungeonConfig.Cards = Cards
-    for Order = 1, 6 do Cards[Order] = UnitCard(Grid, Order) end
-
-    local Loop
-    Loop = TrackConnection(game:GetService("RunService").RenderStepped:Connect(function(Delta)
-        if DungeonConfig.Cards ~= Cards then
-            if Loop then Loop:Disconnect() end
-            return
-        end
-        if not (DungeonConfig.Gui and DungeonConfig.Gui.Enabled and DungeonConfig.Tab == "Teams") then return end
-        for _, Card in ipairs(Cards) do
-            if Card.Ready then Card.Ready = false Card.Reveal() end
-            if Card.Model then
-                if not Card.Dragging and os.clock() >= Card.Resume then Card.Yaw = Card.Yaw + math.rad(25) * Delta end
-                pcall(Card.Place)
-            end
-        end
-    end))
-
-    local Rows = { }
-    local function Select(Name)
-        DungeonConfig.TeamRoom = Name
-        for Each, Row in pairs(Rows) do
-            local On = Each == Name
-            Tween(Row.Frame, { BackgroundColor3 = On and RX.Lift or RX.Raised })
-            Tween(Row.Edge, { Transparency = On and 0.6 or 0.92 })
-        end
-        DungeonConfig.ShowModels(Game, Caption, (Settings().DungeonRoomTeams or { })[Name] or Settings().DungeonTeam)
-    end
-
-    local Choices = { "D", "1", "2", "3", "4", "5", "6" }
-    for Index, Name in ipairs(GameData.Rooms) do
-        local Row = New("TextButton", { Parent = List, LayoutOrder = Index, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, Size = UDim2.new(1, 0, 0, 42) }, { Round(10) })
+    local function Card(Parent, Props, Class)
+        Props.Parent, Props.BackgroundColor3 = Parent, Props.BackgroundColor3 or RX.Raised
+        if Class then Props.AutoButtonColor, Props.Text = false, "" end
+        local Frame = New(Class or "Frame", Props, { Round(10) })
         local Edge = Border()
-        Edge.Parent = Row
-        New("ImageLabel", { Parent = Row, BackgroundTransparency = 1, Image = RoomImage(Game, Name), ScaleType = Enum.ScaleType.Fit, Position = UDim2.new(0, 8, 0.5, -13), Size = UDim2.new(0, 26, 0, 26) })
-        Label({ Parent = Row, Text = Name, FontFace = DC.Bold, TextSize = 12, Position = UDim2.new(0, 42, 0, 0), Size = UDim2.new(0, 80, 1, 0) })
-        local Chips = New("Frame", { Parent = Row, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0, 160, 0, 22) },
-            { New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), HorizontalAlignment = Enum.HorizontalAlignment.Right, SortOrder = Enum.SortOrder.LayoutOrder }) })
-        local Buttons = { }
-        local function Render()
-            local Pick = (Settings().DungeonRoomTeams or { })[Name]
-            local Current = Pick and Pick:match("%d") or "D"
-            for Choice, Chip in pairs(Buttons) do
-                local On = Choice == Current
-                Tween(Chip.Button, { BackgroundColor3 = On and RX.Text or RX.Hover, TextColor3 = On and RX.Bg or DC.Dim })
+        Edge.Parent = Frame
+        return Frame, Edge
+    end
+    local function Picture(Parent, Image, Size, Props)
+        Props.Parent, Props.BackgroundTransparency, Props.Image, Props.ScaleType = Parent, 1, Image, Enum.ScaleType.Fit
+        Props.Size = UDim2.fromOffset(Size, Size)
+        return New("ImageLabel", Props)
+    end
+    -- The question of the tab, big. The only button next to it undoes the tab.
+    local function Ask(Page, Question, Action, Run)
+        Label({ Parent = Page, Name = "Question", Text = Question, FontFace = DC.Bold, TextSize = 17, TextColor3 = RX.Text, Position = UDim2.new(0, 2, 0, 0), Size = UDim2.new(1, -120, 0, 28) })
+        if not Action then return end
+        local Button = New("TextButton", { Parent = Page, Name = "Undo", AutoButtonColor = false, Text = Tr(Action), FontFace = DC.Font, TextSize = 12, TextColor3 = DC.Muted, BackgroundColor3 = RX.Hover,
+            AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 1), Size = UDim2.new(0, 104, 0, 26) }, { Round(7) })
+        Button.MouseEnter:Connect(function() Tween(Button, { BackgroundColor3 = RX.Lift, TextColor3 = RX.Text }) end)
+        Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = RX.Hover, TextColor3 = DC.Muted }) end)
+        Button.MouseButton1Click:Connect(function()
+            Run()
+            Changed()
+        end)
+    end
+    -- The whole bar is the switch. Explain() = what happens right now.
+    local function SwitchBar(Page, Image, Title, Get, Put, Explain)
+        local Bar, Edge = Card(Page, { Name = "Switch", Position = UDim2.new(0, 0, 0, 36), Size = UDim2.new(1, -6, 0, 54) }, "TextButton")
+        Picture(Bar, Image, 38, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0) })
+        Label({ Parent = Bar, Text = Title, FontFace = DC.Bold, TextSize = 15, Position = UDim2.new(0, 62, 0, 7), Size = UDim2.new(1, -200, 0, 20) })
+        local Now = Label({ Parent = Bar, Name = "Now", TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 62, 0, 28), Size = UDim2.new(1, -200, 0, 18) })
+        local Word = Label({ Parent = Bar, Name = "Word", FontFace = DC.Bold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -76, 0.5, 0), Size = UDim2.new(0, 60, 0, 20) })
+        local Track = New("Frame", { Parent = Bar, BackgroundColor3 = RX.Lift, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(52, 28) }, { Round(9999) })
+        local Knob = New("Frame", { Parent = Track, BackgroundColor3 = RX.Text, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(22, 22) }, { Round(9999) })
+        Bar.MouseButton1Click:Connect(function()
+            Put(not Get())
+            Changed()
+        end)
+        return function()
+            local On = Get()
+            Word.Text, Word.TextColor3 = Tr(On and "On" or "Off"), On and Good or Bad
+            Now.Text, Now.TextColor3 = Explain(On), On and DC.Muted or DC.Dim
+            Tween(Bar, { BackgroundColor3 = On and GoodFill or RX.Raised })
+            Tween(Edge, { Color = On and Good or DC.Line, Transparency = On and 0.4 or 0.92 })
+            Tween(Track, { BackgroundColor3 = On and Good or RX.Lift })
+            Tween(Knob, { Position = On and UDim2.new(1, -25, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) })
+        end
+    end
+    local function Badge(Parent)
+        local Dot = New("Frame", { Parent = Parent, Name = "Badge", BackgroundColor3 = Good, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(20, 20), ZIndex = 3 }, { Round(9999) })
+        local Mark = Label({ Parent = Dot, Name = "Mark", FontFace = DC.Bold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0), ZIndex = 4 })
+        return function(Text, Color, Dark)
+            Dot.Visible = Text ~= nil
+            if Text == nil then return end
+            Mark.Text, Dot.BackgroundColor3, Mark.TextColor3 = Text, Color, Dark and Ink or Color3.new(1, 1, 1)
+        end
+    end
+    local function Items(Game, Curses)
+        local List = { }
+        for Id, Item in pairs(Game.Core.ITEMS) do
+            if type(Item) == "table" and type(Item.name) == "string" and (tostring(Id):sub(1, 1) == "_") == Curses then
+                table.insert(List, { Id = Id, Item = Item })
             end
         end
-        for Order, Choice in ipairs(Choices) do
-            local Chip = New("TextButton", { Parent = Chips, LayoutOrder = Order, AutoButtonColor = false, Text = Choice, FontFace = DC.Bold, TextSize = 11, BackgroundColor3 = RX.Hover, TextColor3 = DC.Dim, Size = UDim2.new(0, 21, 0, 22) }, { Round(6) })
-            Buttons[Choice] = { Button = Chip }
-            Chip.MouseButton1Click:Connect(function()
-                Settings().DungeonRoomTeams = Settings().DungeonRoomTeams or { }
-                Settings().DungeonRoomTeams[Name] = Choice ~= "D" and ("Team " .. Choice) or nil
-                SaveSetting()
-                Render()
-                Select(Name)
-            end)
-        end
-        Row.MouseButton1Click:Connect(function() Select(Name) end)
-        Rows[Name] = { Frame = Row, Edge = Edge }
-        Render()
-    end
-    DungeonConfig.SelectTeam = function() Select(DungeonConfig.TeamRoom) end
-end
-
----- หน้า Run ----
-function DungeonConfig.BuildRun(Page)
-    PageHeader(Page, "When Auto Dungeon should stop by itself")
-    local List = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 34), Size = UDim2.new(1, 0, 1, -34) },
-        { New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
-    local function Row(Order, Title, Description)
-        local Frame = New("Frame", { Parent = List, LayoutOrder = Order, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -6, 0, 58) }, { Round(10), Border() })
-        Label({ Parent = Frame, Text = Title, FontFace = DC.Bold, TextSize = 13, Position = UDim2.new(0, 14, 0, 10), Size = UDim2.new(1, -170, 0, 18) })
-        Label({ Parent = Frame, Text = Description, TextSize = 11, TextColor3 = DC.Dim, TextWrapped = true, Position = UDim2.new(0, 14, 0, 29), Size = UDim2.new(1, -170, 0, 24) })
-        return Frame
-    end
-    local function Stepper(Frame, Key, Min, Max)
-        local Box = New("Frame", { Parent = Frame, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.new(0, 116, 0, 30) }, { Round(8), Border() })
-        local Value = Label({ Parent = Box, FontFace = DC.Bold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 34, 0, 0), Size = UDim2.new(1, -68, 1, 0) })
-        local function Render() Value.Text = tostring(Settings()[Key]) end
-        for _, Each in ipairs({ { "−", 0, -1 }, { "+", 1, 1 } }) do
-            local Button = New("TextButton", { Parent = Box, AutoButtonColor = false, BackgroundTransparency = 1, FontFace = DC.Bold, TextSize = 16, TextColor3 = DC.Muted, Text = Each[1], AnchorPoint = Vector2.new(Each[2], 0), Position = UDim2.new(Each[2], 0, 0, 0), Size = UDim2.new(0, 34, 1, 0) })
-            Button.MouseEnter:Connect(function() Tween(Button, { TextColor3 = RX.Text }) end)
-            Button.MouseLeave:Connect(function() Tween(Button, { TextColor3 = DC.Muted }) end)
-            Button.MouseButton1Click:Connect(function()
-                Settings()[Key] = math.clamp((tonumber(Settings()[Key]) or Min) + Each[3], Min, Max)
-                SaveSetting()
-                Render()
-            end)
-        end
-        Render()
-    end
-    local function Switch(Frame, Key)
-        local Track = New("TextButton", { Parent = Frame, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Lift, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.new(0, 32, 0, 18) }, { Round(9999) })
-        local Knob = New("Frame", { Parent = Track, BackgroundColor3 = RX.Text, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(0, 14, 0, 14), Position = UDim2.new(0, 2, 0.5, 0) }, { Round(9999) })
-        local function Render()
-            local On = Settings()[Key] and true or false
-            Tween(Track, { BackgroundColor3 = On and RX.Text or RX.Lift })
-            Tween(Knob, { BackgroundColor3 = On and RX.Bg or RX.Text, Position = On and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0, 2, 0.5, 0) })
-        end
-        Track.MouseButton1Click:Connect(function()
-            Settings()[Key] = not Settings()[Key]
-            SaveSetting()
-            Render()
+        table.sort(List, function(A, B)
+            if (A.Item.cost or 0) ~= (B.Item.cost or 0) then return (A.Item.cost or 0) > (B.Item.cost or 0) end
+            return A.Item.name < B.Item.name
         end)
-        Render()
+        return List
     end
-    Stepper(Row(1, "Max Depth", "Stops before entering a room deeper than this (20 is the whole run)"), "DungeonMaxDepth", 1, 20)
-    Switch(Row(2, "Stop Loss", "Stops when the room you keep losing is down to Min Lives"), "DungeonStopLoss")
-    Stepper(Row(3, "Min Lives", "Lives left on a room (out of 5) that triggers Stop Loss"), "DungeonMinLives", 0, 4)
+    local function Keep(Tab, Paints)
+        DungeonConfig.Renders[Tab] = function() for _, Paint in ipairs(Paints) do Paint() end end
+        DungeonConfig.Renders[Tab]()
+    end
+
+    ---- Rooms: a picture per room, three coloured buttons
+    function DungeonConfig.BuildRooms(Page, Game)
+        Ask(Page, "Path splits: which room?")
+        local Grid = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 36), Size = UDim2.new(1, -6, 1, -36) },
+            { New("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0.5, -4), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local Hints = { Boss = "Last room", Chest = "Get chests", Hoard = "Get money", ["Open Chest"] = "Open your chests",
+            Shop = "Buy items", Shrine = "Free item + curse", Curse = "Harder fight" }
+        local Options = { { "Ignore", "Avoid", Bad, false }, { "Normal", "Any", RX.Lift, false }, { "Prefer", "Go first", Good, true } }
+        local Paints = { }
+        for Index, Name in ipairs(GameData.Rooms) do
+            local Room, Edge = Card(Grid, { Name = "RoomCard", LayoutOrder = Index })
+            Room:SetAttribute("Room", Name)
+            local Image = Picture(Room, RoomImage(Game, Name), 60, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10) })
+            Label({ Parent = Room, Name = "Title", Text = Name, FontFace = DC.Bold, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 4, 0, 74), Size = UDim2.new(1, -8, 0, 20) })
+            Label({ Parent = Room, Text = Hints[Name] or "", TextSize = 12, TextColor3 = DC.Muted, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 4, 0, 95), Size = UDim2.new(1, -8, 0, 18) })
+            local Buttons = { }
+            for At, Option in ipairs(Options) do
+                local Button = New("TextButton", { Parent = Room, Name = Option[1], AutoButtonColor = false, Text = Tr(Option[2]), FontFace = DC.Bold, TextSize = 12, BackgroundColor3 = RX.Bg, TextColor3 = DC.Muted,
+                    AnchorPoint = Vector2.new(0, 1), Position = UDim2.new((At - 1) / 3, 4, 1, -6), Size = UDim2.new(1 / 3, -6, 0, 38) }, { Round(7) })
+                Buttons[At] = Button
+                Button.MouseButton1Click:Connect(function()
+                    DungeonConfig.SetRoom(Name, Option[1])
+                    Changed()
+                end)
+            end
+            table.insert(Paints, function()
+                local State = DungeonConfig.RoomState(Name)
+                for At, Option in ipairs(Options) do
+                    local On = State == Option[1]
+                    Tween(Buttons[At], { BackgroundColor3 = On and Option[3] or RX.Bg, TextColor3 = On and (Option[4] and Ink or Color3.new(1, 1, 1)) or DC.Muted })
+                end
+                Tween(Room, { BackgroundColor3 = State == "Prefer" and GoodFill or State == "Ignore" and BadFill or RX.Raised })
+                Tween(Edge, { Color = State == "Prefer" and Good or State == "Ignore" and Bad or DC.Line, Transparency = State == "Normal" and 0.92 or 0.3 })
+                Tween(Image, { ImageTransparency = State == "Ignore" and 0.55 or 0 })
+            end)
+        end
+        local Reset = Card(Grid, { Name = "Recommended", LayoutOrder = #GameData.Rooms + 1, BackgroundColor3 = RX.Hover }, "TextButton")
+        Label({ Parent = Reset, Text = "Use recommended", FontFace = DC.Bold, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 8, 0, 0), Size = UDim2.new(1, -16, 1, 0) })
+        Reset.MouseButton1Click:Connect(function()
+            DungeonConfig.ResetRooms()
+            Changed()
+        end)
+        Keep("Rooms", Paints)
+    end
+
+    ---- Chests: four big choices and the floors it really opens on
+    function DungeonConfig.BuildChests(Page, Game)
+        Ask(Page, "Open chests from which floor?")
+        local Paints = { }
+        table.insert(Paints, SwitchBar(Page, RoomImage(Game, "Open Chest"), "Open chests for me", function() return Settings().DungeonOpenChests and true or false end,
+            function(On) Settings().DungeonOpenChests = On end,
+            function(On) return Tr(On and "Gold chests open first" or "Chests stay closed") end))
+        for At, Floor in ipairs({ 5, 10, 15, 20 }) do
+            local Choice, Edge = Card(Page, { Name = "Floor" .. Floor, Position = UDim2.new((At - 1) / 4, 0, 0, 100), Size = UDim2.new(0.25, -8, 0, 178) }, "TextButton")
+            Picture(Choice, RoomImage(Game, At == 4 and "Open Chest" or "Chest"), 40 + At * 9, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 52) })
+            Label({ Parent = Choice, Text = Tr("Floor") .. " " .. Floor, FontFace = DC.Bold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 4, 0, 100), Size = UDim2.new(1, -8, 0, 30) })
+            Label({ Parent = Choice, Text = ({ "Opens soonest", "Saves a little", "Saves more", "Saves the most" })[At], TextSize = 12, TextColor3 = DC.Muted, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 4, 0, 136), Size = UDim2.new(1, -8, 0, 20) })
+            local Mark = Badge(Choice)
+            Choice.MouseButton1Click:Connect(function()
+                Settings().DungeonOpenChestsAt, Settings().DungeonOpenChests = Floor, true
+                Changed()
+            end)
+            table.insert(Paints, function()
+                local On = Settings().DungeonOpenChests and (tonumber(Settings().DungeonOpenChestsAt) or 5) == Floor
+                Mark(On and "✓" or nil, Good, true)
+                Tween(Choice, { BackgroundColor3 = On and GoodFill or RX.Raised })
+                Tween(Edge, { Color = On and Good or DC.Line, Transparency = On and 0.2 or 0.92 })
+            end)
+        end
+        local Result = Card(Page, { Name = "Result", Position = UDim2.new(0, 0, 0, 288), Size = UDim2.new(1, -6, 0, 70), BackgroundColor3 = RX.Bg })
+        local Line = Label({ Parent = Result, Name = "Plan", FontFace = DC.Bold, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 8, 0, 12), Size = UDim2.new(1, -16, 0, 24) })
+        local Warn = Label({ Parent = Result, Name = "Warn", TextSize = 12, TextColor3 = Gold, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 8, 0, 40), Size = UDim2.new(1, -16, 0, 18) })
+        table.insert(Paints, function()
+            local Plan, Earlier = DungeonConfig.ChestPlan()
+            if #Plan > 0 then
+                Line.Text, Line.TextColor3 = Tr("Will open on floor") .. "  " .. table.concat(Plan, "  ·  "), Good
+            else
+                Line.Text, Line.TextColor3 = Tr(Settings().DungeonOpenChests and "Stops before floor 5" or "Chests stay closed"), Bad
+            end
+            Warn.Text = Earlier and Tr("Opens earlier: you stop at floor") .. " " .. tostring(Settings().DungeonMaxDepth) or ""
+        end)
+        Keep("Chests", Paints)
+    end
+
+    ---- Shop: what an item does is the big text, its name is the small one
+    function DungeonConfig.BuildShop(Page, Game)
+        Ask(Page, "Tap what to buy, in order", "Buy everything", function() Settings().DungeonShopItems = { } end)
+        local Paints = { }
+        table.insert(Paints, SwitchBar(Page, RoomImage(Game, "Shop"), "Buy for me", function() return Settings().DungeonAutoShop and true or false end,
+            function(On) Settings().DungeonAutoShop = On end,
+            function(On)
+                if not On then return Tr("Buys nothing") end
+                local Count = #(Settings().DungeonShopItems or { })
+                return Tr(Count == 0 and "Buys everything it can afford" or "Buys by the numbers, 1 first")
+            end))
+        local Scroll = Scroller(Page, New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 62), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }), 98)
+        for Index, Each in ipairs(Items(Game, false)) do
+            local Name = Each.Item.name
+            local Item, Edge = Card(Scroll, { Name = "ShopItem", LayoutOrder = Index }, "TextButton")
+            local Image = Picture(Item, ItemImage(Game, Each.Id), 44, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0) })
+            local Effect = Label({ Parent = Item, Name = "Effect", Text = DungeonConfig.Effect(Each.Item.description), FontFace = DC.Bold, TextSize = 12, TextWrapped = true, Position = UDim2.new(0, 54, 0, 5), Size = UDim2.new(1, -80, 0, 28) })
+            Label({ Parent = Item, Text = Name, TextSize = 11, TextColor3 = DC.Muted, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 54, 0, 38), Size = UDim2.new(1, -100, 0, 18) })
+            Label({ Parent = Item, Text = tostring(Each.Item.cost or "?"), FontFace = DC.Bold, TextSize = 12, TextColor3 = Gold, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -7, 0, 38), Size = UDim2.new(0, 40, 0, 18) })
+            local Mark = Badge(Item)
+            Item.MouseButton1Click:Connect(function()
+                DungeonConfig.Toggle("DungeonShopItems", Name)
+                Changed()
+            end)
+            table.insert(Paints, function()
+                local List, Active = Settings().DungeonShopItems or { }, Settings().DungeonAutoShop and true or false
+                local At = table.find(List, Name)
+                local Buys = Active and (#List == 0 or At ~= nil)
+                Mark(At and tostring(At) or (Buys and "✓" or nil), Active and Good or DC.Dim, Active)
+                Tween(Item, { BackgroundColor3 = Active and At and GoodFill or RX.Raised })
+                Tween(Edge, { Color = Active and At and Good or DC.Line, Transparency = At and 0.3 or 0.92 })
+                Tween(Image, { ImageTransparency = Buys and 0 or 0.35 })
+                Tween(Effect, { TextColor3 = Buys and DC.Text or DC.Muted })
+            end)
+        end
+        Keep("Shop", Paints)
+    end
+
+    ---- Shrine + Curse rooms: same page, green tick = fine, red X = refuse
+    local function BuildCurses(Page, Game, Spec)
+        Ask(Page, Spec.Question, "Clear red X", function() Settings()[Spec.Key] = { } end)
+        local Paints = { }
+        table.insert(Paints, SwitchBar(Page, RoomImage(Game, Spec.Room), Spec.Switch, Spec.Get, Spec.Put, function(On) return Tr(On and Spec.OnText or Spec.OffText) end))
+        local Scroll = Scroller(Page, New("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, 70), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }), 98)
+        for Index, Each in ipairs(Items(Game, true)) do
+            local Name = Each.Item.name
+            local Item, Edge = Card(Scroll, { Name = "CurseItem", LayoutOrder = Index }, "TextButton")
+            local Image = Picture(Item, ItemImage(Game, Each.Id), 40, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 5, 0.5, 0) })
+            local Effect = Label({ Parent = Item, Name = "Effect", Text = DungeonConfig.Effect(Each.Item.description), FontFace = DC.Bold, TextSize = 12, TextWrapped = true, Position = UDim2.new(0, 48, 0, 4), Size = UDim2.new(1, -70, 1, -8) })
+            local Mark = Badge(Item)
+            Item.MouseButton1Click:Connect(function()
+                DungeonConfig.Toggle(Spec.Key, Name)
+                Changed()
+            end)
+            table.insert(Paints, function()
+                local Active, No = Spec.Get(), table.find(Settings()[Spec.Key] or { }, Name) ~= nil
+                if No then Mark("X", Active and Bad or DC.Dim) else Mark(Active and "✓" or nil, Good, true) end
+                Tween(Item, { BackgroundColor3 = Active and No and BadFill or RX.Raised })
+                Tween(Edge, { Color = Active and No and Bad or DC.Line, Transparency = Active and No and 0.2 or 0.92 })
+                Tween(Image, { ImageTransparency = (No or not Active) and 0.35 or 0 })
+                Tween(Effect, { TextColor3 = (No or not Active) and DC.Muted or DC.Text })
+            end)
+        end
+        Keep(Spec.Tab, Paints)
+    end
+    function DungeonConfig.BuildShrine(Page, Game)
+        BuildCurses(Page, Game, {
+            Tab = "Shrine", Room = "Shrine", Key = "DungeonShrineIgnore", Question = "Tap curses you refuse",
+            Switch = "Take free shrine items", OnText = "Takes it unless it has a red X curse", OffText = "Refuses every shrine",
+            Get = function() return Settings().DungeonShrine == "Accept" end,
+            Put = function(On) Settings().DungeonShrine = On and "Accept" or "Deny" end,
+        })
+    end
+    function DungeonConfig.BuildCurseRooms(Page, Game)
+        BuildCurses(Page, Game, {
+            Tab = "Curses", Room = "Curse", Key = "DungeonCurseIgnore", Question = "Tap curses to avoid",
+            Switch = "Enter curse rooms", OnText = "Avoids only rooms with a red X curse", OffText = "Avoids all, unless it is the only path",
+            Get = function() return DungeonConfig.RoomState("Curse") ~= "Ignore" end,
+            Put = function(On) DungeonConfig.SetRoom("Curse", On and "Normal" or "Ignore") end,
+        })
+    end
+
+    ---- Teams: pick on the left, tap the number on the right, see the units
+    function DungeonConfig.BuildTeams(Page, Game)
+        Ask(Page, "Which team fights?", "Same team for all", function() Settings().DungeonRoomTeams = { } end)
+        local List = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 36), Size = UDim2.new(0, 224, 1, -36) },
+            { New("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local Side = New("Frame", { Parent = Page, BackgroundTransparency = 1, Position = UDim2.new(0, 234, 0, 36), Size = UDim2.new(1, -240, 1, -36) })
+        local Caption = Label({ Parent = Side, Name = "Caption", FontFace = DC.Bold, TextSize = 13, TextColor3 = RX.Text, Position = UDim2.new(0, 2, 0, 48), Size = UDim2.new(1, 0, 0, 18) })
+        local Grid = New("Frame", { Parent = Side, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 72), Size = UDim2.new(1, 0, 1, -72) }, {
+            New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0.5, -4), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+        })
+        local Cards = { }
+        DungeonConfig.Cards = Cards
+        for Order = 1, 6 do Cards[Order] = UnitCard(Grid, Order) end
+
+        local Loop
+        Loop = TrackConnection(game:GetService("RunService").RenderStepped:Connect(function(Delta)
+            if DungeonConfig.Cards ~= Cards then
+                if Loop then Loop:Disconnect() end
+                return
+            end
+            if not (DungeonConfig.Gui and DungeonConfig.Gui.Enabled and DungeonConfig.Tab == "Teams") then return end
+            for _, Each in ipairs(Cards) do
+                if Each.Ready then Each.Ready = false Each.Reveal() end
+                if Each.Model then
+                    if not Each.Dragging and os.clock() >= Each.Resume then Each.Yaw = Each.Yaw + math.rad(25) * Delta end
+                    pcall(Each.Place)
+                end
+            end
+        end))
+
+        local function PickOf(Room)
+            if Room == "Main" then return Settings().DungeonTeam end
+            return (Settings().DungeonRoomTeams or { })[Room]
+        end
+        local Shown
+        local function ShowUnits(Force)
+            local Room = DungeonConfig.TeamRoom
+            local Pick = PickOf(Room)
+            local Use = Pick or Settings().DungeonTeam
+            local Title = Room == "Main" and Tr("Main team") or Tr(Room)
+            local Now = Room .. "|" .. tostring(Use)
+            local Seen = DungeonConfig.Gui and DungeonConfig.Gui.Enabled and DungeonConfig.Tab == "Teams"
+            if Force or (Seen and Shown and Now ~= Shown) then
+                Shown = Now
+                DungeonConfig.ShowModels(Game, Caption, Use)
+            end
+            Caption.Text = Title .. "  >  " .. DungeonConfig.TeamText(Use)
+        end
+
+        local Paints, Choices = { }, { }
+        local Rooms = { "Main" }
+        for _, Name in ipairs(GameData.Rooms) do table.insert(Rooms, Name) end
+        for Index, Name in ipairs(Rooms) do
+            local Main = Name == "Main"
+            local Row, Edge = Card(List, { Name = "TeamRow", LayoutOrder = Index, Size = UDim2.new(1, 0, 0, 43) }, "TextButton")
+            Row:SetAttribute("Room", Name)
+            if not Main then Picture(Row, RoomImage(Game, Name), 28, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0) }) end
+            Label({ Parent = Row, Text = Main and "Main team" or Name, FontFace = DC.Bold, TextSize = Main and 14 or 13, Position = UDim2.new(0, Main and 12 or 42, 0, 0), Size = UDim2.new(0, Main and 94 or 82, 1, 0) })
+            local Value = Label({ Parent = Row, Name = "Value", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0, 90, 1, 0) })
+            Row.MouseButton1Click:Connect(function()
+                DungeonConfig.TeamRoom = Name
+                DungeonConfig.Refresh()
+            end)
+            table.insert(Paints, function()
+                local Pick, On = PickOf(Name), DungeonConfig.TeamRoom == Name
+                Value.Text, Value.TextColor3 = DungeonConfig.TeamText(Pick), (Main or Pick) and Good or DC.Dim
+                Tween(Row, { BackgroundColor3 = On and RX.Lift or RX.Raised })
+                Tween(Edge, { Color = On and RX.Text or DC.Line, Transparency = On and 0.4 or 0.92 })
+            end)
+        end
+        for At = 0, 6 do
+            local Button = New("TextButton", { Parent = Side, Name = "Choice" .. At, AutoButtonColor = false, Text = At == 0 and "" or tostring(At), FontFace = DC.Bold, TextSize = At == 0 and 12 or 16, TextColor3 = DC.Muted, BackgroundColor3 = RX.Raised,
+                Position = At == 0 and UDim2.new() or UDim2.new(0, 116 + (At - 1) * 51, 0, 0), Size = UDim2.fromOffset(At == 0 and 110 or 46, 40) }, { Round(8) })
+            Choices[At] = Button
+            Button.MouseButton1Click:Connect(function()
+                local Room, Pick = DungeonConfig.TeamRoom, At > 0 and "Team " .. At or nil
+                if Room == "Main" then
+                    Settings().DungeonTeam = Pick or "Current"
+                else
+                    local Teams = table.clone(type(Settings().DungeonRoomTeams) == "table" and Settings().DungeonRoomTeams or { })
+                    Teams[Room] = Pick
+                    Settings().DungeonRoomTeams = Teams
+                end
+                Join.LoadedTeam = nil
+                Changed()
+            end)
+        end
+        table.insert(Paints, function()
+            local Pick = PickOf(DungeonConfig.TeamRoom)
+            local Slot = tonumber(type(Pick) == "string" and Pick:match("^Team (%d)$")) or 0
+            Choices[0].Text = Tr(DungeonConfig.TeamRoom == "Main" and "Equipped team" or "Main team")
+            for At = 0, 6 do
+                Tween(Choices[At], { BackgroundColor3 = At == Slot and Good or RX.Raised, TextColor3 = At == Slot and Ink or DC.Muted })
+            end
+            ShowUnits()
+        end)
+        DungeonConfig.SelectTeam = function() ShowUnits(true) end
+        Keep("Teams", Paints)
+    end
+
+    ---- Stop: tap the last floor, tap the hearts
+    function DungeonConfig.BuildStop(Page)
+        Ask(Page, "When to stop?", "Play to the end", function()
+            Settings().DungeonMaxDepth = 20
+            DungeonConfig.SetStopLives(0)
+        end)
+        local Depth = Card(Page, { Position = UDim2.new(0, 0, 0, 36), Size = UDim2.new(1, -6, 0, 182) })
+        Label({ Parent = Depth, Text = "Play up to floor", FontFace = DC.Bold, TextSize = 15, Position = UDim2.new(0, 14, 0, 10), Size = UDim2.new(0.5, 0, 0, 22) })
+        local Value = Label({ Parent = Depth, Name = "Depth", FontFace = DC.Bold, TextSize = 16, TextColor3 = Good, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10), Size = UDim2.new(0.5, -20, 0, 22) })
+        local Holder = New("Frame", { Parent = Depth, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 44), Size = UDim2.new(1, -24, 1, -56) },
+            { New("UIGridLayout", { CellSize = UDim2.new(0.1, -6, 0.5, -3), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local Paints = { }
+        for Floor = 1, 20 do
+            local Button = New("TextButton", { Parent = Holder, Name = "Depth" .. Floor, LayoutOrder = Floor, AutoButtonColor = false, Text = tostring(Floor), FontFace = DC.Bold, TextSize = 15, TextColor3 = DC.Dim, BackgroundColor3 = RX.Bg }, { Round(7) })
+            Button.MouseButton1Click:Connect(function()
+                Settings().DungeonMaxDepth = Floor
+                Changed()
+            end)
+            table.insert(Paints, function()
+                local Max = tonumber(Settings().DungeonMaxDepth) or 20
+                Tween(Button, { BackgroundColor3 = Floor == Max and Good or Floor < Max and GoodFill or RX.Bg, TextColor3 = Floor == Max and Ink or Floor < Max and DC.Text or DC.Dim })
+            end)
+        end
+        local Loss = Card(Page, { Position = UDim2.new(0, 0, 0, 228), Size = UDim2.new(1, -6, 0, 130) })
+        Label({ Parent = Loss, Text = "Losing: stop with how many lives left?", FontFace = DC.Bold, TextSize = 15, Position = UDim2.new(0, 14, 0, 10), Size = UDim2.new(1, -28, 0, 22) })
+        for At, Lives in ipairs({ 0, 4, 3, 2, 1 }) do
+            local Button = New("TextButton", { Parent = Loss, Name = "Lives" .. Lives, AutoButtonColor = false, Text = Lives == 0 and Tr("Never stop") or string.rep("♥", Lives), FontFace = DC.Bold, TextSize = Lives == 0 and 14 or 20, TextColor3 = DC.Dim, BackgroundColor3 = RX.Bg,
+                Position = UDim2.new((At - 1) / 5, 12 - (At - 1) * 3, 0, 46), Size = UDim2.new(0.2, -11, 0, 66) }, { Round(9) })
+            Button.MouseButton1Click:Connect(function()
+                DungeonConfig.SetStopLives(Lives)
+                Changed()
+            end)
+            table.insert(Paints, function()
+                local On = DungeonConfig.StopLives() == Lives
+                local Color = Lives == 0 and Good or Bad
+                Tween(Button, { BackgroundColor3 = On and Color or RX.Bg, TextColor3 = On and (Lives == 0 and Ink or Color3.new(1, 1, 1)) or (Lives == 0 and DC.Muted or Bad) })
+            end)
+        end
+        table.insert(Paints, function()
+            local Max = tonumber(Settings().DungeonMaxDepth) or 20
+            Value.Text = Max >= 20 and Tr("Play to the end") or Tr("Floor") .. " " .. Max
+        end)
+        Keep("Stop", Paints)
+    end
 end
+DungeonConfig.Setup()
 
 ---- ตัวหน้าต่าง (ใช้ร่วมกัน: Dungeon Config / Units Config / Macro Map Configs / Steps) ----
 local Popup = { }
@@ -4960,6 +5451,7 @@ function Popup.BuildSide(State, Tabs)
         Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = RX.Raised }) end)
         Button.MouseButton1Click:Connect(Foot[2])
     end
+    -- a tab may carry a picture and a line with what is set in it
     local List = New("ScrollingFrame", { Parent = Sidebar, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 10, 0, Top), Size = UDim2.new(1, -20, 1, -Top - 10 - (Foot and 42 or 0)),
         ScrollBarThickness = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() },
         { New("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -4979,8 +5471,15 @@ function Popup.BuildSide(State, Tabs)
     end
     for Order, Each in ipairs(Tabs) do
         local Name, Build = Each[1], Each[2]
-        local Row = New("TextButton", { Parent = List, LayoutOrder = Order, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, BackgroundTransparency = 1, Visible = not Single, Size = UDim2.new(1, 0, 0, 34) }, { Round(8) })
-        local Title = Label({ Parent = Row, Text = Name, TextSize = 13, TextColor3 = RX.Text, TextTransparency = 0.45, Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(1, -24, 1, 0) })
+        local Rich = Each.Image ~= nil
+        local Row = New("TextButton", { Parent = List, LayoutOrder = Order, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, BackgroundTransparency = 1, Visible = not Single, Size = UDim2.new(1, 0, 0, Rich and 48 or 34) }, { Round(8) })
+        local Title = Label({ Parent = Row, Text = Each.Title or Name, TextSize = Rich and 14 or 13, TextColor3 = RX.Text, TextTransparency = 0.45,
+            Position = Rich and UDim2.new(0, 42, 0, 5) or UDim2.new(0, 12, 0, 0), Size = Rich and UDim2.new(1, -46, 0, 20) or UDim2.new(1, -24, 1, 0) })
+        if Rich then
+            New("ImageLabel", { Parent = Row, BackgroundTransparency = 1, Image = Each.Image, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(28, 28) })
+            local Note = Label({ Parent = Row, Name = "TabNote", TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 42, 0, 25), Size = UDim2.new(1, -46, 0, 18) })
+            if Each.Note then Each.Note(Note) end
+        end
         Row.MouseEnter:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundTransparency = 0.5 }) end end)
         Row.MouseLeave:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundTransparency = 1 }) end end)
         Row.MouseButton1Click:Connect(function() Popup.Show(State, Name) end)
@@ -5031,22 +5530,38 @@ function Popup.Destroy(State)
 end
 
 ---- Dungeon Config ----
-DungeonConfig.Title, DungeonConfig.Subtitle = "Dungeon", "Run configuration"
+DungeonConfig.Title, DungeonConfig.Subtitle = "Dungeon", "Tap to pick, saves itself"
+DungeonConfig.Width, DungeonConfig.SideWidth = 910, 200
 
 function DungeonConfig.MakeTabs()
     local Game = DCGame()
     if not Game then return nil end
+    -- only a rebuild drops these: closing just hides the window
+    table.clear(DungeonConfig.Renders)
+    table.clear(DungeonConfig.Notes)
+    local function Tab(Name, Title, Image, Build)
+        return { Name, function(Page) Build(Page, Game) end, Title = Title, Image = Image, Note = function(Note)
+            DungeonConfig.Notes[Name] = function()
+                local Text, On = DungeonConfig.Summary(Name)
+                Note.Text, Note.TextColor3 = Text, On and Color3.fromRGB(74, 222, 128) or DC.Dim
+            end
+            DungeonConfig.Notes[Name]()
+        end }
+    end
     return {
-        { "Rooms", function(Page) DungeonConfig.BuildRooms(Page, Game) end },
-        { "Shop", function(Page) DungeonConfig.BuildItems(Page, Game, false) end },
-        { "Curses", function(Page) DungeonConfig.BuildItems(Page, Game, true) end },
-        { "Teams", function(Page) DungeonConfig.BuildTeams(Page, Game) end },
-        { "Run", function(Page) DungeonConfig.BuildRun(Page) end },
+        Tab("Rooms", "Choose path", RoomImage(Game, "Boss"), DungeonConfig.BuildRooms),
+        Tab("Chests", "Open Chest", RoomImage(Game, "Open Chest"), DungeonConfig.BuildChests),
+        Tab("Shop", "Shop", RoomImage(Game, "Shop"), DungeonConfig.BuildShop),
+        Tab("Shrine", "Shrine", RoomImage(Game, "Shrine"), DungeonConfig.BuildShrine),
+        Tab("Curses", "Curse", RoomImage(Game, "Curse"), DungeonConfig.BuildCurseRooms),
+        Tab("Teams", "Team", "rbxassetid://10747373426", DungeonConfig.BuildTeams),
+        Tab("Stop", "When to stop", "rbxassetid://10734951847", DungeonConfig.BuildStop),
     }
 end
 
 function DungeonConfig.OnShow(Name)
     if Name == "Teams" and DungeonConfig.SelectTeam then DungeonConfig.SelectTeam() end
+    DungeonConfig.Refresh()
 end
 
 function DungeonConfig.OnClose()
@@ -5070,71 +5585,67 @@ local DungeonSection = DungeonPage:Section({ Name = "Dungeon", Icon = "skull", S
 Dungeon.Toggle = DungeonSection:Toggle({
     Name = "Auto Dungeon",
     Flag = "AAAutoDungeon",
-    Description = "Uses a dungeon key, picks rooms and plays through the run",
+    Description = "Turn on and it plays by itself. 1 key per run",
     Default = Settings().AutoDungeon,
     Seperator = true,
     Callback = function(Value)
         Settings().AutoDungeon = Value
         SaveSetting()
+        if Value then Dungeon.LastStop, Dungeon.KeysWarned = nil, nil end
         Join.Refresh()
         Dungeon.RefreshMatch()
+        pcall(Dungeon.ShowStatus)
     end
 })
-TeamDropdown(DungeonSection, "DungeonTeam", true)
 DungeonSection:Button({
     Name = "Dungeon Config",
     Callback = function() DungeonConfig.Open() end
 })
-DungeonSection:Label("Rooms, shop items, curses, team per room and stop rules", false)
+DungeonSection:Label("Team, rooms, chests, shop: all in this button", false)
 
-local DungeonRoomSection = DungeonPage:Section({ Name = "Shop & Shrine", Icon = "coins", Side = 2 })
-DungeonRoomSection:Toggle({
-    Name = "Auto Buy in Shop",
-    Flag = "AADungeonAutoShop",
-    Default = Settings().DungeonAutoShop,
-    Callback = function(Value)
-        Settings().DungeonAutoShop = Value
-        SaveSetting()
+local DungeonRunSection = DungeonPage:Section({ Name = "Dungeon Run", Icon = "activity", Side = 2 })
+Dungeon.Status = DungeonRunSection:Status({ Name = "Right now", Rows = Dungeon.StatusOrder, Progress = true })
+Dungeon.StatusLoop()
+
+-- These live in the window now. Website, shared config codes and loader configs keep the same flags.
+function DungeonConfig.RegisterControls()
+    local Page = Library.Controls[#Library.Controls]
+    local function Control(Item, Key, Put)
+        Item.Flag = "AA" .. Key
+        Item.Get = Item.Get or function() return Settings()[Key] end
+        Item.Set = function(Value)
+            Put(Value)
+            DungeonConfig.Changed()
+        end
+        Library.ControlIndex[Item.Flag], Library.SetFlags[Item.Flag] = Item, Item.Set
+        return Item
     end
-})
-DungeonRoomSection:Dropdown({
-    Name = "Shrine Offer",
-    Flag = "AADungeonShrine",
-    Description = "Curses to deny are picked in Dungeon Config",
-    Items = { "Accept", "Deny" },
-    KeepOrder = true,
-    Seperator = false,
-    Default = Settings().DungeonShrine,
-    Callback = function(Value)
-        if type(Value) ~= "string" or Value == "" then return end
-        Settings().DungeonShrine = Value
-        SaveSetting()
+    local Team = Control({ Kind = "dropdown", Name = "Team", Description = "Loads this team before joining (empty slots are skipped)", Options = GameData.Teams }, "DungeonTeam", function(Value)
+        Settings().DungeonTeam = DungeonConfig.Canon(Value, GameData.Teams, "Current")
+        Join.LoadedTeam = nil
+    end)
+    local Auto = Control({ Kind = "toggle", Name = "Auto Buy in Shop", Get = function() return Settings().DungeonAutoShop and true or false end }, "DungeonAutoShop", function(Value)
+        Settings().DungeonAutoShop = Value and true or false
+    end)
+    local Shrine = Control({ Kind = "dropdown", Name = "Shrine Offer", Description = "Curses to deny are picked in Dungeon Config", Options = { "Accept", "Deny" } }, "DungeonShrine", function(Value)
+        Settings().DungeonShrine = DungeonConfig.Canon(Value, { "Accept", "Deny" }, "Deny")
+    end)
+    local Open = Control({ Kind = "toggle", Name = "Auto Open Chests", Get = function() return Settings().DungeonOpenChests and true or false end }, "DungeonOpenChests", function(Value)
+        Settings().DungeonOpenChests = Value and true or false
+    end)
+    local At = Control({ Kind = "dropdown", Name = "Open Chests At Depth", Description = "Chests pile up and are opened at this depth (5 = every chest room). Max Depth below this opens at the last chest room",
+        Options = { "5", "10", "15", "20" }, Get = function() return tostring(Settings().DungeonOpenChestsAt or 5) end }, "DungeonOpenChestsAt", function(Value)
+        if tonumber(Value) then Settings().DungeonOpenChestsAt = tonumber(Value) end
+    end)
+    if Page and Page.Sections[1] then
+        table.insert(Page.Sections[1].Items, 2, Team)
+        table.insert(Page.Sections, { Name = "Shop & Shrine", Icon = "coins", Side = 2, Items = { Auto, Shrine, Open, At } })
     end
-})
-DungeonRoomSection:Toggle({
-    Name = "Auto Open Chests",
-    Flag = "AADungeonOpenChests",
-    Default = Settings().DungeonOpenChests,
-    Seperator = false,
-    Callback = function(Value)
-        Settings().DungeonOpenChests = Value
-        SaveSetting()
-    end
-})
-DungeonRoomSection:Dropdown({
-    Name = "Open Chests At Depth",
-    Flag = "AADungeonOpenChestsAt",
-    Description = "Chests pile up and are opened at this depth (5 = every chest room). Max Depth below this opens at the last chest room",
-    Items = { "5", "10", "15", "20" },
-    KeepOrder = true,
-    Seperator = true,
-    Default = tostring(Settings().DungeonOpenChestsAt or 5),
-    Callback = function(Value)
-        if tonumber(Value) == nil then return end
-        Settings().DungeonOpenChestsAt = tonumber(Value)
-        SaveSetting()
-    end
-})
+    local S = Settings()
+    S.DungeonTeam = DungeonConfig.Canon(S.DungeonTeam, GameData.Teams, "Current")
+    S.DungeonShrine = DungeonConfig.Canon(S.DungeonShrine, { "Accept", "Deny" }, "Deny")
+end
+DungeonConfig.RegisterControls()
 
 ---- ============ Units (วัดสด + decompile GUI ของเกม 2026-10-24) ============ ----
 local UnitRarities = { "Rare", "Epic", "Legendary", "Mythic", "Secret", "Exclusive" }
@@ -7614,45 +8125,57 @@ Match.Buffs = {
 Match.BuffIds = { }
 for _, Buff in ipairs(Match.Buffs) do Match.BuffIds[Buff.Id] = true end
 
-function Match.IsBuffUnit(Id, Info)
-    return type(Info) == "table" and not tonumber(Info.farm_amount)
-        and (Match.BuffIds[Id] == true or Info._show_as_buff_unit == true or Info._NO_ATTACKS_UNIT == true)
-end
-
+-- Buff units switched on in Unit Config. Auto: lowest level that is affordable. My order: the highest in the list.
 function Match.BuffUpgradePick(Game, Wave, Money)
-    local Pick, PickCost, PickLevel
+    local Order = Hologram.UpgradeManual() and Hologram.UnitOrder("Upgrade", Hologram.Team()) or nil
+    local Pick, PickCost, PickLevel, PickRank
     for Model in pairs(Macro.OwnUnits()) do
         local Stats = Model._stats
         local Id, Level = Stats.id.Value, Stats.upgrade.Value
         local Max = Stats:FindFirstChild("max_upgrade")
-        if table.find(Settings().BuffUpgradeUnits or { }, Id) and Match.IsBuffUnit(Id, Game.Units[Id])
-            and Max and Level < Max.Value and Hologram.WaveOk(Hologram.SlotOf(Id), "UpgradeWave", Wave) then
+        local Info = Game.Units[Id]
+        if Hologram.UpgradeSet(Id) == true and Info and Hologram.IsSupport(Id, Info)
+            and Max and Level < Max.Value and not Hologram.AtLimit(Model) and Hologram.WaveOk(Hologram.SlotOf(Id), "UpgradeWave", Wave) then
             local Cost = Macro.UpgradeCost(Game, Model)
-            if Cost and Cost > 0 and Cost <= Money
-                and (not Pick or Level < PickLevel or (Level == PickLevel and Cost < PickCost)) then
-                Pick, PickCost, PickLevel = Model, Cost, Level
+            local Rank = Order and (table.find(Order, Id) or #Order + 1) or 0
+            if Cost and Cost > 0 and (Order or Cost <= Money)
+                and (not Pick or Rank < PickRank or (Rank == PickRank and (Level < PickLevel or (Level == PickLevel and Cost < PickCost)))) then
+                Pick, PickCost, PickLevel, PickRank = Model, Cost, Level, Rank
             end
         end
     end
+    if not Pick or PickCost > Money then return nil end
     return Pick, PickCost
 end
 
+-- Only buff / support units ever store true: everything else upgrades without being switched on.
+function Match.AnyUpgradeOn()
+    for _, On in pairs(type(Settings().UnitUpgrade) == "table" and Settings().UnitUpgrade or { }) do
+        if On == true then return true end
+    end
+    return false
+end
+
 function Match.BuffUpgradeTick()
-    if IsLobby or not OneClick.Settings().AutoUpgradeBuff or OneClick.Settings().MacroPlay or Macro.Finished() then return end
+    if IsLobby or not Match.AnyUpgradeOn() or OneClick.Settings().MacroPlay or Macro.Finished() then return end
+    -- Auto Placement / Auto Play is still placing units: they get the money first.
+    if (Match.PlaceHold or 0) > os.clock() then return end
+    -- With a custom order the main upgrade loop spends the money, buff units included.
+    if Hologram.UpgradeManual() and Hologram.MainUpgrades() then return end
     local Game = Macro.Game()
     if not Game then return end
     local Pick = Match.BuffUpgradePick(Game, Macro.Wave(), Macro.Money())
     if not Pick then return end
     local Before, Start = Pick._stats.upgrade.Value, os.clock()
-    Join.Invoke("upgrade_unit_ingame", Pick)
+    if not Hologram.SendUpgrade(Pick) then return end
     while Pick.Parent and Pick._stats.upgrade.Value == Before and os.clock() - Start < 1
         and getgenv().ValkyrieSession == SessionToken do task.wait(0.05) end
 end
 
 function Match.RefreshBuffUpgrade()
-    if IsLobby or Match.BuffUpgradeThread or not Settings().AutoUpgradeBuff then return end
+    if IsLobby or Match.BuffUpgradeThread or not Match.AnyUpgradeOn() then return end
     Match.BuffUpgradeThread = task.spawn(function()
-        while Settings().AutoUpgradeBuff and getgenv().ValkyrieSession == SessionToken do
+        while Match.AnyUpgradeOn() and getgenv().ValkyrieSession == SessionToken do
             local Ok, Err = pcall(Match.BuffUpgradeTick)
             if not Ok then warn("[Valkyrie] Buff Upgrade:", Err) end
             task.wait(0.5)
@@ -7668,6 +8191,15 @@ end
 function Match.BuffOn() return Settings().AutoCommander or Settings().AutoWindsong or Settings().AutoLeafa end
 
 function Match.BuffEnabled(Buff) return Settings()[Buff.Key] and not Match.EventPlaying end
+
+-- A buff unit with its Auto Buff on is placed only up to the chain size (4).
+function Match.ChainCapped(Id)
+    if not Match.BuffIds[Id] then return false end
+    for _, Buff in ipairs(Match.Buffs) do
+        if Buff.Id == Id then return Match.BuffEnabled(Buff) and true or false end
+    end
+    return false
+end
 
 Match.Chain = { Duration = 30, Offset = 4.5, Size = 4 }
 
@@ -7716,7 +8248,9 @@ function Match.ChainCast(Id)
         end
     end
     if #Units == 0 then return "No unit placed" end
-    local Group = #Units >= Match.Chain.Size and Match.ChainGroup(Units)
+    -- Buff only once the full chain (4) is on the field; a partial chain wastes the cooldowns.
+    if #Units < Match.Chain.Size then return "Waiting for " .. Match.Chain.Size .. " placed (" .. #Units .. "/" .. Match.Chain.Size .. ")" end
+    local Group = Match.ChainGroup(Units)
     local List = Group or Units
     for _, Each in ipairs(List) do
         Each.Cast = Each.Stats.last_active_cast.Value
@@ -8012,7 +8546,7 @@ function Match.RefreshAbility()
                     local Ready = Stats:FindFirstChild("active_attack_cooldown") and Stats:FindFirstChild("last_active_cast")
                         and Stats.active_attack_cooldown.Value - (Now - Stats.last_active_cast.Value) <= 0
                         and not (Stats:FindFirstChild("active_queued_or_using") and Stats.active_queued_or_using.Value)
-                    local Rule = Slot and Hologram.Rule(Slot)
+                    local Rule = Slot and Hologram.Rule(Slot, Team)
                     local ByWave = Rule and Rule.Skill == "Wave"
                     if not (Rule and Rule.Skill == "Off") and Ready and not Rotating[Id] and os.clock() - (Cast[Model] or 0) > 1.5
                         and (ByWave or (type(Cfg) == "table" and Cfg.On and Cfg.When and Cfg.When ~= "No ability")) then
@@ -8191,7 +8725,7 @@ do
     OrderSection:Toggle({
         Name = "Focus Farming",
         Flag = "AAFocusFarming",
-        Description = "Upgrades money units first until they are maxed, then attackers. Off is attackers first",
+        Description = "Upgrades money units first until they are maxed, then attackers. Off is attackers first. Not used when Upgrade Priority is My order",
         Default = Settings().FocusFarming ~= false,
         Seperator = false,
         Callback = function(Value)
@@ -8201,20 +8735,6 @@ do
         end
     })
     OrderSection:Label("Used by Auto Placement, Quick Auto Play and Hologram Auto Play", true)
-    Match.BuffUpgradeConfig = UnitsConfig.Make("Buff Unit Config", "Pick the buff units to upgrade. Nothing picked means no buff units are upgraded", "BuffUpgradeUnits", Match.IsBuffUnit)
-    local BuffSection = SettingsPage:Section({ Name = "Buff Upgrade", Icon = "trending-up", Side = 2 })
-    BuffSection:Toggle({
-        Name = "Auto Upgrade Buff Units",
-        Flag = "AAAutoUpgradeBuff",
-        Description = "Upgrades only the selected buff units already placed, lowest upgrade first. Pauses during Macro playback",
-        Default = Settings().AutoUpgradeBuff,
-        Callback = function(Value)
-            Settings().AutoUpgradeBuff = Value
-            SaveSetting()
-            Match.RefreshBuffUpgrade()
-        end
-    })
-    BuffSection:Button({ Name = "Buff Unit Config", Callback = function() Match.BuffUpgradeConfig.Open() end })
 end
 
 ---- แท็บ Ability: ตั้งสกิลต่อ slot ทีม (ผู้ใช้ 2026-10-30) ----
@@ -9056,7 +9576,8 @@ return function(Job)
     for Index, Kind in ipairs(Job.Kinds) do
         local Probe = Instance.new("Part")
         Probe.Shape, Probe.Anchored, Probe.CanCollide, Probe.CanQuery, Probe.CanTouch, Probe.Transparency = Enum.PartType.Cylinder, true, false, false, true, 1
-        Probe.Size = Vector3.new(2.66, Kind.Mine * 2, Kind.Mine * 2)
+        local Edge = math.min(Kind.Mine, 1)
+        Probe.Size = Vector3.new(2.66, Edge * 2, Edge * 2)
         Probe.Parent = workspace
         Probes[Index], Links[Index] = Probe, Probe.Touched:Connect(function() end)
     end
@@ -9414,11 +9935,11 @@ function Event.StackSpots(Anchor, CopyRange)
         for _, List in ipairs(Pool) do
             for _, Point in ipairs(List) do
                 local Gap = Vector2.new(Point.X - At.X, Point.Z - At.Z).Magnitude
-                if Gap >= 3 and Gap <= Reach then table.insert(Candidates, { At = Point, Ring = Gap }) end
+                if Gap >= Hologram.UnitGap and Gap <= Reach then table.insert(Candidates, { At = Point, Ring = Gap }) end
             end
         end
     else
-        for _, Ring in ipairs({ 3, 4.5, 6, 8, 10 }) do
+        for _, Ring in ipairs({ Hologram.UnitGap, 3, 4.5, 6, 8, 10 }) do
             if Ring <= Reach then
                 for Index = 0, 7 do
                     local Angle = math.rad(Index * 45 + Ring * 10)
@@ -9438,7 +9959,7 @@ function Event.StackSpots(Anchor, CopyRange)
         local Key = math.floor(Each.At.X) .. "," .. math.floor(Each.At.Z)
         local Clear = (Event.BadSpots[Key] or 0) <= os.clock()
         for _, Other in ipairs(Others) do
-            if Clear and Vector2.new(Other.X - Each.At.X, Other.Z - Each.At.Z).Magnitude < 3 then Clear = false end
+            if Clear and Vector2.new(Other.X - Each.At.X, Other.Z - Each.At.Z).Magnitude < Hologram.UnitGap then Clear = false end
         end
         if Clear then table.insert(List, { At = Each.At, Key = Key, Score = Event.Coverage(Each.At, CopyRange) - Each.Ring * 0.2 }) end
     end
@@ -9929,7 +10450,7 @@ function Event.BuffSpots(Game, Id, Range, Strict)
     end
     local Seen, List = { }, { }
     for _, Center in ipairs(Centers) do
-        for _, Ring in ipairs({ 3, 5, 8 }) do
+        for _, Ring in ipairs({ Hologram.UnitGap, 3, 5, 8 }) do
             for Index = 0, 7 do
                 local Angle = math.rad(Index * 45 + Ring * 10)
                 local At = Center + Vector3.new(math.cos(Angle) * Ring, 0, math.sin(Angle) * Ring)
@@ -10403,13 +10924,227 @@ function Event.CachedLanes(World)
     return #Lanes > 0 and Lanes or nil
 end
 
-function Event.ZoneSpot(Id)
-    local Pct, Size = Event.ZoneConfig(Event.ZoneKind(Id))
+---- Hybrid / buff groups ----
+-- Hybrids stand on ground and hill, so copies searched from the circle centre split between both and across the
+-- road. The first copy picks one kind with room for the group, the rest grow from that group on the same kind.
+Event.GroupTight = 6 -- studs between the two farthest copies of a group that counts as packed
+
+function Event.IsGrouped(Id)
+    return Match.BuffIds[Id] == true or Hologram.IsAir(Id)
+end
+
+-- A planned spot as a taken footprint at its own height (a hill beside reserved ground stays free).
+function Event.GroupTaken(At)
+    return { Vector2.new(At.X, At.Z), 1.865, At.Y + 1.33, 1.33 }
+end
+
+-- Spots planned for other groups, so units placed in between do not take them.
+function Event.GroupKeep(Id)
+    local List = { }
+    for Other, Plan in pairs(Event.ZoneGroups or { }) do
+        local Pct, Size = Event.ZoneConfig(Plan.Zone)
+        if Other ~= Id and Plan.Pct == Pct and Plan.Size == Size then
+            for _, At in ipairs(Plan.Spots) do table.insert(List, Event.GroupTaken(At)) end
+        end
+    end
+    return List
+end
+
+-- Next spot for a group: nearest to the middle of its copies, on their kind, inside the circle.
+function Event.GroupNext(Id, Kind, Points, Circle, Reach, Keep)
+    local X, Z = 0, 0
+    for _, At in ipairs(Points) do X, Z = X + At.X / #Points, Z + At.Z / #Points end
+    local Center = Circle.Center
+    local Radius = Vector2.new(X - Center.X, Z - Center.Z).Magnitude + Circle.Radius
+    if Reach then Radius = math.min(Radius, Reach) end
+    local Area = { Center = Center, Radius = Circle.Radius, Group = Points, Reach = Reach, Keep = Keep }
+    local At = Hologram.Find(X, Z, Id, Radius, nil, Kind, true, Area)
+    if At and Hologram.InArea(At.Position, Circle) then return At end
+end
+
+function Event.GroupSpread(Points)
+    local Spread = 0
+    for I = 1, #Points do
+        for J = I + 1, #Points do
+            Spread = math.max(Spread, Vector2.new(Points[I].X - Points[J].X, Points[I].Z - Points[J].Z).Magnitude)
+        end
+    end
+    return Spread
+end
+
+-- First copy: try seeds outward from the centre until the whole group fits packed, else keep the fullest and tightest.
+function Event.GroupPlan(Id, Need, Circle, Reach)
+    local Center, Blocked, Best, First = Circle.Center, { }, nil, nil
+    local Started = os.clock()
+    for Try = 1, 6 do
+        local Only = nil
+        if Try == 2 then Only = First == "hill" and "ground" or "hill" end -- always give the other kind one chance
+        local Keep = Event.GroupKeep(Id)
+        for _, Each in ipairs(Blocked) do table.insert(Keep, Each) end
+        local Seed = Hologram.Find(Center.X, Center.Z, Id, Circle.Radius, nil, Only, true, { Center = Center, Radius = Circle.Radius, Keep = Keep })
+        if Seed and Hologram.InArea(Seed.Position, Circle) then
+            local Kind = Only or Hologram.StandsAt(Seed.Position) or "ground"
+            First = First or Kind
+            local Spots = { Seed.Position }
+            while #Spots < Need do
+                local Used = Event.GroupKeep(Id)
+                for _, At in ipairs(Spots) do table.insert(Used, Event.GroupTaken(At)) end
+                local At = Event.GroupNext(Id, Kind, Spots, Circle, Reach, Used)
+                if not At then break end
+                table.insert(Spots, At.Position)
+            end
+            local Plan = { At = Seed, Kind = Kind, Spots = Spots, Spread = Event.GroupSpread(Spots) }
+            if #Spots >= Need and Plan.Spread <= Event.GroupTight then return Plan end
+            if not Best or #Spots > #Best.Spots or (#Spots == #Best.Spots and Plan.Spread < Best.Spread) then Best = Plan end
+            table.insert(Blocked, { Vector2.new(Seed.Position.X, Seed.Position.Z), 2, nil, nil, true })
+        elseif Try ~= 2 then
+            break
+        end
+        if getgenv().ValkyrieSession ~= SessionToken or (Best and os.clock() - Started > 4) then break end
+    end
+    return Best
+end
+
+function Event.GroupSpot(Id, Left, Range, Zone, Pct, Circle)
+    local Placed, Votes = { }, { ground = 0, hill = 0 }
+    for Model in pairs(Hologram.PlacedUnits()) do
+        if Model._stats.id.Value == Id then
+            local Box = Model:FindFirstChild("_hitbox")
+            if Box then
+                local Kind = Hologram.StandsOn(Model)
+                if Kind then Votes[Kind] = Votes[Kind] + 1 end
+                local At = Box.Position
+                table.insert(Placed, { Kind = Kind, At = Vector3.new(At.X, At.Y - Box.Size.X / 2, At.Z) })
+            end
+        end
+    end
+    -- A chain only works while every buff unit stands inside the range of the others.
+    local Reach = Match.BuffIds[Id] and math.max((tonumber(Range) or 15) - 0.5, Hologram.UnitGap) or nil
+    Event.ZoneGroups = Event.ZoneGroups or { }
+    if #Placed == 0 then
+        local Need = math.max(1, math.min(Left or 6, 6)) -- Left is already 4 for a buff unit with Auto Buff on
+        Event.ZoneGroups[Id] = nil
+        local Plan = Event.GroupPlan(Id, Need, Circle, Reach)
+        if not Plan then return nil end
+        Plan.Zone, Plan.Pct, Plan.Size = Zone, Pct, Circle.Radius
+        Event.ZoneGroups[Id] = Plan
+        return Plan.At
+    end
+    local Kind = Votes.hill > Votes.ground and "hill" or "ground"
+    if Votes.hill + Votes.ground == 0 and Event.ZoneGroups[Id] then Kind = Event.ZoneGroups[Id].Kind end
+    local Points = { }
+    for _, Each in ipairs(Placed) do
+        if Each.Kind == Kind or not Each.Kind then table.insert(Points, Each.At) end
+    end
+    return Event.GroupNext(Id, Kind, Points, Circle, Reach, Event.GroupKeep(Id))
+end
+
+function Event.ZoneSpot(Id, Left, Range)
+    local Zone = Event.ZoneKind(Id)
+    local Pct, Size = Event.ZoneConfig(Zone)
     local Center = Event.PathAt(Pct)
     if not Center then return nil end
     local Area = { Center = Center, Radius = Size }
+    if Event.IsGrouped(Id) then return Event.GroupSpot(Id, Left, Range, Zone, Pct, Area) end
+    Area.Keep = Event.GroupKeep(Id)
     local At = Hologram.Find(Center.X, Center.Z, Id, Size, nil, nil, true, Area)
     if At and Hologram.InArea(At.Position, Area) then return At end
+end
+
+---- Air circle warning: it slides freely, and turns red when no spot inside fits an Air unit ----
+-- Hill units need a hill, so the most demanding one in the team decides. A team without one uses any hill unit.
+function Event.AirUnit()
+    local Units = require(ReplicatedStorage.src.Data.Units)
+    local Hill, Hybrid
+    for _, Unit in pairs(Hologram.Team()) do
+        local Info = Units[Unit.Id]
+        if type(Info) == "table" and not tonumber(Info.farm_amount) then
+            if Info.hybrid_placement then
+                Hybrid = Hybrid or Unit.Id
+            elseif Info.hill_unit then
+                local Wide, Best = tonumber(Info.override_hitbox_radius) or 0, Hill and tonumber(Units[Hill].override_hitbox_radius) or 0
+                if not Hill or Wide > Best or (Wide == Best and Unit.Id < Hill) then Hill = Unit.Id end
+            end
+        end
+    end
+    return Hill or Hybrid or select(2, Event.MapIds())
+end
+
+-- In the match: the same search as placement, without the units already on the field. nil = cannot tell yet.
+function Event.AirScan(Id, Pct, Size)
+    local Center = Event.PathAt(Pct)
+    if not Center then return nil end
+    local Ok, Core = pcall(function() return require(ReplicatedStorage.src.Loader).load_core_service(script, "PlacementCore") end)
+    if not Ok or type(Core) ~= "table" or not Core._initialized then return nil end
+    local Area = { Center = Center, Radius = Size }
+    local At = Hologram.Find(Center.X, Center.Z, Id, Size, true, nil, true, Area)
+    if getgenv().ValkyrieSession ~= SessionToken then return nil end
+    return At ~= nil and Hologram.InArea(At.Position, Area)
+end
+
+-- Lobby or another map: the packed points of that map on its saved path. nil = no data, so no warning.
+function Event.AirEstimate(World, Id, Pct, Size)
+    local Lanes = World and Event.CachedLanes(World)
+    if not Lanes then return nil end
+    Event.AirPacks = Event.AirPacks or { }
+    local Data = Event.AirPacks[World]
+    if Data == nil then
+        Data = false
+        pcall(function()
+            local Map = require(ReplicatedStorage.src.Data.Worlds)[World].map
+            for Label, Text in pairs(Event.MapPack) do
+                if Label:sub(1, #Map + 1) == Map .. "_" and tonumber(Label:sub(#Map + 2)) then Data = Event.MapUnpack(Text) break end
+            end
+        end)
+        Event.AirPacks[World] = Data
+    end
+    if not Data then return nil end
+    local Center = Event.PathPoint(Lanes[1], Pct)
+    if not Center then return nil end
+    local Info = require(ReplicatedStorage.src.Data.Units)[Id] or { }
+    local Reach = Size - (tonumber(Info.override_hitbox_radius) or 1.865)
+    if Reach < 0 then return false end
+    for _, List in ipairs(Info.hybrid_placement and { Data.Hill, Data.Ground } or { Data.Hill }) do
+        for _, At in ipairs(List) do
+            if (At[1] - Center.X) ^ 2 + (At[3] - Center.Z) ^ 2 <= Reach * Reach then return true end
+        end
+    end
+    return false
+end
+
+function Event.AirRefresh()
+    pcall(Event.DrawZones)
+    for _, Render in pairs(Event.HoloConfig and Event.HoloConfig.Renders or { }) do pcall(Render) end
+end
+
+-- true = has a spot, false = red warning, nil = still checking / unknown. Never yields: UI code calls it on every drag step.
+function Event.AirSpot(World)
+    local Pct, Size = Event.ZoneConfig("Air")
+    local Ok, Id = pcall(Event.AirUnit)
+    if not Ok or not Id then return nil end
+    if IsLobby or (World and World ~= Hologram.HereWorld()) then return Event.AirEstimate(World, Id, Pct, Size) end
+    local Key = Id .. "|" .. Pct .. "|" .. Size
+    Event.AirSeen = Event.AirSeen or { }
+    if Event.AirSeen[Key] ~= nil then return Event.AirSeen[Key] end
+    Event.AirWanted = { Key = Key, Id = Id, Pct = Pct, Size = Size }
+    if Event.AirBusy then return nil end
+    Event.AirBusy = true
+    task.spawn(function()
+        pcall(function()
+            task.wait() -- let the caller finish drawing first
+            while Event.AirWanted and getgenv().ValkyrieSession == SessionToken do
+                local Job = Event.AirWanted
+                Event.AirWanted = nil
+                local Found = Event.AirScan(Job.Id, Job.Pct, Job.Size)
+                if Found ~= nil then
+                    Event.AirSeen[Job.Key] = Found
+                    Event.AirRefresh()
+                end
+            end
+        end)
+        Event.AirBusy = false
+    end)
+    return nil
 end
 
 Event.ZoneSegments = 72
@@ -10443,6 +11178,7 @@ function Event.DrawZones()
     end
     for Order, Zone in ipairs(Event.Zones) do
         local Pct, Size = Event.ZoneConfig(Zone.Name)
+        local NoSpot = Zone.Name == "Air" and Event.AirSpot() == false
         local Center = Event.PathAt(Pct)
         local Set = Event.ZoneParts[Zone.Name]
         if not Set then
@@ -10460,7 +11196,7 @@ function Event.DrawZones()
                 Set.Ring[Index] = Segment
             end
             local Board = Instance.new("BillboardGui")
-            Board.AlwaysOnTop, Board.LightInfluence, Board.Size = true, 0, UDim2.fromOffset(150, 44)
+            Board.AlwaysOnTop, Board.LightInfluence, Board.Size = true, 0, UDim2.fromOffset(260, 44)
             Board.StudsOffset = Vector3.new(0, 4, 0)
             Board.Parent = Set.Core
             local Title = Instance.new("TextLabel")
@@ -10494,8 +11230,16 @@ function Event.DrawZones()
                 Segment.Size = Vector3.new(Length, 0.12, 0.35)
                 Segment.CFrame = CFrame.lookAt(At, At + Vector3.new(-math.sin(Angle), 0, math.cos(Angle))) * CFrame.Angles(0, math.rad(90), 0)
             end
+            local Color = NoSpot and DC.Danger or Zone.Color
+            if Set.Painted ~= Color then
+                Set.Painted = Color
+                Set.Disc.Color, Set.Core.Color, Set.Title.TextColor3 = Color, Color, Color
+                for _, Segment in ipairs(Set.Ring) do Segment.Color = Color end
+                Set.Info.TextColor3 = NoSpot and DC.Danger or Color3.fromRGB(235, 235, 235)
+            end
             Set.Title.Text = string.upper(Zone.Name)
-            Set.Info.Text = string.format("%d%%  ·  %d studs  ·  %d units", Pct, Size, Counts[Zone.Name] or 0)
+            Set.Info.Text = NoSpot and Library.Tr("No spot to place Air in this circle")
+                or string.format("%d%%  ·  %d studs  ·  %d units", Pct, Size, Counts[Zone.Name] or 0)
         end
     end
 end
@@ -10630,7 +11374,7 @@ function Event.QuickBuffSpots(Game, Id, Range)
     local Centers = #Mates > 0 and Mates or Hosts
     local Budget = os.clock()
     for _, Center in ipairs(Centers) do
-        for _, Ring in ipairs({ 2.5, 4, 6, 8 }) do
+        for _, Ring in ipairs({ Hologram.UnitGap, 3, 4, 6, 8 }) do
             for Index = 0, 5 do
                 if #Out >= 3 then return Out end
                 if os.clock() - Budget > 0.008 then task.wait() Budget = os.clock() end
@@ -10731,7 +11475,7 @@ end
 
 Event.FastChallenges = { fast_enemies = true, godspeed_enemies = true }
 function Event.QuickPlace(Game)
-    local Team, Own = Hologram.Team(), Macro.OwnUnits()
+    local Team, Own = Hologram.Team(), Hologram.PlacedUnits()
     local Counts = { }
     for Model in pairs(Own) do
         local Uuid = tostring(Model._stats.uuid.Value)
@@ -10746,8 +11490,12 @@ function Event.QuickPlace(Game)
             if Level and Model._stats.upgrade.Value >= Level then NeedAir = false break end
         end
     end
-    local Next
+    local Next, Hold, HoldRank
     local Wave = Macro.Wave()
+    Hologram.MigrateRules(Team)
+    -- My order: exactly the list. Money first, air first and the buff wait only shape Auto.
+    local Custom = Hologram.PlaceCustom()
+    local Ranks = Custom and Hologram.PlaceRanks(Team) or { }
     local MoneyFirst = not (type(Game.Level) == "table" and Event.FastChallenges[Game.Level._challenge])
     for Slot, Unit in pairs(Team) do
         local Info, Uuid = Game.Units[Unit.Id], tostring(Unit.Uuid)
@@ -10755,26 +11503,44 @@ function Event.QuickPlace(Game)
         local Count = Counts[Uuid] or 0
         local Buff = Event.QuickBuff(Unit.Id)
         if Buff then Cap = math.min(Cap, Match.Chain.Size) end
+        -- A unit retrying after a failed spot still holds upgrades until it has failed 3 times in a row.
+        if Info and Count < Cap and (Event.QuickWait[Uuid] or 0) > os.clock() and (Event.QuickFails[Uuid] or 0) < 3
+            and Hologram.WaveOk(Slot, "PlaceWave", Wave) then
+            Hold = true
+            HoldRank = math.min(HoldRank or math.huge, Ranks[Unit.Id] or math.huge)
+        end
         if Info and Count < Cap and (Event.QuickWait[Uuid] or 0) <= os.clock() and Hologram.WaveOk(Slot, "PlaceWave", Wave)
-            and not (Buff and not Event.QuickBuffReady(Game, Team, Own, Unit.Id)) then
+            and not (Buff and not Custom and not Event.QuickBuffReady(Game, Team, Own, Unit.Id)) then
             local Cost = math.max(tonumber(Info.cost) or 0, Hologram.Poor[Unit.Uuid] or 0)
             local Air = NeedAir and Event.AirLevel(Info) == 0
-            local Rank = tonumber(Hologram.Rule(Slot).Order) or 99
+            local Rank = Ranks[Unit.Id] or math.huge
             local Lead = (tonumber(Info.farm_amount) ~= nil) == MoneyFirst
             local Chain = Buff and Count > 0
             local Speed = (tonumber(Info.damage) or 0) > 0 and tonumber(Info.attack_cooldown) or math.huge
-            local Better
-            if Next and not MoneyFirst and Speed ~= Next.Speed then
-                Better = Speed < Next.Speed
+            local Take
+            if not Next then
+                Take = true
+            elseif Custom then
+                Take = Rank < Next.Rank or (Rank == Next.Rank and Count < Next.Count)
+            elseif Air ~= Next.Air then
+                Take = Air
+            elseif Lead ~= Next.Lead then
+                Take = Lead
+            elseif Chain ~= Next.Chain then
+                Take = Chain
+            elseif not MoneyFirst and Speed ~= Next.Speed then
+                Take = Speed < Next.Speed
             else
-                Better = Count < (Next and Next.Count or 0) or (Next and Count == Next.Count and (Rank < Next.Rank or (Rank == Next.Rank and Cost < Next.Cost)))
+                Take = Count < Next.Count or (Count == Next.Count and Cost < Next.Cost)
             end
-            if not Next or (Air and not Next.Air) or (Air == Next.Air and ((Lead and not Next.Lead) or (Lead == Next.Lead and ((Chain and not Next.Chain) or (Chain == Next.Chain and Better))))) then
-                Next = { Unit = Unit, Info = Info, Uuid = Uuid, Count = Count, Cost = Cost, Air = Air, Rank = Rank, Lead = Lead, Chain = Chain, Speed = Speed, Buff = Buff }
+            if Take then
+                Next = { Unit = Unit, Info = Info, Uuid = Uuid, Count = Count, Cap = Cap, Cost = Cost, Air = Air, Rank = Rank, Lead = Lead, Chain = Chain, Speed = Speed, Buff = Buff }
             end
         end
     end
-    if not Next then return false end
+    if not Next then return Hold == true end
+    -- a higher unit is retrying its spot: the lower one waits
+    if Custom and HoldRank and HoldRank < Next.Rank then return true end
     if Macro.Money() < Next.Cost then return true, Next.Cost end
     local Id, Info = Next.Unit.Id, Next.Info
     local Range = tonumber(Info.range or (Info.upgrade and Info.upgrade[1] and Info.upgrade[1].range)) or 15
@@ -10782,7 +11548,7 @@ function Event.QuickPlace(Game)
     local Done = false
     local Spots
     if OneClick.Settings().HoloAutoPlay then
-        Spots = { Event.ZoneSpot(Id) }
+        Spots = { Event.ZoneSpot(Id, Next.Cap - Next.Count, Range) }
     elseif Next.Buff then
         Spots = Event.QuickBuffSpots(Game, Id, Range)
         if #Spots == 0 and Next.Count == 0 then Spots = Event.FreeSpots(Id, Range, 2) end
@@ -10796,7 +11562,7 @@ function Event.QuickPlace(Game)
         Join.Invoke("spawn_unit", Next.Unit.Uuid, At)
         local Start = os.clock()
         while not Done and os.clock() - Start < 2 do
-            for Model in pairs(Macro.OwnUnits()) do
+            for Model in pairs(Hologram.PlacedUnits()) do
                 if not Own[Model] and tostring(Model._stats.uuid.Value) == Next.Uuid then Done = true break end
             end
             if not Done then task.wait(0.1) end
@@ -10828,7 +11594,9 @@ function Event.QuickPlace(Game)
         if not Event.ZoneFull[Next.Uuid] then
             Event.ZoneFull[Next.Uuid] = true
             local Kind = Event.ZoneKind(Id)
-            pcall(function() Library:Notify("Hologram Auto Play", Library.Tr("No room in the " .. Kind .. " circle for") .. " " .. Macro.UnitName(Id) .. ". " .. Library.Tr("Make the circle bigger or move it"), nil, 6) end)
+            local Why = Library.Tr("No room in the " .. Kind .. " circle for")
+            if Kind == "Air" and Event.AirScan(Id, Event.ZoneConfig(Kind)) == false then Why = Library.Tr("No spot to place Air in this circle") .. ":" end
+            pcall(function() Library:Notify("Hologram Auto Play", Why .. " " .. Macro.UnitName(Id) .. ". " .. Library.Tr("Make the circle bigger or move it"), nil, 6) end)
         end
     end
     return true, Reserve
@@ -10853,10 +11621,12 @@ function Event.AutoLoop()
                 end
                 Event.LearnMap()
                 Event.ShowStatus(Event.Learning and not Event.Map and "Learning map" or "Playing")
-                local Placing, Reserve = Event.QuickPlace(Game)
-                local Spare = Placing and Macro.Money() - (Reserve or 0)
-                if not Placing or Spare > 0 then
-                    Hologram.UpgradeStep(Game, Event.QuickPoints, Macro.Wave(), OneClick.Settings().FocusFarming ~= false, Placing and Spare or nil)
+                -- Place every unit first, upgrade after (ผู้ใช้ 2026-11-21): no spare-money upgrades while a unit
+                -- is still waiting to be placed. Units on a no-spot cooldown drop out of QuickPlace, so they don't block.
+                local Placing = Event.QuickPlace(Game)
+                if Placing then Match.PlaceHold = os.clock() + 1.5 end
+                if not Placing then
+                    Hologram.UpgradeStep(Game, Event.QuickPoints, Macro.Wave(), OneClick.Settings().FocusFarming ~= false)
                 end
             end)
             if not Ok then warn("[Valkyrie] Quick Auto Play:", Err) end
@@ -10909,6 +11679,7 @@ function Event.FusionTick()
         end
         local A, B = Best[Pair[1]], Best[Pair[2]]
         if A and B then
+            local NoUpgrade = Hologram.UpgradeSet(Pair[1]) == false or Hologram.UpgradeSet(Pair[2]) == false
             local function Unlocked(Model) return tostring(Model._stats.active_attack.Value):find("^vegito_fusion") ~= nil end
             if Unlocked(A) and Unlocked(B) then
                 local Stats = A._stats
@@ -10918,16 +11689,18 @@ function Event.FusionTick()
                     Event.FusionStatus = "Fusing " .. Pair.Name
                     task.spawn(Join.Invoke, "use_active_attack", A)
                 end
-            elseif Settings().VegitoUpgrade then
+            elseif Settings().VegitoUpgrade and not NoUpgrade then
                 local Low = A._stats.upgrade.Value <= B._stats.upgrade.Value and A or B
                 if Unlocked(Low) then Low = Low == A and B or A end
                 local Stats = Low._stats
                 local Step = Units[Stats.id.Value] and Units[Stats.id.Value].upgrade and Units[Stats.id.Value].upgrade[Stats.upgrade.Value + 1]
                 local Cost = Step and (tonumber(Step.cost) or 0) * (Stats.upgrade_cost_multiplier.Value or 1)
                 Event.FusionStatus = ("%s: upgrading %s to %d"):format(Pair.Name, Macro.UnitName(Stats.id.Value), Event.FusionUnlock(Units, Stats.id.Value) or 7)
-                if Cost and Money >= Cost and os.clock() - (Event.FusionUpgrade or 0) > 0.6 then
+                if Hologram.AtLimit(Low) then
+                    Event.FusionStatus = Pair.Name .. ": waiting for upgrade " .. (Event.FusionUnlock(Units, Stats.id.Value) or 7)
+                elseif Cost and Money >= Cost and os.clock() - (Event.FusionUpgrade or 0) > 0.6 then
                     Event.FusionUpgrade = os.clock()
-                    task.spawn(Join.Invoke, "upgrade_unit_ingame", Low)
+                    task.spawn(Hologram.SendUpgrade, Low)
                 end
             else
                 Event.FusionStatus = Pair.Name .. ": waiting for upgrade " .. (Event.FusionUnlock(Units, Pair[1]) or 7)
@@ -11028,7 +11801,7 @@ function Event.MahoragaTick()
         return
     end
     local Unlock = Event.MahoragaUnlock(Units) or Stats.max_upgrade.Value
-    if Settings().MahoragaUpgrade == false then
+    if Settings().MahoragaUpgrade == false or Hologram.UpgradeSet(Stats.id.Value) == false or Hologram.AtLimit(Megumi) then
         Event.MahoragaStatus = "Waiting for upgrade " .. Unlock
         return
     end
@@ -11040,7 +11813,7 @@ function Event.MahoragaTick()
     local Wait = os.clock() - (Event.MahoragaUpgradeAt or 0)
     if (Cost and LocalPlayer._stats.resource.Value >= Cost and Wait > 0.6) or (not List and Wait > 2) then
         Event.MahoragaUpgradeAt = os.clock()
-        task.spawn(Join.Invoke, "upgrade_unit_ingame", Megumi)
+        task.spawn(Hologram.SendUpgrade, Megumi)
     end
 end
 
@@ -12152,7 +12925,7 @@ do
             if not Result or typeof(B) ~= "CFrame" then return end
             local Model = WaitFor(function()
                 for Each in pairs(Macro.OwnUnits()) do
-                    if not Before[Each] and not Rec.Tags[Each] and tostring(Each._stats.uuid.Value) == tostring(A) then return Each end
+                    if not Before[Each] and not Rec.Tags[Each] and tostring(Each._stats.uuid.Value) == tostring(A) and not Hologram.IsSummon(Each) then return Each end
                 end
             end, 3)
             if not Model then return end
@@ -12296,7 +13069,7 @@ do
                 Join.Invoke("spawn_unit", Uuid, At)
                 local Model = WaitFor(function()
                     for Each in pairs(Macro.OwnUnits()) do
-                        if not Before[Each] and tostring(Each._stats.uuid.Value) == tostring(Uuid) then return Each end
+                        if not Before[Each] and tostring(Each._stats.uuid.Value) == tostring(Uuid) and not Hologram.IsSummon(Each) then return Each end
                     end
                 end, 2)
                 if Model then
@@ -13058,6 +13831,7 @@ function Hologram.MaxOf(Id, Uuid)
     Cap = Hologram.Learned[Id] or (not IsLobby and Cap) or Learned[Id] or Known[Id] or Cap
     if Uuid and Hologram.HasTrait(Uuid, "unique") then Cap = 1 end
     if Cap and Uuid and Hologram.Cap[Uuid] then Cap = math.min(Cap, Hologram.Cap[Uuid]) end
+    if Uuid and Match.ChainCapped(Id) then Cap = math.min(Cap or math.huge, Match.Chain.Size) end
     return Cap
 end
 
@@ -13066,11 +13840,15 @@ function Hologram.InArea(At, Area, Mine)
     return Vector2.new(At.X - Area.Center.X, At.Z - Area.Center.Z).Magnitude + (Mine or 0) <= Area.Radius + 0.05
 end
 
+-- The game only tests the new unit's centre line against other hitboxes, so units may overlap.
+-- Pack them about 2 studs apart (same as hand placement); fire patches still keep the full footprint.
+Hologram.UnitGap = 2
 function Hologram.FootprintFree(At, Taken, Mine)
     local Flat = Vector2.new(At.X, At.Z)
     for _, Each in ipairs(Taken) do
         local SameHeight = not Each[3] or math.abs(Each[3] - (At.Y + 1.3)) < (Each[4] or 1.33) + 1.33
-        if SameHeight and (Each[1] - Flat).Magnitude < Each[2] + Mine + 0.05 then return false end
+        local Need = Each[5] and Each[2] + Mine + 0.05 or math.min(Each[2] + Mine + 0.05, Hologram.UnitGap)
+        if SameHeight and (Each[1] - Flat).Magnitude < Need then return false end
     end
     return true
 end
@@ -13190,34 +13968,213 @@ function Hologram.UpgradeSlot(UnitId)
     end
 end
 
----- Unit Config: กฎแยกต่อช่อง 1-6 ----
+---- Unit Config: everything is saved per unit id, so it follows the unit into any slot ----
+-- UpTo has no default: none set = upgrade to max.
 Hologram.RuleDefaults = { PlaceWave = 1, UpgradeWave = 1, Skill = "Auto", SkillWave = 1, BuffWave = 1 }
-function Hologram.Rule(Slot)
-    Slot = tostring(Slot)
+Hologram.OrderKeys = { Place = { "PlaceMode", "PlacePriority" }, Upgrade = { "UpgradeMode", "UpgradePriority" } }
+
+-- A copy with the defaults filled in. Write through SetRule.
+function Hologram.RuleOf(Id)
+    local Out, Rules = table.clone(Hologram.RuleDefaults), Settings().UnitRules
+    local Saved = Id and type(Rules) == "table" and Rules[Id]
+    if type(Saved) == "table" then
+        for Key, Value in pairs(Saved) do Out[Key] = Value end
+    end
+    return Out
+end
+
+function Hologram.SetRule(Id, Key, Value)
     local Rules = Settings().UnitRules
     if type(Rules) ~= "table" then
         Rules = { }
         Settings().UnitRules = Rules
     end
-    local Rule = Rules[Slot]
-    if type(Rule) ~= "table" then
-        Rule = { }
-        Rules[Slot] = Rule
-    end
-    for Key, Value in pairs(Hologram.RuleDefaults) do
-        if Rule[Key] == nil then Rule[Key] = Value end
-    end
-    return Rule
+    local Rule = type(Rules[Id]) == "table" and Rules[Id] or { }
+    if Value == Hologram.RuleDefaults[Key] then Rule[Key] = nil else Rule[Key] = Value end
+    if next(Rule) then Rules[Id] = Rule else Rules[Id] = nil end
 end
 
-function Hologram.Rank(Slot)
-    return tonumber(Hologram.Rule(Slot).Order) or 10 + (tonumber(Slot) or 0)
+-- Older versions saved rules per slot 1-6. They move to the unit in that slot once the real team is known.
+function Hologram.MigrateRules(Team)
+    local Rules = Settings().UnitRules
+    if type(Rules) ~= "table" then return false end
+    local Old = { }
+    for Slot = 1, 6 do
+        local Each = Rules[tostring(Slot)] or Rules[Slot]
+        if Each ~= nil then Old[Slot] = Each end
+    end
+    if not next(Old) or not next(Team) or Hologram.RandomHand() then return false end
+    local Ordered = { }
+    for Slot = 1, 6 do
+        local Saved, Unit = Old[Slot], Team[tostring(Slot)]
+        Rules[tostring(Slot)], Rules[Slot] = nil, nil
+        if Unit and type(Saved) == "table" then
+            local Now = type(Rules[Unit.Id]) == "table" and Rules[Unit.Id] or { }
+            for Key, Default in pairs(Hologram.RuleDefaults) do
+                if Saved[Key] ~= nil and Saved[Key] ~= Default and Now[Key] == nil then Hologram.SetRule(Unit.Id, Key, Saved[Key]) end
+            end
+            if tonumber(Saved.Order) then table.insert(Ordered, { Id = Unit.Id, Slot = Slot, At = tonumber(Saved.Order) }) end
+        end
+    end
+    local Saved = Settings().PlacePriority
+    if #Ordered > 0 and not (type(Saved) == "table" and #Saved > 0) then
+        table.sort(Ordered, function(A, B)
+            if A.At ~= B.At then return A.At < B.At end
+            return A.Slot < B.Slot
+        end)
+        local Ids = { }
+        for _, Each in ipairs(Ordered) do
+            if not table.find(Ids, Each.Id) then table.insert(Ids, Each.Id) end
+        end
+        for _, Id in ipairs(Hologram.UnitOrder("Place", Team)) do
+            if not table.find(Ids, Id) then table.insert(Ids, Id) end
+        end
+        Settings().PlaceMode, Settings().PlacePriority = "Custom", Ids
+    end
+    SaveSetting()
+    return true
+end
+
+function Hologram.Rule(Slot, Team)
+    Team = Team or Hologram.Team()
+    Hologram.MigrateRules(Team)
+    local Unit = Team[tostring(Slot)]
+    return Hologram.RuleOf(Unit and Unit.Id)
 end
 
 function Hologram.WaveOk(Slot, Field, Wave)
     if not Slot then return true end
     local From = tonumber(Hologram.Rule(Slot)[Field]) or 1
     return From <= 1 or (Wave or Macro.Wave()) >= From
+end
+
+-- The level picked in Unit Config, the number the game shows as UPG [n]. Reached = never upgraded again.
+function Hologram.AtLimit(Model)
+    local Limit = tonumber(Hologram.RuleOf(Model._stats.id.Value).UpTo)
+    return Limit ~= nil and Model._stats.upgrade.Value >= Limit
+end
+
+-- Auto Play, buff, fusion and Mahoraga loops all upgrade through here. With a level picked, only one call per level is
+-- sent at a time: two loops or a late reply would otherwise go one level past it.
+function Hologram.SendUpgrade(Model)
+    local Limited = tonumber(Hologram.RuleOf(Model._stats.id.Value).UpTo) ~= nil
+    local Sent
+    if Limited then
+        if Hologram.AtLimit(Model) then return false end
+        Hologram.UpgradeSent = Hologram.UpgradeSent or setmetatable({ }, { __mode = "k" })
+        local Level, Last = Model._stats.upgrade.Value, Hologram.UpgradeSent[Model]
+        if Last and Last.Level == Level and os.clock() < Last.Until then return false end
+        Sent = { Level = Level, Until = math.huge }
+        Hologram.UpgradeSent[Model] = Sent
+    end
+    Join.Invoke("upgrade_unit_ingame", Model)
+    if Sent then Sent.Until = os.clock() + 1.5 end
+    return true
+end
+
+---- Order: per unit id, shared by the Place and Upgrade pages ----
+function Hologram.PlaceCustom()
+    return Settings().PlaceMode == "Custom"
+end
+
+function Hologram.UpgradeManual()
+    return Settings().UpgradeMode == "Custom"
+end
+
+-- true / false = switched by the user, nil = never touched.
+function Hologram.UpgradeSet(Id)
+    local Saved = Settings().UnitUpgrade
+    if type(Saved) ~= "table" or type(Saved[Id]) ~= "boolean" then return nil end
+    return Saved[Id]
+end
+
+-- Buff / support units upgrade only when switched on, everything else unless switched off.
+function Hologram.UpgradeDefault(Id, Info)
+    return not Hologram.IsSupport(Id, Info)
+end
+
+-- Whether Auto Play / Auto Placement runs the upgrade loop right now.
+function Hologram.MainUpgrades()
+    if Match.QuickPlaying then return true end
+    return OneClick.Settings().PlacementUpgrade == true and (Hologram.HereWorld() ~= nil or Hologram.RandomHand() == true)
+end
+
+function Hologram.UpgradeOn(Id, Info)
+    local Set = Hologram.UpgradeSet(Id)
+    if Set ~= nil then return Set end
+    return Hologram.UpgradeDefault(Id, Info)
+end
+
+function Hologram.SetUpgrade(Id, On, Info)
+    local Saved = Settings().UnitUpgrade
+    if type(Saved) ~= "table" then
+        Saved = { }
+        Settings().UnitUpgrade = Saved
+    end
+    if On == Hologram.UpgradeDefault(Id, Info) then Saved[Id] = nil else Saved[Id] = On end
+end
+
+-- Team ids, saved order first. Units never ordered follow: money, attackers, then buffs (upgrade: money by Focus Farming).
+function Hologram.UnitOrder(What, Team)
+    local Saved = Settings()[Hologram.OrderKeys[What][2]]
+    if type(Saved) ~= "table" then Saved = { } end
+    local MoneyTop = What == "Place" or OneClick.Settings().FocusFarming ~= false
+    local List, Seen = { }, { }
+    for Slot = 1, 6 do
+        local Unit = Team[tostring(Slot)]
+        if Unit and not Seen[Unit.Id] then
+            Seen[Unit.Id] = true
+            local Kind = Hologram.IsFarm(Unit.Id) and (MoneyTop and 1 or 3) or Hologram.IsSupport(Unit.Id) and 4 or 2
+            table.insert(List, { Id = Unit.Id, Slot = Slot, Kind = Kind, At = table.find(Saved, Unit.Id) or math.huge })
+        end
+    end
+    table.sort(List, function(A, B)
+        if A.At ~= B.At then return A.At < B.At end
+        if A.Kind ~= B.Kind then return A.Kind < B.Kind end
+        return A.Slot < B.Slot
+    end)
+    local Ids = { }
+    for _, Each in ipairs(List) do table.insert(Ids, Each.Id) end
+    return Ids
+end
+
+function Hologram.PlaceRanks(Team)
+    local Ranks = { }
+    for Rank, Id in ipairs(Hologram.UnitOrder("Place", Team)) do Ranks[Id] = Rank end
+    return Ranks
+end
+
+-- Saving one team only reshuffles the places its units hold, so the order of other teams stays.
+function Hologram.SaveOrder(What, Ids)
+    local Key = Hologram.OrderKeys[What][2]
+    local Saved, Out, Next = type(Settings()[Key]) == "table" and Settings()[Key] or { }, { }, 1
+    for _, Id in ipairs(Saved) do
+        if table.find(Ids, Id) then
+            table.insert(Out, Ids[Next])
+            Next = Next + 1
+        else
+            table.insert(Out, Id)
+        end
+    end
+    for Index = Next, #Ids do table.insert(Out, Ids[Index]) end
+    Settings()[Key] = Out
+end
+
+-- While a row is held: move it to the place under the pointer (Y from the top of the list).
+function Hologram.DragTo(Order, Id, Y, Step)
+    local At = table.find(Order, Id)
+    local Target = math.clamp(math.floor(Y / Step + 0.5) + 1, 1, #Order)
+    if not At or Target == At then return false end
+    table.insert(Order, Target, table.remove(Order, At))
+    return true
+end
+
+-- Released: save only a real move, so a plain click never switches Auto to My order.
+function Hologram.DropOrder(What, Team, Order)
+    if table.concat(Order, "|") == table.concat(Hologram.UnitOrder(What, Team), "|") then return false end
+    Hologram.SaveOrder(What, Order)
+    Settings()[Hologram.OrderKeys[What][1]] = "Custom"
+    return true
 end
 
 function Hologram.IsHill(Id)
@@ -13235,15 +14192,31 @@ function Hologram.KindOf(Part)
     return Hill and Part:IsDescendantOf(Hill) and "hill" or "ground"
 end
 
-function Hologram.StandsOn(Model)
+function Hologram.StandsAt(At)
     local Ok, Kind = pcall(function()
         local Core = require(ReplicatedStorage.src.Loader).load_core_service(script, "PlacementCore")
-        local Box = Model:FindFirstChild("_hitbox")
-        local At = Box and Box.Position or Model:GetPivot().Position
         local Hit = Core.raycast(At + Vector3.new(0, 4, 0), Vector3.new(0, -30, 0))
         return Hit and Hologram.KindOf(Hit.Instance)
     end)
     return Ok and Kind or nil
+end
+
+function Hologram.StandsOn(Model)
+    local Ok, At = pcall(function()
+        local Box = Model:FindFirstChild("_hitbox")
+        return Box and Box.Position or Model:GetPivot().Position
+    end)
+    return Ok and Hologram.StandsAt(At) or nil
+end
+
+-- Height counts here: the game measures buff range in 3D.
+function Hologram.InGroup(At, Area)
+    if not (Area and Area.Reach and Area.Group) then return true end
+    for _, Each in ipairs(Area.Group) do
+        local X, Y, Z = Each.X - At.X, Each.Y - At.Y, Each.Z - At.Z
+        if X * X + Y * Y + Z * Z > Area.Reach * Area.Reach then return false end
+    end
+    return true
 end
 
 function Hologram.LaneTop()
@@ -13271,7 +14244,7 @@ function Hologram.FirePatches()
     local Radius = tonumber(Data:GetAttribute("weather_fire_radius")) or 10
     for Index = 1, tonumber(Data:GetAttribute("weather_fire_count")) or 0 do
         local At = Data:GetAttribute("weather_fire_patch_" .. Index)
-        if typeof(At) == "Vector3" then table.insert(List, { Vector2.new(At.X, At.Z), Radius }) end
+        if typeof(At) == "Vector3" then table.insert(List, { Vector2.new(At.X, At.Z), Radius, nil, nil, true }) end
     end
     return List
 end
@@ -13348,6 +14321,17 @@ function Hologram.MapScanned(Map, X, Z)
     return false
 end
 
+-- Moving _bounds in and out of workspace every slice cost 26 ms on Ant Kingdom (1694 parts), so one search got
+-- about one probe per frame and found nothing. Its parts have CanQuery off: GetPartsInPart never sees them and
+-- the server accepts units there. Only move the folder when a map really has a part the probe can hit.
+function Hologram.QueryBounds(Folder)
+    if not Folder then return nil end
+    for _, Part in ipairs(Folder:GetDescendants()) do
+        if Part:IsA("BasePart") and (Part.CanQuery or Part.CanCollide) then return Folder end
+    end
+    return nil
+end
+
 function Hologram.FindWorker(X, Z, UnitId, Radius, AnyTaken, Only, Patient, Area)
     local Ok, Core = pcall(function() return require(ReplicatedStorage.src.Loader).load_core_service(script, "PlacementCore") end)
     local Info = select(2, pcall(function() return require(ReplicatedStorage.src.Data.Units)[UnitId] end))
@@ -13360,8 +14344,9 @@ function Hologram.FindWorker(X, Z, UnitId, Radius, AnyTaken, Only, Patient, Area
         if Box then
             local Size = math.max(Box.Size.Y, Box.Size.Z) / 2
             local Stats = Model:FindFirstChild("_stats")
-            if Stats and Stats:FindFirstChild("player") and Stats.player.Value == LocalPlayer then table.insert(Mates, Vector2.new(Box.Position.X, Box.Position.Z)) end
             local Id = Stats and Stats:FindFirstChild("id") and Stats.id.Value
+            -- The set spot is the centre; ties only lean toward the same unit, never toward another slot's cluster.
+            if Id == UnitId and Stats:FindFirstChild("player") and Stats.player.Value == LocalPlayer then table.insert(Mates, Vector2.new(Box.Position.X, Box.Position.Z)) end
             if Id == UnitId then Mine = Size end
             if Id and type(Units[Id]) == "table" and not Units[Id].override_hitbox_radius and (not Smallest or Size < Smallest) then Smallest = Size end
             if not AnyTaken then table.insert(Taken, { Vector2.new(Box.Position.X, Box.Position.Z), Size, Box.Position.Y, Box.Size.X / 2 }) end
@@ -13369,12 +14354,16 @@ function Hologram.FindWorker(X, Z, UnitId, Radius, AnyTaken, Only, Patient, Area
     end
     Mine = tonumber(Info.override_hitbox_radius) or Mine or Smallest or 1.865
     for _, Fire in ipairs(Hologram.FirePatches()) do table.insert(Taken, Fire) end
-    if not AnyTaken and not Event.Map and not IsLobby then pcall(Event.LearnMap, true) end
+    for _, Each in ipairs(Area and Area.Keep or { }) do table.insert(Taken, Each) end
+    for _, Each in ipairs(Area and Area.Group or { }) do table.insert(Mates, Vector2.new(Each.X, Each.Z)) end
+    if (Area or not AnyTaken) and not Event.Map and not IsLobby then pcall(Event.LearnMap, true) end
     local Probe = Instance.new("Part")
     Probe.Shape, Probe.Anchored, Probe.CanCollide, Probe.CanQuery, Probe.CanTouch, Probe.Transparency = Enum.PartType.Cylinder, true, false, false, false, 1
-    Probe.Size = Vector3.new(2.66, Mine * 2, Mine * 2)
+    -- Road/bounds are tested with a thin centre probe in game; keep a 1 stud margin instead of the whole hitbox.
+    local Edge = math.min(Mine, 1)
+    Probe.Size = Vector3.new(2.66, Edge * 2, Edge * 2)
     Probe.Parent = workspace
-    local Bounds, Road = ReplicatedStorage:FindFirstChild("_bounds"), workspace:FindFirstChild("_road")
+    local Bounds, Road = Hologram.QueryBounds(ReplicatedStorage:FindFirstChild("_bounds")), workspace:FindFirstChild("_road")
     local Home = Bounds and Bounds.Parent
     local Params = OverlapParams.new()
     Params.FilterType, Params.MaxParts = Enum.RaycastFilterType.Include, 1
@@ -13384,16 +14373,26 @@ function Hologram.FindWorker(X, Z, UnitId, Radius, AnyTaken, Only, Patient, Area
     Params.FilterDescendantsInstances = Obstacles
     local Top = (Hologram.LaneTop() or 0) + 20
     local function Clear(At)
-        if not Hologram.InArea(At, Area, Mine) or Hologram.RejectedAt(UnitId, At) or not Hologram.FootprintFree(At, Taken, Mine) then return false end
+        if not Hologram.InArea(At, Area, Mine) or not Hologram.InGroup(At, Area) or Hologram.RejectedAt(UnitId, At) or not Hologram.FootprintFree(At, Taken, Mine) then return false end
         Probe.CFrame = CFrame.new(At + Vector3.new(0, 1.3, 0)) * CFrame.Angles(0, 0, math.rad(90))
         return #workspace:GetPartsInPart(Probe, Params) == 0
     end
     local Started, Begin = os.clock(), os.clock()
+    -- Patient searches: the 1.5 s includes waiting for frames, so at low FPS it ran out after a few probes.
+    -- Keep going until 0.6 s of real work is done (6 s at most), with bigger slices when frames are long.
+    local Worked, Slice = 0, 0.003
     local function Tired()
-        if getgenv().ValkyrieSession ~= SessionToken or os.clock() - Begin >= (Patient and 0.25 or 0.08) then return true end
-        if os.clock() - Started >= 0.003 then
+        if getgenv().ValkyrieSession ~= SessionToken then return true end
+        local Now = os.clock()
+        local Elapsed = Now - Begin
+        if not Patient and Elapsed >= 0.08 then return true end
+        if Patient and Elapsed >= 1.5 and (Elapsed >= 6 or Worked + Now - Started >= 0.6) then return true end
+        if Now - Started >= Slice then
+            Worked = Worked + Now - Started
             if Bounds then Bounds.Parent = Home end
+            local Paused = os.clock()
             task.wait()
+            if Patient then Slice = math.max(0.003, math.min((os.clock() - Paused) * 0.1, 0.02)) end
             if getgenv().ValkyrieSession ~= SessionToken then return true end
             if Bounds then Bounds.Parent = workspace end
             Started = os.clock()
@@ -13433,6 +14432,26 @@ function Hologram.FindWorker(X, Z, UnitId, Radius, AnyTaken, Only, Patient, Area
                 if Best then return CFrame.new(Best) end
             end
         end
+        if Patient then
+            -- The anchor (slot spot / zone centre) is the main point: fine rings out from it first so units pack
+            -- about Hologram.UnitGap apart, then wider rings for the rest of the radius.
+            local Nearby = math.min(Radius, 8)
+            Hologram.FindTrace = "near"
+            Found = Search(0, math.min(Nearby, 1), 0.1, 0.2)
+            if not Found and Nearby > 1 then Found = Search(1.25, Nearby, 0.25, 0.4) end
+            if Found or Radius <= Nearby then return end
+            -- The cached grid misses valid spots (learned with a wider probe), so it only caps how far the
+            -- ring scan has to go; anything the rings find closer to the anchor wins.
+            local MapAt
+            if (Area or not AnyTaken) and Event.Map then
+                MapAt = Hologram.MapFind(X, Z, UnitId, Radius, Only, Taken, Mine, Mates, Project, Tired)
+            end
+            local Limit = MapAt and Vector2.new(MapAt.X - X, MapAt.Z - Z).Magnitude or Radius
+            if Limit >= Nearby + 0.5 then Found = Search(Nearby + 0.5, Limit, 0.5, 0.75) end
+            Hologram.FindTrace = Found and "far" or MapAt and "map" or "none"
+            Found = Found or MapAt
+            return
+        end
         -- Zone searches validate the cached circle once instead of restarting a fine scan at every point.
         if Area and not AnyTaken and Event.Map then
             local At = Hologram.MapFind(X, Z, UnitId, Radius, Only, Taken, Mine, Mates, Project, Tired)
@@ -13470,7 +14489,7 @@ function Hologram.Find(...)
 end
 
 function Hologram.PlacementSpot(X, Z, UnitId, Only)
-    return Hologram.Find(X, Z, UnitId, 4, nil, Only, true)
+    return Hologram.Find(X, Z, UnitId, 8, nil, Only, true)
 end
 
 function Hologram.Spot(Step)
@@ -13479,12 +14498,13 @@ function Hologram.Spot(Step)
         local World, Slot = Hologram.HereWorld(), Hologram.SlotOf(Step.Unit)
         local Point = World and Slot and Hologram.Slots(World)[Slot]
         if type(Point) == "table" then
-            local At, Valid = Hologram.Find(Point[1], Point[2], Step.Unit, 10)
+            -- Slot spot is the anchor: search patiently so a packed cluster does not fall back to the recorded spot.
+            local At, Valid = Hologram.Find(Point[1], Point[2], Step.Unit, 10, nil, nil, true)
             if At then return At, Valid end
         end
     end
     if Step.Snap and type(Step.From) == "table" then
-        local At = Hologram.Find(Recorded.X, Recorded.Z, Step.Unit, 8)
+        local At = Hologram.Find(Recorded.X, Recorded.Z, Step.Unit, 8, nil, nil, true)
         return At or Recorded, At ~= nil
     end
     return Recorded, true
@@ -13701,7 +14721,7 @@ function Hologram.Render()
                 AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 14) })
             Label({ Parent = Texts, LayoutOrder = 2, Text = Unit and Macro.UnitName(Unit.Id) or "-", TextSize = 11, TextTransparency = 0.15,
                 AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 13) })
-            local Item = { World = World, Key = Key, Index = Index, Unit = Unit, Color = Color, Group = Group, Ghost = Ghost, Beams = Beams, Images = Images, Area = Area, Point = Base.Position, Near = Manual and 4 or 8,
+            local Item = { World = World, Key = Key, Index = Index, Unit = Unit, Color = Color, Group = Group, Ghost = Ghost, Beams = Beams, Images = Images, Area = Area, Point = Base.Position, Near = Manual and Hologram.UnitGap * 0.75 or 8,
                 Anchor = Anchor, Height = Height + 1.2, Pill = Pill, Stroke = Stroke }
             table.insert(Hologram.Items, Item)
             if Ghost then Hologram.Ghosts[Key .. "#" .. Index] = { Model = Ghost, Id = Unit.Id, Point = Base.Position, Near = Item.Near, Item = Item } end
@@ -13982,6 +15002,24 @@ function Hologram.UpgradeGain(Info, Level, Model)
     return (tonumber(Next.farm_amount) or 0) - (tonumber(Now.farm_amount) or 0), Gain
 end
 
+-- Summons (Erwin's aot_generic...) carry the owner's uuid + parent_unit and cost 1: not a placement of that slot.
+function Hologram.IsSummon(Model)
+    local Stats = Model and Model:FindFirstChild("_stats")
+    local Parent = Stats and Stats:FindFirstChild("parent_unit")
+    if not (Parent and Parent.Value ~= nil) then return false end
+    local Ok, Cost = pcall(function() return require(ReplicatedStorage.src.Data.Units)[Stats.id.Value].cost end)
+    return not (Ok and (tonumber(Cost) or 0) > 1)
+end
+
+-- Own units the player placed (summons left out), as a set like Macro.OwnUnits.
+function Hologram.PlacedUnits()
+    local Set = { }
+    for Model in pairs(Macro.OwnUnits()) do
+        if not Hologram.IsSummon(Model) then Set[Model] = true end
+    end
+    return Set
+end
+
 function Hologram.IsFarm(Id)
     local Ok, Farm = pcall(function() return require(ReplicatedStorage.src.Data.Units)[Id].farm_amount end)
     return Ok and tonumber(Farm) ~= nil
@@ -14012,16 +15050,73 @@ function Hologram.TypeScale(Level, Info)
     return 1
 end
 
+-- Custom order: the first unit in the list that can still upgrade. Money is saved for it, never spent lower down.
+function Hologram.PriorityPick(Game, Points, Wave)
+    local SellWave = Settings().AutoSellFarm and tonumber(Settings().SellFarmWave)
+    local Team, AnyUnit = Hologram.Team(), Hologram.RandomHand()
+    local Order = Hologram.UnitOrder("Upgrade", Team)
+    local Pick, PickCost, PickRank, PickLevel
+    for Model in pairs(Macro.OwnUnits()) do
+        local Id = Model._stats.id.Value
+        local Slot, Fused = Hologram.UpgradeSlot(Id)
+        local Key = Fused and Slot and Team[Slot] and Team[Slot].Id or Id
+        local Level, Info = Model._stats.upgrade.Value, Game.Units[Id]
+        local Stuck = Hologram.UpgradeStuck and Hologram.UpgradeStuck[Model]
+        if Info and Level < Model._stats.max_upgrade.Value and not Hologram.AtLimit(Model)
+            and (AnyUnit or Fused or Slot and type(Points[Slot]) == "table" or Hologram.IsSupport(Id, Info))
+            and not (Stuck and Stuck.Until > os.clock())
+            and Hologram.WaveOk(Slot, "UpgradeWave", Wave) and Hologram.UpgradeOn(Key, Info) then
+            local Cost, Farm = Macro.UpgradeCost(Game, Model), Hologram.IsFarm(Id)
+            local Late = Farm and Hologram.Sold.Farm
+            if Farm and not Late and SellWave and Cost then
+                local Gain = Hologram.UpgradeGain(Info, Level, Model)
+                Late = Gain > 0 and Wave + Cost / Gain > SellWave
+            end
+            if Cost and Cost > 0 and not Late then
+                local Rank = table.find(Order, Key) or #Order + 1
+                local Better = not Pick or Rank < PickRank
+                if not Better and Rank == PickRank then
+                    if Level == PickLevel then Better = Cost < PickCost
+                    elseif Hologram.IsSupport(Id, Info) then Better = Level < PickLevel -- a chain needs every copy
+                    else Better = Level > PickLevel end -- one copy at a time
+                end
+                if Better then Pick, PickCost, PickRank, PickLevel = Model, Cost, Rank, Level end
+            end
+        end
+    end
+    return Pick, PickCost
+end
+
+function Hologram.PriorityStep(Game, Points, Wave, Budget)
+    local Pick, Cost = Hologram.PriorityPick(Game, Points, Wave)
+    Hologram.UpgradeInfo = Pick and string.format("%s lv%d cost=%d (priority)", tostring(Pick._stats.id.Value), Pick._stats.upgrade.Value, Cost) or "none"
+    if not Pick or math.min(Macro.Money(), Budget or math.huge) < Cost then return end
+    local Before, Start = Pick._stats.upgrade.Value, os.clock()
+    if not Hologram.SendUpgrade(Pick) then return end
+    while Pick.Parent and Pick._stats.upgrade.Value == Before and os.clock() - Start < 1 do task.wait(0.05) end
+    -- A copy the server keeps refusing steps aside for 5 s, else it would block everything below it.
+    Hologram.UpgradeStuck = Hologram.UpgradeStuck or setmetatable({ }, { __mode = "k" })
+    if not Pick.Parent or Pick._stats.upgrade.Value ~= Before then
+        Hologram.UpgradeStuck[Pick] = nil
+        return
+    end
+    local Stuck = Hologram.UpgradeStuck[Pick] or { Count = 0, Until = 0 }
+    Stuck.Count = Stuck.Count + 1
+    if Stuck.Count >= 3 then Stuck.Count, Stuck.Until = 0, os.clock() + 5 end
+    Hologram.UpgradeStuck[Pick] = Stuck
+end
+
 function Hologram.UpgradePick(Game, Points, Wave, Farming, Afford)
     local SellWave = Settings().AutoSellFarm and tonumber(Settings().SellFarmWave)
-    local AnyUnit = Hologram.RandomHand()
+    local AnyUnit, Team = Hologram.RandomHand(), Hologram.Team()
     local Pick, Best, PickCost, PickLevel
     for Model in pairs(Macro.OwnUnits()) do
         local Id = Model._stats.id.Value
         local Slot, Fused = Hologram.UpgradeSlot(Id)
         local Level, Info = Model._stats.upgrade.Value, Game.Units[Id]
         local Max = Model._stats.max_upgrade.Value
-        local Cost = (AnyUnit or Fused or Slot and type(Points[Slot]) == "table") and Info and Level < Max and Hologram.WaveOk(Slot, "UpgradeWave", Wave) and Macro.UpgradeCost(Game, Model)
+        local Set = Hologram.UpgradeSet(Fused and Slot and Team[Slot] and Team[Slot].Id or Id)
+        local Cost = Set ~= false and (AnyUnit or Fused or Slot and type(Points[Slot]) == "table") and Info and Level < Max and not Hologram.AtLimit(Model) and Hologram.WaveOk(Slot, "UpgradeWave", Wave) and Macro.UpgradeCost(Game, Model)
         if Cost and Cost > 0 and (not Afford or Cost <= Afford) then
             local Value
             if Farming then
@@ -14044,7 +15139,7 @@ function Event.AirUpgrade(Game)
     for Model in pairs(Macro.OwnUnits()) do
         local Stats = Model._stats
         local Info = Game.Units[Stats.id.Value]
-        if Info and not tonumber(Info.farm_amount) and not Hologram.IsSupport(Stats.id.Value, Info) and Stats.upgrade.Value < Stats.max_upgrade.Value and Hologram.WaveOk(Hologram.UpgradeSlot(Stats.id.Value), "UpgradeWave") then
+        if Info and not tonumber(Info.farm_amount) and Hologram.UpgradeSet(Stats.id.Value) ~= false and not Hologram.IsSupport(Stats.id.Value, Info) and Stats.upgrade.Value < Stats.max_upgrade.Value and not Hologram.AtLimit(Model) and Hologram.WaveOk(Hologram.UpgradeSlot(Stats.id.Value), "UpgradeWave") then
             local Cost = Macro.UpgradeCost(Game, Model)
             local Level = Event.AirLevel(Info)
             local Hits = Level and Stats.upgrade.Value + 1 >= Level
@@ -14058,6 +15153,7 @@ function Event.AirUpgrade(Game)
 end
 
 function Hologram.UpgradeStep(Game, Points, Wave, FarmFirst, Budget)
+    if Hologram.UpgradeManual() then return Hologram.PriorityStep(Game, Points, Wave, Budget) end
     local FarmPick, FarmCost = Hologram.UpgradePick(Game, Points, Wave, true)
     local AttackPick, AttackCost = Hologram.UpgradePick(Game, Points, Wave, false)
     if Match.QuickPlaying and Hologram.Weather() == "windy" and Hologram.AirTurn then
@@ -14084,7 +15180,7 @@ function Hologram.UpgradeStep(Game, Points, Wave, FarmFirst, Budget)
     Hologram.UpgradeInfo = Pick and string.format("%s lv%d cost=%d", tostring(Pick._stats.id.Value), Pick._stats.upgrade.Value, Cost) or "none"
     if not (Pick and Money >= Cost) then return end
     local Before = Pick._stats.upgrade.Value
-    Join.Invoke("upgrade_unit_ingame", Pick)
+    if not Hologram.SendUpgrade(Pick) then return end
     local Start = os.clock()
     while Pick.Parent and Pick._stats.upgrade.Value == Before and os.clock() - Start < 1 do task.wait(0.05) end
     if Attack and Pick.Parent and Pick._stats.upgrade.Value ~= Before then Hologram.AirTurn = not Hologram.AirTurn end
@@ -14105,11 +15201,14 @@ function Hologram.AutoLoop()
             local Wave = Game and Macro.Wave() or 0
             if Game then pcall(Hologram.SellAtWave, Wave) end
             if Game and (World or Hologram.RandomHand()) then
-                local Points, Team, Own = World and Hologram.Slots(World) or { }, Hologram.Team(), Macro.OwnUnits()
+                local Points, Team, Own = World and Hologram.Slots(World) or { }, Hologram.Team(), Hologram.PlacedUnits()
                 local Placed, Pending = false, false
                 local Upgrading = OneClick.Settings().PlacementUpgrade
                 if OneClick.Settings().PlacementAuto and World then
                     local Manual = Hologram.Manual()
+                    Hologram.MigrateRules(Team)
+                    local Custom = Hologram.PlaceCustom()
+                    local Ranks = Custom and Hologram.PlaceRanks(Team) or { }
                     local Order, Counts = { 1, 2, 3, 4, 5, 6 }, { }
                     for Model in pairs(Own) do
                         local Uuid = tostring(Model._stats.uuid.Value)
@@ -14134,18 +15233,25 @@ function Hologram.AutoLoop()
                             Open[Slot] = Count > 0 and Count < math.min(Match.Chain.Size, Cap)
                         end
                     end
+                    local function RankOf(Slot)
+                        local Each = Team[tostring(Slot)]
+                        return Each and Ranks[Each.Id] or math.huge
+                    end
                     table.sort(Order, function(A, B)
+                        if Custom then
+                            if RankOf(A) ~= RankOf(B) then return RankOf(A) < RankOf(B) end
+                            return A < B
+                        end
                         if (Open[A] == true) ~= (Open[B] == true) then return Open[A] == true end
                         if FarmOf(A) ~= FarmOf(B) then return FarmOf(A) end
                         if CountOf(A) ~= CountOf(B) then return CountOf(A) < CountOf(B) end
-                        if Hologram.Rank(A) ~= Hologram.Rank(B) then return Hologram.Rank(A) < Hologram.Rank(B) end
                         return A < B
                     end)
                     for _, Slot in ipairs(Order) do
                         local Point, Unit = Points[tostring(Slot)], Team[tostring(Slot)]
                         local Info = Unit and Game.Units[Unit.Id]
                         local Skip = Hologram.Sold.All or (Hologram.Sold.Farm and Unit and Hologram.IsFarm(Unit.Id))
-                        local Waiting = false
+                        local Waiting, Holds = false, false
 
                         if type(Point) == "table" and Info and not Skip and Hologram.WaveOk(Slot, "PlaceWave", Wave) then
                             local Count, Only, Mine = 0, nil, { }
@@ -14168,7 +15274,7 @@ function Hologram.AutoLoop()
                                     local Taken = Hologram.IsSkipped(Key) or (Model ~= nil and Model.Parent ~= nil and Model:IsDescendantOf(workspace._UNITS))
                                     for _, At in ipairs(Mine) do
                                         if Taken then break end
-                                        if Vector2.new(At.X - Spot[1], At.Z - Spot[2]).Magnitude < 4 then Taken = true end
+                                        if Vector2.new(At.X - Spot[1], At.Z - Spot[2]).Magnitude < Hologram.UnitGap * 0.75 then Taken = true end
                                     end
                                     if not Taken then Target, TargetKey = Spot, Key break end
                                 end
@@ -14183,7 +15289,7 @@ function Hologram.AutoLoop()
                                     Join.Invoke("spawn_unit", Unit.Uuid, At)
                                     local Start = os.clock()
                                     while not Done and os.clock() - Start < 3 do
-                                        for Model in pairs(Macro.OwnUnits()) do
+                                        for Model in pairs(Hologram.PlacedUnits()) do
                                             if not Own[Model] and tostring(Model._stats.uuid.Value) == tostring(Unit.Uuid) then
                                                 Done = true
                                                 if TargetKey then Hologram.Placed[TargetKey] = Model end
@@ -14197,7 +15303,7 @@ function Hologram.AutoLoop()
                                 if Done then
                                     Hologram.Poor[Unit.Uuid], Hologram.Fails[FailKey] = nil, nil
                                     Placed = true
-                                    Own = Macro.OwnUnits()
+                                    Own = Hologram.PlacedUnits()
                                     if Library.Utility then
                                         for Model in pairs(Own) do
                                             if tostring(Model._stats.uuid.Value) == tostring(Unit.Uuid) then pcall(Library.Utility.WalkTo, Model) break end
@@ -14210,12 +15316,19 @@ function Hologram.AutoLoop()
                                     Hologram.PlacementRetry(Slot, FailKey, TargetKey)
                                 end
                             end
-                            if Target and Count < math.min(Cap, Hologram.MaxOf(Unit.Id, Unit.Uuid) or math.huge)
-                                and not (TargetKey and Hologram.IsSkipped(TargetKey)) then Pending, Waiting = true, true end
+                            -- Place every unit first, upgrade after (ผู้ใช้ 2026-11-21). Only a slot that keeps failing
+                            -- (3+ tries, no spot / rejected) stops holding upgrades, so it cannot block them forever.
+                            if Target and not Placed and Count < math.min(Cap, Hologram.MaxOf(Unit.Id, Unit.Uuid) or math.huge)
+                                and not (TargetKey and Hologram.IsSkipped(TargetKey)) then
+                                Waiting = true
+                                if (Hologram.Fails[FailKey] or 0) < 3 then Pending, Holds = true, true end
+                            end
                         end
-                        if Placed or (Open[Slot] and Waiting) then break end
+                        -- My order keeps the money for the higher unit. Auto only does so for an open buff chain.
+                        if Placed or (Custom and Holds) or (not Custom and Open[Slot] and Waiting) then break end
                     end
                 end
+                if Placed or Pending then Match.PlaceHold = os.clock() + 1.5 end
                 if Upgrading and not Placed and not Pending then Hologram.UpgradeStep(Game, Points, Wave, OneClick.Settings().FocusFarming ~= false) end
             end
           end)
@@ -14386,7 +15499,7 @@ function Hologram.Open(Force)
     Hover(Menu, RX.Raised, RX.Hover)
 
     local List = New("ScrollingFrame", {
-        Parent = Sidebar, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 10, 0, 150), Size = UDim2.new(1, -20, 1, -150 - Hologram.ToolsHeight(3)),
+        Parent = Sidebar, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.new(0, 10, 0, 150), Size = UDim2.new(1, -20, 1, -150 - Hologram.ToolsHeight(2)),
         ScrollBarThickness = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
     }, { New("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
@@ -14742,7 +15855,7 @@ function Hologram.Open(Force)
         end)
     end
 
-    local Tools = New("Frame", { Parent = Sidebar, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.new(1, -20, 0, Hologram.ToolsHeight(3) - 10) })
+    local Tools = New("Frame", { Parent = Sidebar, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.new(1, -20, 0, Hologram.ToolsHeight(2) - 10) })
     New("Frame", { Parent = Tools, BorderSizePixel = 0, BackgroundColor3 = RX.Raised, Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(1, 0, 0, 1) })
     Text({ Parent = Tools, Text = string.upper(Library.Tr("Tools")), FontFace = DC.Bold, TextSize = 10, TextTransparency = 0.55, Position = UDim2.new(0, 4, 0, 8), Size = UDim2.new(1, 0, 0, 16) })
     local ToolGrid = New("Frame", { Parent = Tools, BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, 30), Size = UDim2.new(1, 0, 1, -30) },
@@ -14765,12 +15878,6 @@ function Hologram.Open(Force)
         Remove({ "1", "2", "3", "4", "5", "6" })
     end)
     local AreaButton = New("TextButton", { Parent = ToolGrid, LayoutOrder = 2, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised }, { Round(7) })
-    local RulesButton = New("TextButton", { Parent = Tools, AutoButtonColor = false, Text = Library.Tr("Unit Config"), FontFace = DC.Font, TextSize = 12, TextColor3 = RX.Text, BackgroundColor3 = RX.Raised,
-        Position = UDim2.new(0, 0, 0, 70), Size = UDim2.new(1, 0, 0, 32) }, { Round(7) })
-    Hover(RulesButton, RX.Raised, RX.Hover)
-    RulesButton.MouseButton1Click:Connect(function()
-        Popup.Open(Hologram.UnitConfig)
-    end)
     Text({ Parent = AreaButton, Text = Library.Tr("Area"), TextSize = 12, Position = UDim2.new(0, 10, 0, 0), Size = UDim2.new(1, -50, 1, 0) })
     Switch = New("Frame", { Parent = AreaButton, BackgroundColor3 = Area and RX.Text or RX.Hover, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = UDim2.new(0, 32, 0, 18) }, { Round(9999) })
     Knob = New("Frame", { Parent = Switch, BackgroundColor3 = Area and RX.Bg or RX.Text, AnchorPoint = Vector2.new(0, 0.5), Position = Area and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0, 2, 0.5, 0), Size = UDim2.new(0, 14, 0, 14) }, { Round(9999) })
@@ -15142,6 +16249,8 @@ do
     local Info = MapSection:Label(Hologram.Describe(), true)
     function Macro.UpdatePlacementInfo() pcall(Info.SetText, Info, Hologram.Describe()) end
     MapSection:Button({ Name = "Open Map Editor", Seperator = false, Callback = function() Hologram.Open() end })
+    -- Unit Config opens only from the pages, right under the window buttons: people did not find it inside the windows.
+    MapSection:Button({ Name = "Unit Config", Seperator = false, Callback = function() Popup.Open(Hologram.UnitConfig) end })
 
     ---- Config: นำเข้าโค้ดจุดวาง (คัดลอกจาก Open Map Editor > Code Config) ----
     local ConfigSection = PlacementPage:Section({ Name = "Config", Icon = "settings", Side = 1 })
@@ -15222,7 +16331,7 @@ do
     end)
     Toggle(PlaceSection, "Keep Air Units on Hills", "PlacementHillLock", "Auto mode: air units can stand on hills or ground. Once one is on a hill, the rest of that unit only go on hills", true)
     Toggle(PlaceSection, "Auto Upgrade", "PlacementUpgrade", "Upgrades placed units with spare money", false, Hologram.AutoLoop)
-    Toggle(PlaceSection, "Place Money Units First", "PlacementFarmPlace", "Places every money unit before the attackers", false, Hologram.AutoLoop)
+    Toggle(PlaceSection, "Place Money Units First", "PlacementFarmPlace", "Places every money unit before the attackers. Not used when Place Order is My order", false, Hologram.AutoLoop)
 
     ---- In Game: ขายยูนิตตาม wave ----
     local SellSection = PlacementPage:Section({ Name = "In Game", Icon = "coins", Side = 1 })
@@ -15592,7 +16701,7 @@ do
 end
 
 ---- Hologram Config (ผู้ใช้ 2026-11-05: ตั้งวงในหน้าต่าง config แยกแบบ Card Config / ไม่มี Status ในหน้า Hologram Auto Play) ----
-local HoloConfig = { Title = "Hologram", Subtitle = "Three circles along the enemy path", Renders = { }, Footer = { "Unit Config", function() Popup.Open(Hologram.UnitConfig) end } }
+local HoloConfig = { Title = "Hologram", Subtitle = "Three circles along the enemy path", Renders = { } }
 Event.HoloConfig = HoloConfig
 do
     local Input = game:GetService("UserInputService")
@@ -15636,6 +16745,8 @@ do
         Drag(Hit, Bar, function(Alpha) Set(Zone.Name, Field, math.floor(Min + Alpha * (Max - Min) + 0.5)) end)
         return function()
             local Current = math.clamp(select(Field == "Path" and 1 or 2, Event.ZoneConfig(Zone.Name)), Min, Max)
+            local Color = Zone.Name == "Air" and Event.AirSpot(HoloConfig.World) == false and DC.Danger or RX.Text
+            Fill.BackgroundColor3, Knob.BackgroundColor3, Value.TextColor3 = Color, Color, Color
             local Alpha = (Current - Min) / (Max - Min)
             Tween(Fill, { Size = UDim2.new(Alpha, 0, 1, 0) }, 0.08)
             Tween(Knob, { Position = UDim2.new(Alpha, 0, 0.5, 0) }, 0.08)
@@ -15668,6 +16779,9 @@ do
         local Zoomer = New("Frame", { Parent = Card, BackgroundColor3 = RX.Bg, BackgroundTransparency = 0.1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), Size = UDim2.new(0, 0, 0, 26), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5 },
             { Round(8), Border(), New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
               New("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2) }) })
+        local Warning = New("Frame", { Parent = Card, Visible = false, BackgroundColor3 = DC.Danger, Position = UDim2.new(0, 8, 0, 42), Size = UDim2.new(1, -16, 0, 30), ZIndex = 20 }, { Round(8) })
+        Label({ Parent = Warning, Name = "AirWarning", Text = "No spot to place Air in this circle", FontFace = DC.Bold, TextSize = 13, TextColor3 = Color3.new(1, 1, 1),
+            TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0), ZIndex = 21 })
         local ZoomLabel
         local function Place()
             local Size = MapSize * Zoom
@@ -15778,6 +16892,8 @@ do
         Draw = function()
             Layer:ClearAllChildren()
             local Map, Lanes = Current()
+            local NoAir = Event.AirSpot(HoloConfig.World) == false
+            Warning.Visible = NoAir and Zone.Name == "Air"
             if ShownWorld ~= HoloConfig.World then
                 ShownWorld, Zoom, Goal, Pan = HoloConfig.World, 1, 1, Vector2.zero
                 Place()
@@ -15809,7 +16925,7 @@ do
                 if Center then
                     local At = UV(Center)
                     local Size = (UV(Center + Vector3.new(Radius, 0, 0)) - At).Magnitude * 2
-                    local Color = Other.Color
+                    local Color = NoAir and Other.Name == "Air" and DC.Danger or Other.Color
                     New("Frame", { Parent = Layer, BackgroundColor3 = Color, BackgroundTransparency = Own and 0.82 or 0.92, AnchorPoint = Vector2.new(0.5, 0.5),
                         Position = UDim2.fromScale(At.X, At.Y), Size = UDim2.fromScale(Size, Size), ZIndex = Own and 4 or 3 },
                         { Round(9999), New("UIStroke", { Color = Color, Thickness = 1, Transparency = Own and 0.2 or 0.6 }) })
@@ -15857,6 +16973,9 @@ do
         HoloConfig.Renders[Zone.Name]()
     end
     function HoloConfig.MakeTabs()
+        -- Only a rebuild drops the renders. Closing just hides the window: the same pages are shown again on reopen,
+        -- and without their renders the sliders save but never move.
+        table.clear(HoloConfig.Renders)
         if not (HoloConfig.World and Hologram.Maps[HoloConfig.World]) then
             local Here = Hologram.HereWorld()
             HoloConfig.World = Here and Hologram.Maps[Here] and Here or MapList()[1]
@@ -15868,69 +16987,72 @@ do
     function HoloConfig.OnShow(Name)
         if HoloConfig.Renders[Name] then pcall(HoloConfig.Renders[Name]) end
     end
-    function HoloConfig.OnClose() table.clear(HoloConfig.Renders) end
 end
 
 ---- Unit Config popup ----
-Hologram.UnitConfig = { Title = "Unit Config", Subtitle = "Rules for each team slot", SideWidth = 190, DisplayOrder = 70 }
+Hologram.UnitConfig = { Title = "Unit Config", Subtitle = "Rules for each unit", Width = 890, SideWidth = 200, DisplayOrder = 70,
+    PlaceTab = "Place Order", UpgradeTab = "Upgrade Priority", SkillTab = "Skill & Buff" }
 do
     local State = Hologram.UnitConfig
     local Renders = { }
-    local Gap, CardH = 8, 76
-    local function Set(Slot, Key, Value)
-        Hologram.Rule(Slot)[Key] = Value
+    local RowStep = 50
+    local function Changed()
         SaveSetting()
         table.clear(Event.QuickWait)
+        pcall(Match.RefreshBuffUpgrade)
         pcall(Match.RefreshAbility)
-        if Renders[Slot] then pcall(Renders[Slot]) end
+        for _, Render in pairs(Renders) do pcall(Render) end
     end
-    local function Card(Page, Column, Index, Title, Description)
-        local Frame = New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised,
-            Position = UDim2.new((Column - 1) * 0.5, Column == 1 and 0 or Gap / 2, 0, 34 + (Index - 1) * (CardH + Gap)), Size = UDim2.new(0.5, -Gap / 2 - (Column == 2 and 6 or 0), 0, CardH) }, { Round(10), Border() })
-        Label({ Parent = Frame, Text = Title, FontFace = DC.Bold, TextSize = 13, Position = UDim2.new(0, 14, 0, 10), Size = UDim2.new(1, -150, 0, 18) })
-        local Note = Label({ Parent = Frame, Text = Description, TextSize = 11, TextColor3 = DC.Dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 14, 0, 30), Size = UDim2.new(1, -150, 0, 40) })
-        return Frame, Note
+    local function KindName(Id, Info)
+        return Hologram.IsFarm(Id) and "Money" or Hologram.IsSupport(Id, Info) and "Buff" or "Attacker"
     end
-    local function Stepper(Frame, Get, Put, Min, Max, Zero)
-        local Box = New("Frame", { Parent = Frame, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0, 120, 0, 30) }, { Round(8), Border() })
-        local Value = New("TextBox", { Parent = Box, BackgroundTransparency = 1, Text = "", ClearTextOnFocus = true, FontFace = DC.Bold, TextSize = 13, TextColor3 = RX.Text,
+    local function ColumnTitle(Parent, Text, Right, Width, Top)
+        -- 14 = the scrollbar padding + the row margin, so a title sits right over its boxes
+        Label({ Parent = Parent, Text = Text, TextSize = 11, TextColor3 = DC.Muted, TextXAlignment = Enum.TextXAlignment.Center,
+            AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14 - Right, 0, Top), Size = UDim2.new(0, Width, 0, 16) })
+    end
+    -- Props.Top: the highest number, shown as Max and saved as none.
+    local function Stepper(Row, Props)
+        local Get, Put, Top, Min, Max = Props.Get, Props.Put, Props.Top, 1, Props.Top or 999
+        local Box = New("Frame", { Parent = Row, Name = Props.Name, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -Props.Right, 0.5, 0), Size = UDim2.new(0, Props.Width, 0, 28) }, { Round(8), Border() })
+        local Value = New("TextBox", { Parent = Box, Name = "Value", BackgroundTransparency = 1, Text = "", ClearTextOnFocus = true, FontFace = DC.Bold, TextSize = 13, TextColor3 = RX.Text,
             Position = UDim2.new(0, 30, 0, 0), Size = UDim2.new(1, -60, 1, 0) })
-        local function Step(By)
+        local function Show()
             local Now = Get()
-            local Next
-            if Now == nil then Next = By > 0 and Min or nil
-            else
-                Next = Now + By
-                if Next < Min then Next = Zero and nil or Min end
-            end
-            if Next then Next = math.clamp(Next, Min, Max) end
-            Put(Next)
+            Value.Text = Now and tostring(Now) or Library.Tr("Max")
         end
-        for Index, Each in ipairs({ { "−", -1, 0 }, { "+", 1, 1 } }) do
-            local Button = New("TextButton", { Parent = Box, AutoButtonColor = false, Text = Each[1], FontFace = DC.Bold, TextSize = 16, TextColor3 = RX.Text, BackgroundColor3 = RX.Hover, BackgroundTransparency = 1,
-                AnchorPoint = Vector2.new(Each[3], 0.5), Position = UDim2.new(Each[3], Each[3] == 0 and 3 or -3, 0.5, 0), Size = UDim2.new(0, 24, 0, 24) }, { Round(6) })
+        local function Store(Number)
+            if Number then
+                Number = math.clamp(math.floor(Number), Min, Max)
+                if Top and Number >= Top then Number = nil end
+            end
+            if Number ~= Get() then Put(Number) end
+            Show()
+        end
+        for _, Each in ipairs({ { "−", -1, 0, "Less" }, { "+", 1, 1, "More" } }) do
+            local Button = New("TextButton", { Parent = Box, Name = Each[4], AutoButtonColor = false, Text = Each[1], FontFace = DC.Bold, TextSize = 16, TextColor3 = RX.Text, BackgroundColor3 = RX.Hover, BackgroundTransparency = 1,
+                AnchorPoint = Vector2.new(Each[3], 0.5), Position = UDim2.new(Each[3], Each[3] == 0 and 3 or -3, 0.5, 0), Size = UDim2.new(0, 26, 0, 24) }, { Round(6) })
             Button.MouseEnter:Connect(function() Tween(Button, { BackgroundTransparency = 0 }) end)
             Button.MouseLeave:Connect(function() Tween(Button, { BackgroundTransparency = 1 }) end)
-            Button.MouseButton1Click:Connect(function() Step(Each[2]) end)
+            Button.MouseButton1Click:Connect(function() Store((Get() or Max) + Each[2]) end)
         end
         Value.FocusLost:Connect(function()
             local Number = tonumber((Value.Text:gsub("[^%d]", "")))
-            if Number then Put(math.clamp(math.floor(Number), Min, Max)) elseif Zero then Put(nil) end
-            Value.Text = Get() and tostring(Get()) or Library.Tr(Zero or "")
+            -- left empty = unchanged: only a typed 0 / Max clears the level
+            if Top and (Number == 0 or Value.Text:lower() == "max") then Store(nil) elseif Number then Store(Number) else Show() end
         end)
         return function(Dim)
-            local Now = Get()
-            Value.Text = Now and tostring(Now) or Library.Tr(Zero or "")
+            if not Value:IsFocused() then Show() end
             Box.BackgroundTransparency = Dim and 0.6 or 0
             Value.TextTransparency = Dim and 0.6 or 0
-        end
+        end, Box
     end
-    local function Segment(Frame, Options, Get, Put)
-        local Box = New("Frame", { Parent = Frame, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0, 120, 0, 30) }, { Round(8), Border() })
+    local function Segment(Parent, Options, Props, Get, Put)
+        local Box = New("Frame", { Parent = Parent, Name = Props.Name, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -Props.Right, 0.5, 0), Size = UDim2.new(0, Props.Width, 0, 28) }, { Round(8), Border() })
         local Knob = New("Frame", { Parent = Box, BackgroundColor3 = RX.Lift, Size = UDim2.new(1 / #Options, -4, 1, -6), Position = UDim2.new(0, 2, 0, 3) }, { Round(6) })
         local Buttons = { }
         for Index, Option in ipairs(Options) do
-            Buttons[Index] = New("TextButton", { Parent = Box, AutoButtonColor = false, BackgroundTransparency = 1, Text = Library.Tr(Option[2]), FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Text,
+            Buttons[Index] = New("TextButton", { Parent = Box, Name = Option[1], AutoButtonColor = false, BackgroundTransparency = 1, Text = Library.Tr(Option[2]), FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Text,
                 Position = UDim2.new((Index - 1) / #Options, 0, 0, 0), Size = UDim2.new(1 / #Options, 0, 1, 0), ZIndex = 2 })
             Buttons[Index].MouseButton1Click:Connect(function() Put(Option[1]) end)
         end
@@ -15941,45 +17063,282 @@ do
             for Index, Button in ipairs(Buttons) do Button.TextTransparency = Index == At and 0 or 0.5 end
         end
     end
-    local function Build(Page, Slot, Unit)
-        local Name = Unit and Macro.UnitName(Unit.Id) or (Library.Tr("Slot") .. " " .. Slot)
-        local IsBuff = Unit and Match.BuffIds[Unit.Id]
-        PageHeader(Page, Name .. "  ·  " .. Library.Tr("Used by Auto Placement, Quick Auto Play and Hologram Auto Play"), "Reset", function()
-            local Rules = Settings().UnitRules
-            if type(Rules) == "table" then Rules[Slot] = nil end
-            Set(Slot, "Order", nil)
+
+    State.PlaceSpec = {
+        What = "Place", RowName = "PlaceRow", Used = 144,
+        Note = "Drag to reorder. Set the wave each unit gets placed on",
+        Question = "Who gets placed first",
+        Auto = "The hub picks: money units first, then units take turns",
+        Custom = "Places number 1 until full, saving money for it, then number 2",
+        Hint = "A unit waiting for its wave lets the next one go",
+        Columns = { { "Place at wave", 8, 128 } },
+        Reset = function(Id) Hologram.SetRule(Id, "PlaceWave", nil) end,
+        Fill = function(Each)
+            local Paint, Box = Stepper(Each.Frame, { Name = "PlaceWave", Right = 8, Width = 128,
+                Get = function() return tonumber(Hologram.RuleOf(Each.Id).PlaceWave) end,
+                Put = function(Value) Hologram.SetRule(Each.Id, "PlaceWave", Value) Changed() end })
+            Each.Controls = { Box }
+            return function()
+                Paint()
+                return Library.Tr(Each.Kind), true
+            end
+        end,
+    }
+    State.UpgradeSpec = {
+        What = "Upgrade", RowName = "UpgradeRow", Used = 300,
+        Note = "Drag to reorder. Switch off units that should never upgrade",
+        Question = "Who upgrades first",
+        Auto = "The hub picks by Focus Farming. Buff units switched on upgrade alongside",
+        Custom = "Saves money for number 1 until it reaches its level, then number 2. Replaces Focus Farming",
+        Hint = "All units are placed first, then upgraded",
+        Columns = { { "Upgrade at wave", 180, 112 }, { "Upgrade to", 60, 112 } },
+        Reset = function(Id)
+            if type(Settings().UnitUpgrade) == "table" then Settings().UnitUpgrade[Id] = nil end
+            Hologram.SetRule(Id, "UpgradeWave", nil)
+            Hologram.SetRule(Id, "UpTo", nil)
+        end,
+        Fill = function(Each)
+            local Id, Info = Each.Id, Each.Info
+            local Count = Info and type(Info.upgrade) == "table" and #Info.upgrade or 0
+            local WavePaint, WaveBox = Stepper(Each.Frame, { Name = "UpgradeWave", Right = 180, Width = 112,
+                Get = function() return tonumber(Hologram.RuleOf(Id).UpgradeWave) end,
+                Put = function(Value) Hologram.SetRule(Id, "UpgradeWave", Value) Changed() end })
+            -- some units ship without their upgrade list
+            local LevelPaint, LevelBox = Stepper(Each.Frame, { Name = "UpTo", Right = 60, Width = 112, Top = Count > 0 and Count or 20,
+                Get = function() return tonumber(Hologram.RuleOf(Id).UpTo) end,
+                Put = function(Value)
+                    Hologram.SetRule(Id, "UpTo", Value)
+                    if Value then Hologram.SetUpgrade(Id, true, Info) end -- picking a level means upgrade it
+                    Changed()
+                end })
+            local Toggle = New("TextButton", { Parent = Each.Frame, Name = "UpgradeSwitch", AutoButtonColor = false, Text = "", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.new(0, 48, 1, 0) })
+            local Switch = New("Frame", { Parent = Toggle, BackgroundColor3 = RX.Hover, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 36, 0, 20) }, { Round(9999) })
+            local Knob = New("Frame", { Parent = Switch, BackgroundColor3 = RX.Text, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.new(0, 16, 0, 16) }, { Round(9999) })
+            Toggle.MouseButton1Click:Connect(function()
+                Hologram.SetUpgrade(Id, not Hologram.UpgradeOn(Id, Info), Info)
+                Changed()
+            end)
+            Each.Controls = { WaveBox, LevelBox, Toggle }
+            return function()
+                local On, Limit = Hologram.UpgradeOn(Id, Info), tonumber(Hologram.RuleOf(Id).UpTo)
+                WavePaint(not On)
+                LevelPaint(not On)
+                Tween(Switch, { BackgroundColor3 = On and DC.Brand or RX.Hover }, 0.15)
+                Tween(Knob, { Position = On and UDim2.new(1, -18, 0.5, 0) or UDim2.new(0, 2, 0.5, 0) }, 0.15)
+                local Goal = Library.Tr("No upgrade")
+                if On and Limit then
+                    Goal = Library.Tr("Stops at UPG") .. " " .. Limit .. (Count > 0 and " / " .. Count or "")
+                elseif On then
+                    Goal = Library.Tr("Upgrades to max")
+                end
+                return Library.Tr(Each.Kind) .. "  ·  " .. Goal, On
+            end
+        end,
+    }
+
+    -- Order pages: drag a row to reorder, same as King Legacy (mouse: anywhere on the row / touch: the number grip,
+    -- so swiping still scrolls). Held row glows green, the place it drops into shows red, edges scroll the list.
+    local function BuildOrder(Page, Team, Spec)
+        local Input = game:GetService("UserInputService")
+        local What, ModeKey, ListKey = Spec.What, table.unpack(Hologram.OrderKeys[Spec.What])
+        local Order, Data = Hologram.UnitOrder(What, Team), nil
+        pcall(function() Data = require(ReplicatedStorage.src.Data.Units) end)
+        Data = Data or { }
+        local function Manual() return Settings()[ModeKey] == "Custom" end
+        PageHeader(Page, Spec.Note, "Reset", function()
+            local Keep = { }
+            for _, Id in ipairs(type(Settings()[ListKey]) == "table" and Settings()[ListKey] or { }) do
+                if not table.find(Order, Id) then table.insert(Keep, Id) end
+            end
+            for _, Id in ipairs(Order) do Spec.Reset(Id) end
+            Settings()[ModeKey], Settings()[ListKey] = "Auto", Keep
+            Changed()
         end, { RX.Hover, RX.Lift })
-        local Paints = { }
-        local function Field(Key) return function() return tonumber(Hologram.Rule(Slot)[Key]) end end
-        local function Store(Key) return function(Value) Set(Slot, Key, Value) end end
-        local Order = Card(Page, 1, 1, "Place Order", "Lower goes first. Auto keeps the usual order. Units take turns, one copy each round")
-        table.insert(Paints, Stepper(Order, Field("Order"), Store("Order"), 1, 6, "Auto"))
-        local Place = Card(Page, 1, 2, "Place From Wave", "Waits until this wave before placing this unit")
-        table.insert(Paints, Stepper(Place, Field("PlaceWave"), Store("PlaceWave"), 1, 999))
-        local Upgrade = Card(Page, 1, 3, "Upgrade From Wave", "Waits until this wave before upgrading this unit")
-        table.insert(Paints, Stepper(Upgrade, Field("UpgradeWave"), Store("UpgradeWave"), 1, 999))
-        local Skill = Card(Page, 2, 1, "Skill", "Auto uses the Ability tab rules. Wave casts whenever ready from the wave below. Off never casts")
-        table.insert(Paints, Segment(Skill, { { "Auto", "Auto" }, { "Wave", "Wave" }, { "Off", "Off" } }, function() return Hologram.Rule(Slot).Skill end, Store("Skill")))
-        local SkillWave = Card(Page, 2, 2, "Skill From Wave", "Only used when Skill is set to Wave")
-        local SkillPaint = Stepper(SkillWave, Field("SkillWave"), Store("SkillWave"), 1, 999)
-        table.insert(Paints, function() SkillPaint(Hologram.Rule(Slot).Skill ~= "Wave") end)
-        local Buff = Card(Page, 2, 3, "Buff From Wave", IsBuff and "Starts the buff rotation of this unit from this wave" or "Only for buff units (Commander, Windsong, Elfy)")
-        local BuffPaint = Stepper(Buff, Field("BuffWave"), Store("BuffWave"), 1, 999)
-        table.insert(Paints, function() BuffPaint(not IsBuff) end)
-        Renders[Slot] = function() for _, Paint in ipairs(Paints) do Paint() end end
-        Renders[Slot]()
-    end
-    function State.MakeTabs()
-        local Team, Tabs = Hologram.Team(), { }
-        for Slot = 1, 6 do
-            local Key = tostring(Slot)
-            local Unit = Team[Key]
-            table.insert(Tabs, { Slot .. "   " .. (Unit and Macro.UnitName(Unit.Id) or Library.Tr("Empty slot")), function(Page) Build(Page, Key, Unit) end })
+
+        local Mode = New("Frame", { Parent = Page, BackgroundColor3 = RX.Raised, Position = UDim2.new(0, 0, 0, 28), Size = UDim2.new(1, -6, 0, 56) }, { Round(10), Border() })
+        Label({ Parent = Mode, Text = Spec.Question, FontFace = DC.Bold, Position = UDim2.new(0, 14, 0, 4), Size = UDim2.new(1, -170, 0, 18) })
+        local Explain = Label({ Parent = Mode, Name = "Explain", TextSize = 11, TextColor3 = DC.Muted, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 14, 0, 22), Size = UDim2.new(1, -156, 0, 15) })
+        Label({ Parent = Mode, Text = Spec.Hint, TextSize = 11, TextColor3 = DC.Dim, Position = UDim2.new(0, 14, 0, 37), Size = UDim2.new(1, -170, 0, 15) })
+        local PaintMode = Segment(Mode, { { "Auto", "Auto" }, { "Custom", "My order" } }, { Name = "OrderMode", Right = 10, Width = 130 }, function() return Manual() and "Custom" or "Auto" end, function(Value)
+            if Value == "Custom" then Hologram.SaveOrder(What, Hologram.UnitOrder(What, Team)) end
+            Settings()[ModeKey] = Value
+            Changed()
+        end)
+        for _, Column in ipairs(Spec.Columns) do ColumnTitle(Page, Column[1], Column[2], Column[3], 87) end
+
+        local Scroll = Scroller(Page, New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }), 104)
+        local List = New("Frame", { Parent = Scroll, BackgroundTransparency = 1, Size = UDim2.new(1, -2, 0, #Order * RowStep) })
+        if #Order == 0 then Label({ Parent = List, Text = "No units", TextColor3 = DC.Dim, Size = UDim2.new(1, 0, 0, 20) }) end
+        local Held = Color3.fromRGB(74, 222, 128)
+        local HeldFill = RX.Raised:Lerp(Held, 0.22)
+        local Drop = New("Frame", { Parent = List, Name = "DropSlot", Visible = false, ZIndex = 0, BackgroundColor3 = DC.Danger, BackgroundTransparency = 0.82, Size = UDim2.new(1, -4, 0, RowStep - 6) }, { Round(10) })
+        New("UIStroke", { Parent = Drop, Color = DC.Danger, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+        local Rows, Drag = { }, nil
+
+        local function Place(Instant)
+            local Numbered = Drag ~= nil or Manual()
+            for Position, Id in ipairs(Order) do
+                local Each = Rows[Id]
+                if Each then
+                    local Goal, Holding = { Position = UDim2.new(0, 0, 0, (Position - 1) * RowStep) }, Drag ~= nil and Drag.Id == Id
+                    Each.Number.Text = Numbered and tostring(Position) or "•"
+                    local Object = Holding and Drop or Each.Frame
+                    if Instant or (Holding and not Drop.Visible) then Object.Position = Goal.Position else Tween(Object, Goal, 0.12) end
+                end
+            end
         end
+
+        local function Render()
+            if not Drag then Order = Hologram.UnitOrder(What, Team) end
+            PaintMode()
+            Explain.Text = Library.Tr(Manual() and Spec.Custom or Spec.Auto)
+            Place()
+            for _, Each in pairs(Rows) do
+                local Text, On = Each.Paint()
+                Each.Sub.Text = Text
+                Each.Sub.TextColor3 = On and DC.Muted or DC.Danger
+                Each.Title.TextColor3 = On and DC.Text or DC.Dim
+                Each.Number.TextColor3 = On and RX.Text or DC.Dim
+            end
+        end
+
+        local function Finish()
+            if not Drag then return end
+            local Was = Drag
+            Drag = nil
+            for _, Link in ipairs(Was.Links) do Link:Disconnect() end
+            Drop.Visible = false
+            Scroll.ScrollingEnabled = true
+            Was.Row.Frame.ZIndex = 1
+            Was.Row.Stroke.Color, Was.Row.Stroke.Thickness = RX.Raised, 1
+            Tween(Was.Row.Frame, { BackgroundColor3 = RX.Raised }, 0.1)
+            if Hologram.DropOrder(What, Team, Order) then Changed() else Render() end
+        end
+
+        local function Follow(Delta)
+            if not Drag then return end
+            if getgenv().ValkyrieSession ~= SessionToken or not (State.Gui and State.Gui.Enabled and Page.Visible and Page:IsDescendantOf(game)) then Finish() return end
+            local Scale = State.Scale and State.Scale.Scale or 1
+            local Moved = Drag.Pointer.Y - Drag.From.Y
+            -- pointer near an edge of the list = scroll it
+            local Pointer, Top, Bottom = Drag.From.Y + Moved, Scroll.AbsolutePosition.Y, Scroll.AbsolutePosition.Y + Scroll.AbsoluteSize.Y
+            local Max = math.max(0, (List.AbsoluteSize.Y - Scroll.AbsoluteSize.Y) / Scale + 9)
+            if Max > 0 then
+                local Edge, Push = 56 * Scale, 0
+                if Pointer < Top + Edge then Push = Pointer - (Top + Edge) elseif Pointer > Bottom - Edge then Push = Pointer - (Bottom - Edge) end
+                if Push ~= 0 then Scroll.CanvasPosition = Vector2.new(0, math.clamp(Scroll.CanvasPosition.Y + Push / Scale * Delta * 12, 0, Max)) end
+            end
+            local Y = math.clamp(Drag.StartY + Moved / Scale + (Scroll.CanvasPosition.Y - Drag.Canvas), 0, (#Order - 1) * RowStep)
+            Drag.Row.Frame.Position = UDim2.new(0, 0, 0, Y)
+            if Hologram.DragTo(Order, Drag.Id, Y, RowStep) then Place() end
+        end
+
+        local function Begin(Id, Pressed)
+            if Drag then return end
+            local Each = Rows[Id]
+            for _, Control in ipairs(Each.Controls) do -- boxes and the switch are not drag handles
+                local Min, Max = Control.AbsolutePosition, Control.AbsolutePosition + Control.AbsoluteSize
+                if Pressed.Position.X >= Min.X and Pressed.Position.X <= Max.X and Pressed.Position.Y >= Min.Y and Pressed.Position.Y <= Max.Y then return end
+            end
+            Drag = { Id = Id, Row = Each, From = Pressed.Position, Pointer = Pressed.Position, Canvas = Scroll.CanvasPosition.Y,
+                StartY = (table.find(Order, Id) - 1) * RowStep }
+            -- connected only while a row is held: this page is rebuilt on every open
+            Drag.Links = {
+                Input.InputChanged:Connect(function(Move)
+                    if Drag and (Move.UserInputType == Enum.UserInputType.MouseMovement or Move == Pressed) then Drag.Pointer = Move.Position end
+                end),
+                Input.InputEnded:Connect(function(Move)
+                    if not Drag then return end
+                    if Move.UserInputType == Enum.UserInputType.MouseButton1 or Move == Pressed then
+                        -- a fast flick can end before the next frame
+                        Drag.Pointer = Move.Position
+                        Follow(0)
+                        Finish()
+                    end
+                end),
+                RunService.Heartbeat:Connect(Follow),
+            }
+            Scroll.ScrollingEnabled = false
+            Each.Frame.ZIndex = 5
+            Each.Stroke.Color, Each.Stroke.Thickness = Held, 2
+            Tween(Each.Frame, { BackgroundColor3 = HeldFill }, 0.1)
+            Place(true)
+            Drop.Visible = true
+        end
+
+        for _, Id in ipairs(Order) do
+            local Info = type(Data[Id]) == "table" and Data[Id] or nil
+            local Frame = New("Frame", { Parent = List, Name = Spec.RowName, Active = true, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -4, 0, RowStep - 6) }, { Round(10) })
+            local Each = { Id = Id, Info = Info, Frame = Frame, Kind = KindName(Id, Info) }
+            Each.Stroke = New("UIStroke", { Parent = Frame, Color = RX.Raised, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+            local Grip = New("TextButton", { Parent = Frame, Name = "Grip", AutoButtonColor = false, BackgroundColor3 = RX.Hover, Text = "", Size = UDim2.new(0, 44, 1, 0) }, { Round(10) })
+            Each.Number = Label({ Parent = Grip, Name = "Rank", FontFace = DC.Bold, TextSize = 15, TextColor3 = RX.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
+            Each.Title = Label({ Parent = Frame, Name = "UnitName", Text = Macro.UnitName(Id), FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 56, 0, 5), Size = UDim2.new(1, -56 - Spec.Used, 0, 18) })
+            Each.Sub = Label({ Parent = Frame, Name = "State", TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 56, 0, 23), Size = UDim2.new(1, -56 - Spec.Used, 0, 16) })
+            Each.Paint = Spec.Fill(Each)
+
+            Grip.InputBegan:Connect(function(Pressed)
+                if Pressed.UserInputType == Enum.UserInputType.MouseButton1 or Pressed.UserInputType == Enum.UserInputType.Touch then Begin(Id, Pressed) end
+            end)
+            Frame.InputBegan:Connect(function(Pressed)
+                if Pressed.UserInputType == Enum.UserInputType.MouseButton1 then Begin(Id, Pressed) end
+            end)
+            Rows[Id] = Each
+        end
+        Place(true)
+        Renders[What] = Render
+        Render()
+    end
+
+    local function BuildSkills(Page, Team)
+        PageHeader(Page, "Auto follows the Ability tab. Wave casts from its wave. Off never casts", "Reset", function()
+            for _, Unit in pairs(Team) do
+                for _, Key in ipairs({ "Skill", "SkillWave", "BuffWave" }) do Hologram.SetRule(Unit.Id, Key, nil) end
+            end
+            Changed()
+        end, { RX.Hover, RX.Lift })
+        for _, Column in ipairs({ { "Skill", 264, 150 }, { "Skill at wave", 136, 120 }, { "Buff at wave", 8, 120 } }) do ColumnTitle(Page, Column[1], Column[2], Column[3], 33) end
+        local Scroll = Scroller(Page, New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }), 54)
+        local Paints = { }
+        for Slot = 1, 6 do
+            local Unit = Team[tostring(Slot)]
+            if Unit then
+                local Id = Unit.Id
+                local Row = New("Frame", { Parent = Scroll, Name = "SkillRow", LayoutOrder = Slot, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -6, 0, RowStep - 6) }, { Round(10) })
+                Label({ Parent = Row, Name = "UnitName", Text = Macro.UnitName(Id), FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 14, 0, 5), Size = UDim2.new(1, -434, 0, 18) })
+                Label({ Parent = Row, Text = KindName(Id), TextSize = 11, TextColor3 = DC.Muted, Position = UDim2.new(0, 14, 0, 23), Size = UDim2.new(1, -434, 0, 16) })
+                local function Get(Key) return function() return Hologram.RuleOf(Id)[Key] end end
+                local function Put(Key) return function(Value) Hologram.SetRule(Id, Key, Value) Changed() end end
+                table.insert(Paints, Segment(Row, { { "Auto", "Auto" }, { "Wave", "Wave" }, { "Off", "Off" } }, { Name = "SkillMode", Right = 264, Width = 150 }, Get("Skill"), Put("Skill")))
+                local SkillPaint = Stepper(Row, { Name = "SkillWave", Right = 136, Width = 120, Get = Get("SkillWave"), Put = Put("SkillWave") })
+                table.insert(Paints, function() SkillPaint(Hologram.RuleOf(Id).Skill ~= "Wave") end)
+                -- only Commander, Windsong and Elfy have a buff rotation
+                if Match.BuffIds[Id] then
+                    table.insert(Paints, (Stepper(Row, { Name = "BuffWave", Right = 8, Width = 120, Get = Get("BuffWave"), Put = Put("BuffWave") })))
+                else
+                    Label({ Parent = Row, Text = "-", TextColor3 = DC.Dim, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.new(0, 120, 0, 28) })
+                end
+            end
+        end
+        if #Paints == 0 then Label({ Parent = Scroll, Text = "No units", TextColor3 = DC.Dim, Size = UDim2.new(1, 0, 0, 20) }) end
+        Renders.Skill = function() for _, Paint in ipairs(Paints) do Paint() end end
+        Renders.Skill()
+    end
+
+    function Hologram.UnitConfig.MakeTabs()
+        local Team = Hologram.Team() -- declared first: the tab closures below read it
+        Hologram.MigrateRules(Team)
+        local Tabs = {
+            { State.PlaceTab, function(Page) BuildOrder(Page, Team, State.PlaceSpec) end },
+            { State.UpgradeTab, function(Page) BuildOrder(Page, Team, State.UpgradeSpec) end },
+            { State.SkillTab, function(Page) BuildSkills(Page, Team) end },
+        }
         State.Tab = Tabs[1][1]
         return Tabs
     end
-    function State.OnShow() end
+    function State.OnShow()
+        for _, Render in pairs(Renders) do pcall(Render) end
+    end
     function State.OnClose()
         table.clear(Renders)
         if State.Gui then task.defer(function() Popup.Destroy(State) end) end
@@ -16013,9 +17372,12 @@ do
         end
     })
     ZoneSection:Button({ Name = "Hologram Config", Seperator = false, Callback = function() Popup.Open(HoloConfig) end })
+    ZoneSection:Button({ Name = "Unit Config", Seperator = false, Callback = function() Popup.Open(Hologram.UnitConfig) end })
     ZoneSection:Label("Farm is money units, Air is units that can stand on hills, Ground is everything else. Overrides Quick Auto Play placement when both are on", true)
     Event.ZoneLoop()
     Event.AutoLoop()
+    Match.RefreshBuffUpgrade()
+    pcall(function() Hologram.MigrateRules(Hologram.Team()) end)
     if not IsLobby then
         task.delay(8, function() pcall(Event.CachePath) end)
         task.delay(30, function() pcall(Event.CachePath) end)
@@ -16523,7 +17885,7 @@ function Site.DungeonControls()
             end })
     end
     Add(Rooms, { Flag = "AADungeonRoomReset", Kind = "button", Name = "Reset Rooms", Callback = function()
-        Settings().DungeonPreferRooms, Settings().DungeonIgnoreRooms = { }, { }
+        DungeonConfig.ResetRooms()
         Site.DungeonChanged()
     end })
 
@@ -18090,7 +19452,7 @@ end)
 if not IsLobby then
     local function NewMatch()
         Match.NewMatches = (Match.NewMatches or 0) + 1
-        for _, Key in ipairs({ "ZoneFull", "FarmOrder", "Fails", "Born", "Merged", "MergeIdle", "NoSpot", "PrioritySet", "AbilityCast", "StrandedIds", "BadSpots", "Path", "RoadPoints", "HillPoints", "SpotCache", "MergeHold", "PlaceNext", "PriorityAt", "AirAt", "DefenseAt", "DefenseEnd", "StrandAt", "Leak", "Map", "MapTried" }) do
+        for _, Key in ipairs({ "ZoneFull", "ZoneGroups", "FarmOrder", "Fails", "Born", "Merged", "MergeIdle", "NoSpot", "PrioritySet", "AbilityCast", "StrandedIds", "BadSpots", "Path", "RoadPoints", "HillPoints", "SpotCache", "MergeHold", "PlaceNext", "PriorityAt", "AirAt", "DefenseAt", "DefenseEnd", "StrandAt", "Leak", "Map", "MapTried" }) do
             Event[Key] = nil
         end
         table.clear(Event.Tried)
@@ -18139,7 +19501,6 @@ getgenv().ValkyrieCleanup = function()
     pcall(FeedConfig.Destroy)
     pcall(FuseConfig.Destroy)
     pcall(LockConfig.Destroy)
-    pcall(function() if Match.BuffUpgradeConfig then Match.BuffUpgradeConfig.Destroy() end end)
     pcall(function() if Match.BuffUpgradeThread then task.cancel(Match.BuffUpgradeThread) end end)
     pcall(Macro.Stop)
     pcall(function() Library.Utility.Stop() end)
