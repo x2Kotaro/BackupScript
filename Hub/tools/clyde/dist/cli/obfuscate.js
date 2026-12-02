@@ -22,6 +22,11 @@ const advancedOpt = args.includes("--advanced");
 const maxOpt = args.includes("--max");
 const compressOpt = args.includes("--compress");
 const noCompressOpt = args.includes("--no-compress");
+const hardenOpt = args.includes("--harden");
+// Forced at level "normal" to close the linear-constant / 1:1-devirtualize holes
+// without the level-"max" anti-debug/anti-dump bundle, VM-in-VM or telemetry.
+// Must match HARDEN_FEATURES in Web/Website-Valkyrie/lib/script-obf.ts.
+const HARDEN_FEATURES = ["lazyDecode", "stringMutation", "superOperators", "nonLinearJumps", "constantFolding", "stringFragment", "nopCamouflage"];
 const outIndex = args.findIndex((a) => a === "-o" || a === "--output");
 const outFile = outIndex >= 0 ? args[outIndex + 1] : null;
 const fileArgs = args.filter((a, i) => !a.startsWith("-") && (outIndex < 0 || i < outIndex || i > outIndex + 1));
@@ -60,7 +65,7 @@ if (vmOpt) {
         level = "debug";
     if (maxOpt || advancedOpt || productionOpt)
         level = "max";
-    output = generateVM(chunk, { level, executorGlobals: level !== "debug", noCompression: noCompressOpt });
+    output = generateVM(chunk, { level, executorGlobals: level !== "debug", noCompression: noCompressOpt, ...(hardenOpt ? { forceFeatures: HARDEN_FEATURES } : {}) });
 }
 else {
     const obfuscated = obfuscate(ast, {

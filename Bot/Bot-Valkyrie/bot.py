@@ -8,6 +8,8 @@ import os
 from dotenv import load_dotenv
 import database
 import asyncio
+import datetime
+import traceback
 from typing import Optional
 from status_board import StatusBoard
 from community import Community, CommunityPanel
@@ -47,6 +49,19 @@ class WhitelistBot(commands.Bot):
         self.add_view(CommunityPanel())
         self.add_listener(self.community.on_message, "on_message")
         self.community.start()
+        self.loop.create_task(self.prune_machines_loop())
+
+    async def prune_machines_loop(self):
+        """Hourly: drop machines 2+ that sat empty for 24h (a redeem that never finished)."""
+        await self.wait_until_ready()
+        while not self.is_closed():
+            try:
+                removed = await database.prune_empty_machines(24)
+                if removed:
+                    print(f"[{datetime.datetime.now():%Y-%m-%d %H:%M:%S}] pruned empty machines: {removed} rows", flush=True)
+            except Exception:
+                traceback.print_exc()
+            await asyncio.sleep(3600)
 
 bot = WhitelistBot()
 
@@ -376,12 +391,14 @@ def script_text(lang: str, token: str) -> str:
 # ═══════════════════════════════════════════════════════
 
 class RedeemKeyModal(ui.Modal, title="Redeem License Key"):
-    key_input = ui.TextInput(
-        label="License Key",
-        placeholder="Valkyrie-XXXX-XXXX-XXXX",
-        style=discord.TextStyle.short,
-        required=True,
-        max_length=50
+    key_label = ui.Label(
+        text="License Key",
+        component=ui.TextInput(
+            placeholder="Valkyrie-XXXX-XXXX-XXXX",
+            style=discord.TextStyle.short,
+            required=True,
+            max_length=50
+        )
     )
 
     def __init__(self, lang: str = "en", machine_no: Optional[int] = 1):
@@ -389,7 +406,24 @@ class RedeemKeyModal(ui.Modal, title="Redeem License Key"):
         super().__init__(title=TEXT[lang]["modal_title"])
         self.lang = lang
         self.machine_no = machine_no
-        self.key_input.label = TEXT[lang]["modal_label"]
+        self.key_label.text = TEXT[lang]["modal_label"]
+        self.key_input = self.key_label.component
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        # Without this the member only sees Discord's "something went wrong" and
+        # nothing reaches the log (the bot sets up no logging handler).
+        print(f"[{datetime.datetime.now():%Y-%m-%d %H:%M:%S}] redeem failed for {interaction.user} "
+              f"({interaction.user.id}) machine={self.machine_no}", flush=True)
+        traceback.print_exception(error)
+        t = TEXT[self.lang]
+        try:
+            view = reply(self.lang, "error_title", t["error"])
+            if interaction.response.is_done():
+                await interaction.followup.send(view=view, ephemeral=True)
+            else:
+                await interaction.response.send_message(view=view, ephemeral=True)
+        except Exception:
+            pass
 
     async def on_submit(self, interaction: discord.Interaction):
         lang = self.lang

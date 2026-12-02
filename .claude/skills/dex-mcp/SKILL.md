@@ -1,6 +1,6 @@
 ---
 name: dex-mcp
-description: Rules for working through the Dex MCP bridge (mcp__dex__* tools - dex_status / dex_exec / dex_inject / dex_console / dex_decompile) in a live Roblox client. Use whenever a task touches the game live - testing a hub script in-game, probing game modules, measuring lag, injecting Hub/Scripts/*.lua ("เทสในเกม", "เช็คในเกม", "inject", "dex").
+description: Rules for working through the Dex MCP bridge (mcp__dex__* tools - dex_status / dex_exec / dex_inject / dex_console / dex_decompile / dex_grep / dex_tree) in a live Roblox client. Use whenever a task touches the game live - testing a hub script in-game, probing game modules, measuring lag, injecting Hub/Scripts/*.lua ("เทสในเกม", "เช็คในเกม", "inject", "dex").
 ---
 
 # Dex MCP - ทำตามที่ผู้ใช้สั่งเสมอ
@@ -33,6 +33,13 @@ description: Rules for working through the Dex MCP bridge (mcp__dex__* tools - d
 - hook ที่ใส่เพื่อวัด (เช่นห่อ `Battle.PerformSkill`) ต้องคืนค่าเดิมก่อน return เสมอ
 - ไม่เปิด `dex_spy` ถ้าไม่จำเป็น (เคยทำให้ server ไม่รับ FireServer)
 - ข้อมูลที่ return ให้สั้น - สรุปเป็น string / ตัวเลข ไม่ส่ง instance หรือ table ใหญ่
+
+## ประหยัด token ตอนอ่านโค้ดเกม
+
+- หาโค้ด = `dex_grep pattern=... path=<โฟลเดอร์>` ก่อนเสมอ แล้วค่อย `dex_decompile start_line/end_line` รอบบรรทัดที่เจอ ห้าม decompile ทั้งไฟล์เพื่อหาของ
+- source อยู่ใน cache จนกว่า bridge จะเริ่ม session ใหม่ (rejoin/teleport) อ่านช่วงต่อ/grep ซ้ำ = ทันที
+- `dex_tree` ใช้ `class_filter` (เช่น `RemoteEvent`) กับ `max_children` แทนการเพิ่ม depth
+- ผลถูกตัดที่ `max_chars` 6000 - เพิ่มเฉพาะตอนจำเป็นจริง
 
 ## วัด lag
 

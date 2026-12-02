@@ -45,7 +45,7 @@ def strip_banner(text):
     return rest[end + 2:].lstrip("\n")
 
 
-def obfuscate(src_path, keep_marker=MARKER):
+def obfuscate(src_path, keep_marker=MARKER, harden=True):
     if not os.path.isfile(CLYDE):
         die(f"vendored Clyde not found at {CLYDE} (see tools/clyde/SOURCE.md)")
     if not shutil.which("node"):
@@ -69,10 +69,13 @@ def obfuscate(src_path, keep_marker=MARKER):
         out = os.path.join(tmp, "out.luau")
         with open(inp, "w", encoding="utf-8") as f:
             f.write(body)
-        run = subprocess.run(
-            ["node", CLYDE, "--vm", "-o", out, inp],
-            capture_output=True, text=True,
-        )
+        cmd = ["node", CLYDE, "--vm", "-o", out, inp]
+        if harden:
+            # Force the non-linear / fused feature set (matches the server's
+            # embedForPush paid build). --no-harden drops back to the plain
+            # level-"normal" build for debugging a misbehaving VM.
+            cmd.insert(3, "--harden")
+        run = subprocess.run(cmd, capture_output=True, text=True)
         if run.returncode != 0 or not os.path.isfile(out):
             die(f"Clyde failed:\n{run.stderr or run.stdout}")
         with open(out, encoding="utf-8") as f:
@@ -103,12 +106,14 @@ def main():
     ap = argparse.ArgumentParser(description="Obfuscate a Luau script with the vendored Clyde VM.")
     ap.add_argument("input", help="path to the .lua/.luau source")
     ap.add_argument("-o", "--output", help="write here (default: stdout)")
+    ap.add_argument("--no-harden", action="store_true",
+                    help="plain level-\"normal\" build (skip the forced non-linear/fused feature set)")
     args = ap.parse_args()
 
     if not os.path.isfile(args.input):
         die(f"no such file: {args.input}")
 
-    result = obfuscate(args.input)
+    result = obfuscate(args.input, harden=not args.no_harden)
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:

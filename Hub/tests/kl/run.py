@@ -28,9 +28,13 @@ FUNCTIONS = [
     "Esp.Short",
     "Esp.Text",
     "Esp.Allowed",
-    "Stats.SmartOrder",
     "Stats.Plan",
     "Farm.LevelReached",
+    "Farm.SwitchNext",
+    "Boss.RareIn",
+    "Boss.RareNext",
+    "Boss.RareWaitHere",
+    "Boss.RareKeep",
     "Dungeon.LowHp",
     "Dungeon.ResumeHp",
     "Dungeon.BusyLeft",
@@ -47,7 +51,6 @@ FUNCTIONS = [
     "Reward.NextExp",
     "Look.ColorsFor",
     "Privacy.Mask",
-    "Server.Pick",
     "Boss.RewardGained",
     "Fish.BestRod",
     "Fish.SellTiers",
@@ -66,7 +69,7 @@ FUNCTIONS = [
     "PassiveRoll.Hit",
 ]
 
-STATEMENTS = ["Items.Ranks = ", "Pvp.StaffGroup = ", "Pvp.StaffRank = ", "Stats.Names = ", "Move.OwnMovers = ", "Reward.Exp = "]
+STATEMENTS = ["Items.Ranks = ", "Pvp.StaffGroup = ", "Pvp.StaffRank = ", "Stats.Names = ", "Move.OwnMovers = ", "Reward.Exp = ", "Farm.SwitchSeq, Farm.SwitchCount = ", "Boss.RareLead, Boss.RareAhead, Boss.RareGrace = "]
 BLOCKS = ["Codes.List = {"]
 
 

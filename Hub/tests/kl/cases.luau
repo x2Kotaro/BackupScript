@@ -118,12 +118,9 @@ end
 
 ---- Auto Stats ----
 do
-	local Order = Stats.SmartOrder("Fruit", {})
-	Check("smart = weapon, Defense, then the rest", table.concat(Order, ",") == "Fruit,Defense,Melee,Sword", table.concat(Order, ","))
-	Order = Stats.SmartOrder("Auto", { Melee = 10, Sword = 4000, Fruit = 50 })
-	Check("smart Auto picks the highest weapon stat", Order[1] == "Sword" and Order[2] == "Defense", table.concat(Order, ","))
-	Order = Stats.SmartOrder("Auto", {})
-	Check("smart Auto with no stats starts at Fruit", Order[1] == "Fruit")
+	Check("only picked stats get points", #Stats.Plan(500, { Melee = 0, Sword = 0 }, { "Sword" }, 5450) == 1
+		and Stats.Plan(500, { Melee = 0, Sword = 0 }, { "Sword" }, 5450)[1][1] == "Sword")
+	Check("nothing picked = nothing", #Stats.Plan(500, {}, {}, 5450) == 0)
 
 	-- measured account: Defense 5450, DF 5450, 2171 free points
 	local Steps = Stats.Plan(2171, { Melee = 0, Defense = 5450, Sword = 0, Fruit = 5450 }, { "Fruit", "Defense", "Melee", "Sword" }, 5450)
@@ -233,11 +230,6 @@ do
 	Check("incognito leaves other numbers", Privacy.Mask("lvl 24607228560", { "x" }, "2460722856", "H") == "lvl 24607228560")
 	Check("incognito escapes pattern characters", Privacy.Mask("a.b-c", { "a.b-c" }, nil, "Z") == "Z")
 
-	local List = { { id = "me", playing = 1, maxPlayers = 12, ping = 10 }, { id = "a", playing = 8, maxPlayers = 12, ping = 40 },
-		{ id = "b", playing = 2, maxPlayers = 12, ping = 90 }, { id = "full", playing = 12, maxPlayers = 12, ping = 1 } }
-	Check("smallest server, not mine / full", Server.Pick(List, "Players", "me") == "b")
-	Check("lowest ping server", Server.Pick(List, "Ping", "me") == "a")
-	Check("no servers", Server.Pick(nil, "Players", "me") == nil)
 end
 
 ---- Chest open evidence ----
@@ -321,6 +313,37 @@ do
 	Check("passive hit from roll result", PassiveRoll.Hit({ { PassiveName = "Wisdom" }, { PassiveName = "Chance" } }, { "Chance" }) == "Chance")
 	Check("passive miss", PassiveRoll.Hit({ { PassiveName = "Wisdom" } }, { "Chance" }) == nil)
 	Check("passive bad result", PassiveRoll.Hit(nil, { "Chance" }) == nil)
+end
+
+---- Switch Target ----
+do
+	local A, B, C = { Name = "A" }, { Name = "B" }, { Name = "C" }
+	Check("switch: first seen order", Farm.SwitchNext({ A, B, C }, A) == B and Farm.SwitchNext({ A, B, C }, B) == C)
+	Check("switch: wraps round", Farm.SwitchNext({ A, B, C }, C) == A)
+	Check("switch: list order does not matter", Farm.SwitchNext({ C, A, B }, A) == B)
+	Check("switch: current died = next in line", Farm.SwitchNext({ A, C }, B) == A)
+	local D = { Name = "D" }
+	Check("switch: new spawn goes last", Farm.SwitchNext({ D, A, B, C }, C) == D and Farm.SwitchNext({ D, A }, D) == A)
+	Check("switch: lone mob stays", Farm.SwitchNext({ A }, A) == A)
+	Check("switch: empty = nil", Farm.SwitchNext({}, A) == nil)
+end
+
+---- Rare boss clock ----
+do
+	local Born = 1795316350
+	local KS, MM = { Name = "King Samurai", Every = 3600 }, { Name = "Ms. Mother", Every = 7200 }
+	Check("rare: spawn second = 0", Boss.RareIn(3600, Born, Born + 86400) == 0)
+	Check("rare: 3m07s before the 24h spawn", Boss.RareIn(3600, Born, Born + 86400 - 187) == 187)
+	Check("rare: just after spawn = a full period", Boss.RareIn(3600, Born, Born + 86401) == 3599)
+	local In, Clock = Boss.RareNext({ KS, MM }, Born, Born + 3600 + 1800)
+	Check("rare: soonest clock wins", In == 1800 and Clock == KS)
+	Check("rare: wait when it spawns within RareAhead", Boss.RareWaitHere({ KS }, Born, Born + 3600 - 200))
+	Check("rare: wait just after spawn (grace)", Boss.RareWaitHere({ KS }, Born, Born + 3600 + 10))
+	Check("rare: hop when far away", not Boss.RareWaitHere({ KS }, Born, Born + 3600 + 600))
+	Check("rare: keep server spawning in 2 min", Boss.RareKeep({ KS }, Born, Born + 3600 - 120))
+	Check("rare: skip server spawning in 10s (cannot arrive)", not Boss.RareKeep({ KS }, Born, Born + 3600 - 10))
+	Check("rare: skip server spawning in 10 min", not Boss.RareKeep({ KS }, Born, Born + 3600 - 600))
+	Check("rare: no CreatedAt = skip", not Boss.RareKeep({ KS }, nil, Born))
 end
 
 Summary()

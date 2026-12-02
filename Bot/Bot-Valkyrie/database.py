@@ -276,8 +276,8 @@ async def add_or_update_map(map_name: str, place_id: int = None) -> bool:
             async with conn.cursor() as cursor:
                 await cursor.execute(
                     """INSERT INTO maps (map_name, place_id)
-                       VALUES (%s, %s)
-                       ON DUPLICATE KEY UPDATE place_id = COALESCE(VALUES(place_id), place_id)""",
+                       VALUES (%s, %s) AS new
+                       ON DUPLICATE KEY UPDATE place_id = COALESCE(new.place_id, place_id)""",
                     (map_name, place_id)
                 )
         return True
@@ -398,59 +398,86 @@ async def has_lifetime_permission(discord_id: int, map_name: str):
 async def grant_permission(discord_id: int, map_name: str, key_value: str, discord_name: str, token: str, duration_days: int = None):
     # duration_days None = lifetime; otherwise access expires that many days from now.
     # Renewals extend from the later of now or the current (unexpired) expiry.
-    import datetime
+    # One transaction: a failure part way rolls everything back, so a new machine
+    # never keeps a token without a permission (that left empty machines behind).
     pool = await get_db_pool()
     try:
         async with pool.acquire() as conn:
-            async with conn.cursor() as cursor:
-                # 1. Ensure user has a token
-                await cursor.execute(
-                    """INSERT INTO whitelist_tokens (discord_id, discord_name, token)
-                       VALUES (%s, %s, %s)
-                       ON DUPLICATE KEY UPDATE discord_name = VALUES(discord_name)""",
-                    (discord_id, discord_name, token)
-                )
-
-                # Compute new expiry, stacking onto any remaining time for monthly renewals
-                expires_at = None
-                if duration_days is not None:
-                    await cursor.execute(
-                        "SELECT expires_at FROM whitelist_permissions WHERE discord_id = %s AND map_name = %s",
-                        (discord_id, map_name)
-                    )
-                    existing = await cursor.fetchone()
-                    if existing and existing["expires_at"] is None:
-                        # Already lifetime -- a timed key must never downgrade it.
-                        expires_at = None
-                    else:
-                        now = datetime.datetime.now()
-                        base = now
-                        if existing and existing["expires_at"] > now:
-                            base = existing["expires_at"]
-                        expires_at = base + datetime.timedelta(days=duration_days)
-
-                # 2. Grant / renew Map Permission
-                await cursor.execute(
-                    """INSERT INTO whitelist_permissions (discord_id, map_name, redeemed_key, granted_at, expires_at)
-                       VALUES (%s, %s, %s, NOW(), %s)
-                       ON DUPLICATE KEY UPDATE redeemed_key = VALUES(redeemed_key),
-                                               granted_at = NOW(),
-                                               expires_at = VALUES(expires_at)""",
-                    (discord_id, map_name, key_value, expires_at)
-                )
-
-                # 3. Log it
-                await cursor.execute(
-                    """INSERT INTO key_logs (discord_id, key_value, map_name, token_generated)
-                       VALUES (%s, %s, %s, %s)""",
-                    (discord_id, key_value, map_name, token)
-                )
-        return True
-    except aiomysql.IntegrityError:
+            await conn.begin()
+            try:
+                granted = await _grant_permission_tx(conn, discord_id, map_name, key_value, discord_name, token, duration_days)
+            except Exception:
+                await conn.rollback()
+                raise
+            if granted:
+                await conn.commit()
+            else:
+                await conn.rollback()
+            return granted
+    except Exception:
+        import traceback
+        traceback.print_exc()
         return False
     finally:
         pool.close()
         await pool.wait_closed()
+
+
+async def _grant_permission_tx(conn, discord_id, map_name, key_value, discord_name, token, duration_days):
+    import datetime
+    async with conn.cursor() as cursor:
+        # Machines 2+ (negative ids) must still exist: prune_empty_machines may
+        # have just removed an empty one. FOR UPDATE holds it until commit.
+        if discord_id < 0:
+            await cursor.execute(
+                "SELECT id FROM license_machines WHERE license_id = %s FOR UPDATE", (discord_id,)
+            )
+            if await cursor.fetchone() is None:
+                return False
+
+        # 1. Ensure user has a token
+        await cursor.execute(
+            """INSERT INTO whitelist_tokens (discord_id, discord_name, token)
+               VALUES (%s, %s, %s) AS new
+               ON DUPLICATE KEY UPDATE discord_name = new.discord_name""",
+            (discord_id, discord_name, token)
+        )
+
+        # Compute new expiry, stacking onto any remaining time for monthly renewals
+        expires_at = None
+        if duration_days is not None:
+            await cursor.execute(
+                "SELECT expires_at FROM whitelist_permissions WHERE discord_id = %s AND map_name = %s",
+                (discord_id, map_name)
+            )
+            existing = await cursor.fetchone()
+            if existing and existing["expires_at"] is None:
+                # Already lifetime -- a timed key must never downgrade it.
+                expires_at = None
+            else:
+                now = datetime.datetime.now()
+                base = now
+                if existing and existing["expires_at"] > now:
+                    base = existing["expires_at"]
+                expires_at = base + datetime.timedelta(days=duration_days)
+
+        # 2. Grant / renew Map Permission
+        await cursor.execute(
+            """INSERT INTO whitelist_permissions (discord_id, map_name, redeemed_key, granted_at, expires_at)
+               VALUES (%s, %s, %s, NOW(), %s) AS new
+               ON DUPLICATE KEY UPDATE redeemed_key = new.redeemed_key,
+                                       granted_at = NOW(),
+                                       expires_at = new.expires_at""",
+            (discord_id, map_name, key_value, expires_at)
+        )
+
+        # 3. Log it
+        await cursor.execute(
+            """INSERT INTO key_logs (discord_id, key_value, map_name, token_generated)
+               VALUES (%s, %s, %s, %s)""",
+            (discord_id, key_value, map_name, token)
+        )
+    return True
 
 async def get_all_user_permissions(discord_id: int):
     pool = await get_db_pool()
@@ -633,11 +660,32 @@ async def drop_machine(owner_id: int, machine_no: int) -> None:
         async with pool.acquire() as conn:
             async with conn.cursor() as cursor:
                 await cursor.execute(
-                    """DELETE m FROM license_machines m
-                       LEFT JOIN whitelist_tokens t ON t.discord_id = m.license_id
-                       WHERE m.owner_id = %s AND m.machine_no = %s AND t.discord_id IS NULL""",
+                    """DELETE m, t FROM license_machines m
+                       LEFT JOIN whitelist_tokens t ON t.discord_id = m.license_id AND t.discord_id < 0
+                       WHERE m.owner_id = %s AND m.machine_no = %s
+                         AND NOT EXISTS (SELECT 1 FROM whitelist_permissions p WHERE p.discord_id = m.license_id)""",
                     (owner_id, machine_no)
                 )
+    finally:
+        pool.close()
+        await pool.wait_closed()
+
+
+async def prune_empty_machines(hours: int = 24) -> int:
+    """Removes machines 2+ that were created `hours` ago or more and never got a
+    permission (a redeem that never finished). Machine 1 is never touched. -> count."""
+    pool = await get_db_pool()
+    try:
+        async with pool.acquire() as conn:
+            async with conn.cursor() as cursor:
+                await cursor.execute(
+                    """DELETE m, t FROM license_machines m
+                       LEFT JOIN whitelist_tokens t ON t.discord_id = m.license_id AND t.discord_id < 0
+                       WHERE m.created_at < NOW() - INTERVAL %s HOUR
+                         AND NOT EXISTS (SELECT 1 FROM whitelist_permissions p WHERE p.discord_id = m.license_id)""",
+                    (hours,)
+                )
+                return cursor.rowcount
     finally:
         pool.close()
         await pool.wait_closed()
@@ -813,8 +861,8 @@ async def set_user_language(discord_id: int, lang: str) -> bool:
         async with pool.acquire() as conn:
             async with conn.cursor() as cursor:
                 await cursor.execute(
-                    """INSERT INTO user_language (discord_id, lang) VALUES (%s, %s)
-                       ON DUPLICATE KEY UPDATE lang = VALUES(lang)""",
+                    """INSERT INTO user_language (discord_id, lang) VALUES (%s, %s) AS new
+                       ON DUPLICATE KEY UPDATE lang = new.lang""",
                     (discord_id, lang)
                 )
                 return True
@@ -832,8 +880,8 @@ async def add_key_admin(discord_id: int, discord_name: str, added_by: int) -> bo
             async with conn.cursor() as cursor:
                 await cursor.execute(
                     """INSERT INTO key_admins (discord_id, discord_name, added_by)
-                       VALUES (%s, %s, %s)
-                       ON DUPLICATE KEY UPDATE discord_name = VALUES(discord_name)""",
+                       VALUES (%s, %s, %s) AS new
+                       ON DUPLICATE KEY UPDATE discord_name = new.discord_name""",
                     (discord_id, discord_name, added_by)
                 )
         return True
@@ -906,8 +954,8 @@ async def set_setting(key: str, value: str) -> bool:
         async with pool.acquire() as conn:
             async with conn.cursor() as cursor:
                 await cursor.execute(
-                    """INSERT INTO `Setting` (`key`, `value`, `updatedAt`) VALUES (%s, %s, NOW(3))
-                       ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), `updatedAt` = NOW(3)""",
+                    """INSERT INTO `Setting` (`key`, `value`, `updatedAt`) VALUES (%s, %s, NOW(3)) AS new
+                       ON DUPLICATE KEY UPDATE `value` = new.`value`, `updatedAt` = NOW(3)""",
                     (key, value)
                 )
         return True

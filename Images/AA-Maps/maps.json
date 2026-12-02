@@ -259,11 +259,11 @@
     "world": "shibuya"
   },
   "skypiea": {
-    "cx": -1780.4865112304688,
-    "cz": -219.579,
-    "id": "skypiea_portal",
+    "cx": -1795,
+    "cz": -215,
+    "id": "infinite_tower_room_76",
     "map": "Sky Island",
-    "size": 279.3,
+    "size": 370,
     "world": "skypiea"
   },
   "tokyo_ghoul": {
@@ -297,5 +297,33 @@
     "map": "Future City (Tyrant's Invasion)",
     "size": 150,
     "world": "west_city_frieza"
+  },
+  "thriller_bark": {
+    "cx": -162,
+    "cz": -618,
+    "id": "infinite_tower_room_81",
+    "map": "Haunted Mansion",
+    "size": 270,
+    "world": "thriller_bark"
+  },
+  "assassin_park": {
+    "cx": 250,
+    "cz": -31,
+    "id": "infinite_tower_room_88",
+    "map": "Assassin Park",
+    "size": 260,
+    "world": "assassin_park"
+  },
+  "swordsmith": {
+    "cx": -168,
+    "cz": -328,
+    "id": "swordsmith_day",
+    "map": "Misty Village",
+    "size": 240,
+    "world": "swordsmith",
+    "also": [
+      "swordsmith_night",
+      "event_tower_swordsmith"
+    ]
   }
 }

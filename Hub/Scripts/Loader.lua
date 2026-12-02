@@ -83,6 +83,10 @@ local Products = {
         map    = "King Legacy",
         script = "https://www.valkyriehub.net/api/raw/kinglegacy",
     },
+    ["anime-champions-x"] = {
+        map    = "Anime Champions X",
+        script = "https://www.valkyriehub.net/api/raw/anime-champions-x",
+    },
 }
 
 -- Every Anime Zero place (lobby, match servers) serves both builds. The slug
@@ -139,6 +143,10 @@ local Place = {
     ["114068177100380"] = "cameraman-tower-defense",
 
     ["4520749081"] = "kinglegacy",
+
+    -- lobby + the [RUNS] match place (boss / mission / raid)
+    ["78266264678775"] = "anime-champions-x",
+    ["79755351995296"] = "anime-champions-x",
 
     -- A Kaitan build that is its own game: one PlaceId, one product.
     -- ["000000000000000"] = "haze-seas-kaitan",

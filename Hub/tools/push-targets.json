@@ -3,6 +3,10 @@
     "file": "AA.luau",
     "slug": "aa"
   },
+  "acx": {
+    "file": "AnimeChampionsX.lua",
+    "slug": "anime-champions-x"
+  },
   "az": {
     "file": "Anime-Zero.lua",
     "slug": "anime-zero"

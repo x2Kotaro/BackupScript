@@ -512,11 +512,11 @@ class Community:
                 await cur.execute(
                     """INSERT INTO community_xp
                          (discord_id, name, xp, level, messages, voice_minutes, weekly_xp, week, daily_xp, day, streak, last_day)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                       ON DUPLICATE KEY UPDATE name = VALUES(name), xp = VALUES(xp), level = VALUES(level),
-                         messages = VALUES(messages), voice_minutes = VALUES(voice_minutes),
-                         weekly_xp = VALUES(weekly_xp), week = VALUES(week), daily_xp = VALUES(daily_xp),
-                         day = VALUES(day), streak = VALUES(streak), last_day = VALUES(last_day)""",
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) AS new
+                       ON DUPLICATE KEY UPDATE name = new.name, xp = new.xp, level = new.level,
+                         messages = new.messages, voice_minutes = new.voice_minutes,
+                         weekly_xp = new.weekly_xp, week = new.week, daily_xp = new.daily_xp,
+                         day = new.day, streak = new.streak, last_day = new.last_day""",
                     (
                         member.id, str(member)[:255], xp, level,
                         row["messages"] + (1 if message else 0),
