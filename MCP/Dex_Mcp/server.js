@@ -46,6 +46,7 @@ const queue = []; // commands not yet handed to the bridge
 const pending = new Map(); // id -> { resolve, reject, timer }
 const waiters = []; // long-poll GET /cmd requests parked here
 let lastSeen = 0; // last time the bridge touched us
+let bridgeSession = null; // ?s= id of the bridge Lua state currently polling
 
 const isConnected = () => Date.now() - lastSeen < 5000;
 
@@ -220,6 +221,14 @@ const httpServer = http.createServer(async (req, res) => {
   lastSeen = Date.now();
 
   if (req.method === "GET" && path === "/cmd") {
+    // A new bridge session (rejoin, teleport, another place) has new scripts, so the
+    // decompile cache from the old one is dropped. Bridges without ?s= never clear it.
+    const session = new URLSearchParams((req.url || "").split("?")[1] || "").get("s");
+    if (session && session !== bridgeSession) {
+      if (bridgeSession) clearSourceCache();
+      bridgeSession = session;
+    }
+
     if (queue.length) {
       const cmd = queue.shift();
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -303,7 +312,7 @@ const TOOLS = [
   {
     name: "dex_tree",
     description:
-      "Walk the Roblox instance tree from a path. Returns names, class names and child counts. Depth is capped at 5 and total nodes at 2000 to keep output small.",
+      "Walk the Roblox instance tree from a path. Returns an indented `Name [Class]` outline; `+N` = unexpanded children. Depth max 5, 2000 nodes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -318,6 +327,11 @@ const TOOLS = [
           description: 'Unambiguous path as segments, e.g. ["Workspace","My.Weird.Name"].',
         },
         depth: { type: "number", description: "How many levels of children to expand. Default 2, max 5." },
+        max_children: { type: "number", description: "Children shown per node. Default 30, max 500." },
+        class_filter: {
+          type: "string",
+          description: 'Only nodes that are this class (IsA, or class name substring) and their ancestors, e.g. "RemoteEvent".',
+        },
       },
       additionalProperties: false,
     },
@@ -340,13 +354,41 @@ const TOOLS = [
   {
     name: "dex_decompile",
     description:
-      "Decompile a LocalScript / ModuleScript / Script using whichever decompiler Dex++ is configured for (built-in, Konstant, Shiny, or Advanced Decompiler). Can take several seconds.",
+      "Decompile a LocalScript / ModuleScript / Script with Dex++'s decompiler and return a line range. " +
+      "The source is cached per session, so reading further ranges or grepping it again is instant. Find lines first with dex_grep.",
     inputSchema: {
       type: "object",
       properties: {
         path: { type: "string", description: 'Dot path to the script instance.' },
         path_parts: { type: "array", items: { type: "string" } },
+        start_line: { type: "number", description: "First line, default 1." },
+        end_line: { type: "number", description: "Last line, default end of script." },
+        max_lines: { type: "number", description: "Lines per call. Default 300, max 3000 (max_chars also stops it at a line boundary)." },
+        refresh: { type: "boolean", description: "Decompile again instead of using the cache." },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "dex_grep",
+    description:
+      "Search the decompiled source of every client script under a path (LocalScript, ModuleScript, client RunContext Script). " +
+      "Returns matching lines with line numbers and context, grouped by script. Sources are cached, so a rerun is instant and continues past the time budget.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pattern: { type: "string", description: "Text to find (literal unless regex=true)." },
+        path: { type: "string", description: 'Script or container to search, e.g. "ReplicatedStorage.Modules". Default "game".' },
+        path_parts: { type: "array", items: { type: "string" } },
+        regex: { type: "boolean", description: "Treat pattern as a JavaScript regex. Default false." },
+        case_sensitive: { type: "boolean", description: "Default false." },
+        context: { type: "number", description: "Lines of context around each match. Default 1, max 5." },
+        limit: { type: "number", description: "Total matches returned. Default 30, max 200." },
+        max_per_script: { type: "number", description: "Matches per script. Default 5, max 50." },
+        max_scripts: { type: "number", description: "Scripts scanned. Default 200, max 2000." },
+        time_budget_ms: { type: "number", description: "Stop decompiling new scripts after this long. Default 40000, max 110000." },
+      },
+      required: ["pattern"],
       additionalProperties: false,
     },
   },
@@ -469,6 +511,332 @@ const TOOL_OPS = {
 };
 
 // ---------------------------------------------------------------------------
+// Output shaping: every result is capped, and tree / decompile / grep are turned
+// into plain text here so the model reads lines, not nested JSON.
+// ---------------------------------------------------------------------------
+
+const DEFAULT_MAX_CHARS = 6000;
+const HARD_MAX_CHARS = 32000;
+
+for (const tool of TOOLS) {
+  if (tool.name === "dex_status") continue;
+  tool.inputSchema.properties.max_chars = {
+    type: "number",
+    description: "Output cap in characters. Default 6000, max 32000.",
+  };
+}
+
+const CAP_HINTS = {
+  dex_tree: "Lower depth or max_children, add class_filter, or tree a deeper path.",
+  dex_props: "Pass filter to pick properties.",
+  dex_decompile: "Read a smaller start_line/end_line range.",
+  dex_grep: "Narrow the pattern or path, or lower limit/context.",
+  dex_exec: "Return less data.",
+  dex_select: "",
+  dex_inject: "Read the rest with dex_console.",
+  dex_spy: "Pass filter, since or a lower limit.",
+  dex_console: "Pass filter, errors_only or a lower count.",
+};
+
+function clampInt(value, fallback, min, max) {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function capText(text, maxChars, hint) {
+  text = text === undefined ? "null" : String(text);
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars)}\n... [cut at ${maxChars} of ${text.length} chars. ${hint || ""} Or raise max_chars.]`;
+}
+
+const clipLine = (s, n = 240) => (s.length > n ? `${s.slice(0, n)}…(+${s.length - n})` : s);
+
+// ---- dex_tree -------------------------------------------------------------
+
+function formatTree(data, maxChildren) {
+  const head = [`${data.Path} depth=${data.Depth}`];
+  if (data.Filter) head.push(`class_filter=${data.Filter}`);
+  if (data.Truncated) head.push("(node cap hit: tree a deeper path)");
+  const lines = [head.join(" ")];
+
+  const walk = (node, indent) => {
+    const pad = "  ".repeat(indent);
+    let kids = node.Children;
+    let more = node.More || 0;
+    // a bridge older than max_children sends every child: trim here instead
+    if (kids && data.MaxChildren === undefined && kids.length > maxChildren) {
+      more += kids.length - maxChildren;
+      kids = kids.slice(0, maxChildren);
+    }
+    const unexpanded = !kids && node.ChildCount > 0 ? ` +${node.ChildCount}` : "";
+    lines.push(`${pad}${node.Name} [${node.Class}]${unexpanded}`);
+    if (kids) for (const child of kids) walk(child, indent + 1);
+    if (more > 0) lines.push(`${pad}  ... +${more} more (raise max_children)`);
+  };
+  walk(data.Root, 0);
+  return lines.join("\n");
+}
+
+async function runTree(args) {
+  const maxChildren = clampInt(args.max_children, 30, 1, 500);
+  const data = await dispatch("tree", { ...args, max_children: maxChildren });
+  let text = formatTree(data, maxChildren);
+  if (args.class_filter && !data.Filter) text += "\n(bridge too old for class_filter: re-run DexBridge.lua)";
+  return text;
+}
+
+// ---- decompile cache --------------------------------------------------------
+
+const SOURCE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const sourceCache = new Map(); // key -> { path, cls, source }, oldest first
+let sourceCacheBytes = 0;
+
+function clearSourceCache() {
+  sourceCache.clear();
+  sourceCacheBytes = 0;
+}
+
+function pathParts(args) {
+  const parts = Array.isArray(args.path_parts)
+    ? args.path_parts.map(String)
+    : String(args.path || "").split(".").filter((p) => p !== "");
+  if (parts[0] === "game" || parts[0] === "Game") parts.shift();
+  return parts;
+}
+
+async function getSource(parts, refresh) {
+  const key = parts.join("\u0001");
+  const hit = sourceCache.get(key);
+  if (hit && !refresh) {
+    sourceCache.delete(key);
+    sourceCache.set(key, hit);
+    return { ...hit, cached: true };
+  }
+
+  const data = await dispatch("decompile", { path_parts: parts });
+  const entry = { path: data.Path, cls: data.Class, source: String(data.Source || "") };
+
+  if (hit) {
+    sourceCache.delete(key);
+    sourceCacheBytes -= hit.source.length;
+  }
+  sourceCache.set(key, entry);
+  sourceCacheBytes += entry.source.length;
+  for (const [k, v] of sourceCache) {
+    if (sourceCacheBytes <= SOURCE_CACHE_MAX_BYTES) break;
+    sourceCache.delete(k);
+    sourceCacheBytes -= v.source.length;
+  }
+  return { ...entry, cached: false };
+}
+
+const splitLines = (source) => source.split(/\r?\n/);
+
+// ---- dex_decompile ----------------------------------------------------------
+
+async function runDecompile(args, maxChars) {
+  const entry = await getSource(pathParts(args), args.refresh === true);
+  const lines = splitLines(entry.source);
+  const total = lines.length;
+  const start = clampInt(args.start_line, 1, 1, total);
+  const wantEnd = args.end_line === undefined ? total : clampInt(args.end_line, total, start, total);
+  const lineBudget = clampInt(args.max_lines, 300, 1, 3000);
+  const charBudget = maxChars - 200; // room for the header and footer
+
+  const body = [];
+  let used = 0;
+  let end = start - 1;
+  while (end < wantEnd && body.length < lineBudget) {
+    const line = lines[end];
+    if (body.length > 0 && used + line.length + 1 > charBudget) break;
+    body.push(line);
+    used += line.length + 1;
+    end++;
+  }
+
+  const head = `-- ${entry.path} [${entry.cls}] lines ${start}-${end} of ${total}${entry.cached ? " (cached)" : ""}`;
+  const foot = end < wantEnd ? `\n-- more: start_line=${end + 1}` : "";
+  return `${head}\n${body.join("\n")}${foot}`;
+}
+
+// ---- dex_grep ---------------------------------------------------------------
+
+// Runs through the plain exec op, so it works with any bridge version. The list comes back
+// as <=3500-char string chunks because the bridge clamps strings at 4000 and tables at 200.
+function scriptListCode(parts) {
+  const json = JSON.stringify(parts);
+  let eq = "";
+  while (json.includes(`]${eq}]`)) eq += "=";
+  return `
+local H = game:GetService("HttpService")
+local parts = H:JSONDecode([${eq}[${json} ]${eq}])
+local cur = game
+for _, n in ipairs(parts) do
+	local nx = cur:FindFirstChild(n)
+	if not nx and cur == game then
+		local ok, s = pcall(game.GetService, game, n)
+		if ok then nx = s end
+	end
+	if not nx then error(("path not found: %q under %s"):format(n, cur:GetFullName()), 0) end
+	cur = nx
+end
+local skip = { CoreGui = true, CorePackages = true, RobloxReplicatedStorage = true }
+local out = {}
+local function want(d)
+	if d:IsA("LocalScript") or d:IsA("ModuleScript") then return true end
+	if d.ClassName == "Script" then
+		local ok, rc = pcall(function() return d.RunContext end)
+		return ok and rc == Enum.RunContext.Client
+	end
+	return false
+end
+local function add(d)
+	local p, x = {}, d
+	while x and x ~= game do
+		table.insert(p, 1, x.Name)
+		x = x.Parent
+	end
+	if x == game then out[#out + 1] = p end
+end
+local function scan(root)
+	local ok, list = pcall(root.GetDescendants, root)
+	if not ok then return end
+	for _, d in ipairs(list) do
+		if want(d) then add(d) end
+	end
+end
+if cur == game then
+	for _, svc in ipairs(game:GetChildren()) do
+		if not skip[svc.ClassName] and not skip[svc.Name] then scan(svc) end
+	end
+else
+	if want(cur) then add(cur) end
+	scan(cur)
+end
+local s = H:JSONEncode(out)
+local chunks = {}
+for i = 1, #s, 3500 do chunks[#chunks + 1] = s:sub(i, i + 3499) end
+return chunks
+`;
+}
+
+async function listScripts(parts) {
+  const data = await dispatch("exec", { code: scriptListCode(parts) });
+  const chunks = (data && data.Returned && data.Returned[0]) || {};
+  const json = Array.isArray(chunks)
+    ? chunks.join("")
+    : Object.keys(chunks)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => chunks[k])
+        .join("");
+  return json ? JSON.parse(json) : [];
+}
+
+async function runGrep(args) {
+  if (typeof args.pattern !== "string" || args.pattern === "") throw new Error("dex_grep needs a pattern");
+
+  const flags = args.case_sensitive === true ? "" : "i";
+  let re;
+  try {
+    re = args.regex === true
+      ? new RegExp(args.pattern, flags)
+      : new RegExp(args.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), flags);
+  } catch (e) {
+    throw new Error(`bad regex: ${e.message}`);
+  }
+
+  const context = clampInt(args.context, 1, 0, 5);
+  const limit = clampInt(args.limit, 30, 1, 200);
+  const perScript = clampInt(args.max_per_script, 5, 1, 50);
+  const maxScripts = clampInt(args.max_scripts, 200, 1, 2000);
+  const budgetMs = clampInt(args.time_budget_ms, 40000, 2000, 110000);
+
+  const rootParts = pathParts(args);
+  const all = await listScripts(rootParts);
+  const keyOf = (p) => p.join("\u0001");
+  // cached scripts first: a rerun after a time-budget stop picks up where it ended
+  const ordered = all
+    .map((p, i) => ({ p, i, cached: sourceCache.has(keyOf(p)) }))
+    .sort((a, b) => (a.cached === b.cached ? a.i - b.i : a.cached ? -1 : 1))
+    .slice(0, maxScripts)
+    .map((x) => x.p);
+
+  const startedAt = Date.now();
+  const groups = [];
+  let total = 0;
+  let scanned = 0;
+  let hitScripts = 0;
+  let failed = 0;
+  let outOfTime = false;
+  let limited = false;
+
+  for (const parts of ordered) {
+    if (total >= limit) {
+      limited = true;
+      break;
+    }
+    if (!sourceCache.has(keyOf(parts)) && Date.now() - startedAt > budgetMs) {
+      outOfTime = true;
+      break;
+    }
+
+    let entry;
+    try {
+      entry = await getSource(parts, false);
+    } catch {
+      failed++;
+      scanned++;
+      continue;
+    }
+    scanned++;
+
+    const lines = splitLines(entry.source);
+    const hits = [];
+    let scriptTotal = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (!re.test(lines[i])) continue;
+      scriptTotal++;
+      if (hits.length < perScript && total < limit) {
+        hits.push(i);
+        total++;
+      }
+    }
+    if (!hits.length) continue;
+    hitScripts++;
+
+    const out = [`== ${entry.path} [${entry.cls}] ${scriptTotal} match${scriptTotal === 1 ? "" : "es"}`];
+    const isHit = new Set(hits);
+    let last = -2;
+    for (const h of hits) {
+      const from = Math.max(0, h - context);
+      const to = Math.min(lines.length - 1, h + context);
+      if (last >= 0 && from > last + 1) out.push("  --");
+      for (let i = Math.max(from, last + 1); i <= to; i++) {
+        out.push(`  ${i + 1}${isHit.has(i) ? ":" : "-"} ${clipLine(lines[i].trim())}`);
+      }
+      last = Math.max(last, to);
+    }
+    if (scriptTotal > hits.length) out.push(`  ... +${scriptTotal - hits.length} more in this script`);
+    groups.push(out.join("\n"));
+  }
+
+  const where = rootParts.length ? rootParts.join(".") : "game";
+  const head = [`grep ${JSON.stringify(args.pattern)} in ${where}: ${total} shown in ${hitScripts} scripts, scanned ${scanned}/${all.length}`];
+  if (failed) head.push(`${failed} failed to decompile`);
+  if (all.length > maxScripts) head.push(`max_scripts=${maxScripts} skipped ${all.length - maxScripts}`);
+  if (limited) head.push("limit reached");
+  if (outOfTime) head.push("time budget hit: rerun to continue (scanned scripts are cached)");
+  return [head.join("; "), ...groups].join("\n");
+}
+
+const SHAPED_TOOLS = {
+  dex_tree: runTree,
+  dex_decompile: runDecompile,
+  dex_grep: runGrep,
+};
+
+// ---------------------------------------------------------------------------
 // dex_inject: the source is resolved here, on the Node side, so the game never
 // needs filesystem access to the repo and the bridge only ever sees plain text.
 // ---------------------------------------------------------------------------
@@ -527,8 +895,9 @@ async function prepareInject(args) {
 // listener with it, so Dex reports Failed the moment the session closes.
 const stdioSend = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");
 
+// Compact JSON: indentation alone made results ~2.7x bigger.
 function toolText(obj) {
-  const text = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+  const text = typeof obj === "string" ? obj : JSON.stringify(obj);
   return { content: [{ type: "text", text }] };
 }
 
@@ -564,12 +933,22 @@ async function handleMessage(msg, send) {
     case "tools/call": {
       const name = params && params.name;
       const op = TOOL_OPS[name];
-      if (!op) {
+      const shaper = SHAPED_TOOLS[name];
+      if (!op && !shaper) {
         replyError(id, -32602, `unknown tool: ${name}`);
         return;
       }
       try {
-        let callArgs = (params && params.arguments) || {};
+        let callArgs = { ...((params && params.arguments) || {}) };
+        const maxChars = clampInt(callArgs.max_chars, DEFAULT_MAX_CHARS, 200, HARD_MAX_CHARS);
+        delete callArgs.max_chars;
+
+        if (shaper) {
+          const text = await shaper(callArgs, maxChars);
+          reply(id, toolText(capText(text, maxChars, CAP_HINTS[name])));
+          return;
+        }
+
         let info = null;
 
         if (name === "dex_inject") {
@@ -579,7 +958,9 @@ async function handleMessage(msg, send) {
         }
 
         const data = await dispatch(op, callArgs);
-        reply(id, toolText(info && data && typeof data === "object" ? { ...info, ...data } : data));
+        const merged = info && data && typeof data === "object" ? { ...info, ...data } : data;
+        const text = typeof merged === "string" ? merged : JSON.stringify(merged);
+        reply(id, toolText(capText(text, maxChars, CAP_HINTS[name])));
       } catch (e) {
         reply(id, { content: [{ type: "text", text: `ERROR: ${e.message}` }], isError: true });
       }

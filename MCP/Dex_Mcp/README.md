@@ -148,14 +148,17 @@ loadstring(request({ Url = "http://127.0.0.1:8790/bridge.lua", Method = "GET" })
 | tool | ทำอะไร | args |
 |---|---|---|
 | `dex_status` | เช็คว่า bridge ต่ออยู่ + ข้อมูล place/player | — |
-| `dex_tree` | เดิน instance tree | `path`, `path_parts`, `depth` (default 2, max 5) |
+| `dex_tree` | เดิน instance tree (ข้อความเยื้อง `Name [Class]`, `+N` = ลูกที่ยังไม่กาง) | `path`, `path_parts`, `depth` (default 2, max 5), `max_children` (30, max 500), `class_filter` |
 | `dex_props` | อ่าน property ทั้งหมด (รวมที่สืบทอดมา) | `path`, `filter`, `include_hidden` |
-| `dex_decompile` | decompile script | `path` |
+| `dex_decompile` | decompile script คืนเป็นช่วงบรรทัด (cache ต่อ session) | `path`, `start_line`, `end_line`, `max_lines` (300), `refresh` |
+| `dex_grep` | ค้นข้อความใน source ทุก client script ใต้ path (cache เดียวกัน) | `pattern`, `path`, `regex`, `case_sensitive`, `context` (1), `limit` (30), `max_per_script` (5), `max_scripts` (200), `time_budget_ms` (40000) |
 | `dex_exec` | รัน Luau แล้วเอาค่ากลับ | `code` |
 | `dex_select` | เลื่อน Dex explorer ไปที่ instance นั้น | `path` |
 | `dex_inject` | ยิงสคริปต์ทั้งไฟล์เข้าเกม แล้วเอา console กลับมา | `file`, `url`, `code`, `chunk_name`, `capture_ms`, `cleanup` |
 | `dex_console` | อ่าน console ย้อนหลัง (LogService) | `count`, `filter`, `errors_only` |
 | `dex_spy` | ดักทุก remote ที่ไคลเอนต์ยิงออก (ทุกสคริปต์ รวมของเกมเอง) | `action`, `incoming`, `max`, `limit`, `direction`, `filter`, `since` |
+
+**ทุก tool (ยกเว้น `dex_status`) รับ `max_chars`** (default 6000, max 32000) ผลลัพธ์ส่งเป็น JSON แบบไม่เว้นวรรค ถ้ายาวเกินจะถูกตัด พร้อมบอกวิธีขอส่วนที่เหลือ
 
 **เรื่อง path:** ใช้ dot path เช่น `"game.Workspace.Baseplate"` หรือ `"Workspace.Baseplate"` ก็ได้ ถ้าชื่อ instance มีจุดอยู่ในตัวเอง ให้ส่ง `path_parts` เป็น array แทน เช่น `["Workspace", "My.Weird.Name"]`
 

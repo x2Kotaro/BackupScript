@@ -242,9 +242,20 @@ end
 function handlers.tree(args)
 	local root = resolve(args)
 	local depth = math.clamp(tonumber(args.depth) or 2, 0, CONFIG.MaxDepth)
+	local maxChildren = math.clamp(tonumber(args.max_children) or 30, 1, 500)
+	local filter = (type(args.class_filter) == "string" and args.class_filter ~= "") and args.class_filter or nil
+	local lowerFilter = filter and string.lower(filter)
 	local budget = CONFIG.MaxNodes
 	local hitCap = false
 
+	local function matches(inst)
+		if not filter then return true end
+		local ok, isA = pcall(inst.IsA, inst, filter)
+		if ok and isA then return true end
+		return string.find(string.lower(inst.ClassName), lowerFilter, 1, true) ~= nil
+	end
+
+	-- returns the node and whether it or anything kept below it matches class_filter
 	local function build(inst, d)
 		local children = inst:GetChildren()
 		local node = {
@@ -252,27 +263,44 @@ function handlers.tree(args)
 			Class = inst.ClassName,
 			ChildCount = #children,
 		}
+		local matched = matches(inst)
 
 		if d > 0 and #children > 0 then
-			node.Children = {}
+			local kids, more = {}, 0
 			for _, child in ipairs(children) do
+				if not filter and #kids >= maxChildren then
+					more = #children - #kids
+					break
+				end
 				if budget <= 0 then
 					hitCap = true
 					break
 				end
-				budget = budget - 1
-				table.insert(node.Children, build(child, d - 1))
+				local sub, subMatched = build(child, d - 1)
+				if subMatched then
+					matched = true
+					if #kids < maxChildren then
+						budget = budget - 1
+						table.insert(kids, sub)
+					else
+						more = more + 1
+					end
+				end
 			end
+			node.Children = kids
+			node.More = more > 0 and more or nil
 		end
 
-		return node
+		return node, matched
 	end
 
 	return {
 		Path = safePath(root),
 		Depth = depth,
+		MaxChildren = maxChildren,
+		Filter = filter,
 		Truncated = hitCap,
-		Root = build(root, depth),
+		Root = (build(root, depth)),
 	}
 end
 
@@ -1047,12 +1075,15 @@ end)]],
 	end
 end
 
+-- one id per Lua state: the server drops its decompile cache when a new one starts polling
+local SessionId = HttpService:GenerateGUID(false)
+
 task.spawn(function()
 	warn("[DexBridge] connecting to " .. CONFIG.Host)
 	local wasDown = true
 
 	while running do
-		local ok, res = get("/cmd")
+		local ok, res = get("/cmd?s=" .. SessionId)
 
 		if not ok or not res then
 			if not wasDown then
