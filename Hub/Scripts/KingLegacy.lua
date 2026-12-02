@@ -4381,24 +4381,29 @@ end
 -- Behind (user 2026-11-23) = หลังเป้า ระดับเดียวกับลำตัว / Look = ทิศที่เป้าหัน (ตาม CFrame ทุกเฟรม)
 -- ระยะห่างทุกตำแหน่ง = สไลเดอร์ Distance อันเดียว (PositionHeight) - user ไม่เอาสไลเดอร์แยกของ Behind
 Farm.Angle = 0
+-- Never exactly above / below the target (measured live 2026-12-02, Skull King): with X/Z identical, the game's M1
+-- turns the character toward MouseHit flattened to our own height = the same point -> NaN CFrame (0.03 s after
+-- "True Muramasa M1"). NaN replicates, the server flings us below FallenPartsDestroyHeight (-500), the root is
+-- deleted and we die every ~7 s. Any horizontal gap avoids it; 0.75 studs keeps M1 / skills in reach.
+Farm.StandNudge = Vector3.new(0.75, 0, 0)
 function Farm.StandPoint(Position, Dt, Look)
     local C = Config()
-    if Farm.Above then return Position + Vector3.new(0, Farm.Above, 0) end
+    if Farm.Above then return Position + Farm.StandNudge + Vector3.new(0, Farm.Above, 0) end
     local Height = Farm.HeightOverride or tonumber(C.PositionHeight) or 8
     if C.AttackPosition == "Below" and not Farm.HeightOverride then
-        return Position - Vector3.new(0, Height, 0)
+        return Position + Farm.StandNudge - Vector3.new(0, Height, 0)
     elseif C.AttackPosition == "Behind" and not Farm.HeightOverride then
         local Flat = Look and Vector3.new(Look.X, 0, Look.Z)
         if Flat and Flat.Magnitude > 0.01 then
             return Position - Flat.Unit * Height
         end
-        return Position + Vector3.new(0, Height, 0)
+        return Position + Farm.StandNudge + Vector3.new(0, Height, 0)
     elseif C.AttackPosition == "Orbit" then
         local Radius = tonumber(C.OrbitRadius) or 6
         Farm.Angle = (Farm.Angle + Dt * (tonumber(C.OrbitSpeed) or 5) * 0.6) % (math.pi * 2)
         return Position + Vector3.new(math.cos(Farm.Angle) * Radius, Height, math.sin(Farm.Angle) * Radius)
     end
-    return Position + Vector3.new(0, Height, 0)
+    return Position + Farm.StandNudge + Vector3.new(0, Height, 0)
 end
 
 ---- Footer: invisible floor under the feet while pinned (user 2026-11-22, like Anime Zero) ----
