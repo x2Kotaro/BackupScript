@@ -3,6 +3,7 @@
 import React from "react"
 import { COLORS, Header, PopupFrame, RARITY, Segment } from "@/components/account/dungeon-config"
 import type { ControlItem, ControlSection, ControlValue } from "@/components/account/control-script"
+import { KL_TIER_COLORS, klItemImage } from "@/lib/kl-item-images"
 
 /**
  * The hub's other separate windows on the site: Macro Config, Steps, Select
@@ -27,7 +28,15 @@ export interface PickData {
     sections: ControlSection[]
 }
 
+/** A separate hub window (King Legacy: Boss, Sea Event, Halloween, Items, Priority) as tabs of control sections. */
+export interface HubWindowData {
+    title: string
+    subtitle?: string
+    tabs: { name: string; sections: ControlSection[] }[]
+}
+
 export interface HubPopupsData {
+    windows?: Record<string, HubWindowData>
     macro?: MacroData
     steps?: StepsData
     lock?: PickData
@@ -374,6 +383,204 @@ export function PickWindow({
                     </div>
                 )}
             </div>
+        </PopupFrame>
+    )
+}
+
+function ArtThumb({ art }: { art?: string }) {
+    const [broken, setBroken] = React.useState(false)
+    if (!art) return null
+    const [cat, ...rest] = art.split("|")
+    const src = klItemImage(cat, rest.join("|"))
+    if (!src || broken) return null
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} className="w-6 h-6 object-contain shrink-0" />
+}
+
+function rarityTint(rarity?: string): string {
+    return (rarity && (RARITY[rarity] ?? KL_TIER_COLORS[rarity])) || "#a1a1aa"
+}
+
+/**
+ * A pick list whose order matters: the picked ones on top, numbered, with up / down (and remove unless `keep`),
+ * then everything not picked yet to add at the end. Filtered by a search box once the list is long.
+ */
+function OrderedList({ item, valueOf, send, disabled }: { item: ControlItem; valueOf: ValueOf; send: Send; disabled: boolean }) {
+    const value = ((valueOf(item) as string[]) ?? []).filter((option) => (item.options ?? []).includes(option))
+    const rest = (item.options ?? []).filter((option) => !value.includes(option))
+    const [query, setQuery] = React.useState("")
+    const needle = query.trim().toLowerCase()
+    const label = (option: string) => item.details?.[option]?.name ?? option
+    const shownRest = rest.filter((option) => !needle || label(option).toLowerCase().includes(needle))
+    const move = (at: number, step: number) => {
+        const to = at + step
+        if (to < 0 || to >= value.length) return
+        const next = [...value]
+        ;[next[at], next[to]] = [next[to], next[at]]
+        send(item, next)
+    }
+    const row = (option: string, children: React.ReactNode, on: boolean) => {
+        const detail = item.details?.[option]
+        return (
+            <div
+                className="flex items-center gap-2.5 h-10 px-2.5 rounded-lg border"
+                style={{ background: on ? COLORS.lift : COLORS.raised, borderColor: on ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.06)" }}
+            >
+                {children}
+                <ArtThumb art={detail?.art} />
+                <span className="flex-1 min-w-0 text-[13px] truncate" style={{ color: COLORS.text }}>{label(option)}</span>
+                {detail?.rarity && (
+                    <span className="text-[11px] shrink-0" style={{ color: rarityTint(detail.rarity) }}>{detail.rarity}</span>
+                )}
+                {detail?.sub && <span className="text-[11px] tabular-nums text-[#71717a] shrink-0 max-w-[40%] truncate">{detail.sub}</span>}
+            </div>
+        )
+    }
+    const iconButton = (text: string, title: string, onClick: () => void, off = false) => (
+        <button
+            type="button"
+            title={title}
+            aria-label={title}
+            disabled={disabled || off}
+            onClick={onClick}
+            className="w-6 h-6 rounded-md text-xs text-[#a1a1aa] hover:text-white cursor-pointer disabled:cursor-default disabled:opacity-30"
+            style={{ background: COLORS.hover }}
+        >
+            {text}
+        </button>
+    )
+
+    return (
+        <div>
+            <div className="flex items-center justify-between gap-3 mb-1.5">
+                <span className="text-xs text-[#a1a1aa]">
+                    {item.name}
+                    {!item.keep && <span className="ml-1.5 tabular-nums text-[#71717a]">{value.length}/{(item.options ?? []).length}</span>}
+                </span>
+                {!item.keep && (
+                    <SmallButton disabled={disabled || value.length === 0} onClick={() => send(item, [])}>
+                        Clear
+                    </SmallButton>
+                )}
+            </div>
+            {item.desc && <p className="mb-2 text-[11px] text-[#71717a]">{item.desc}</p>}
+            {value.length > 0 && (
+                <ol className="space-y-1 mb-3">
+                    {value.map((option, at) => (
+                        <li key={option}>
+                            {row(
+                                option,
+                                <>
+                                    <span className="w-5 h-5 rounded-full grid place-items-center text-[11px] tabular-nums shrink-0" style={{ background: COLORS.text, color: COLORS.bg }}>{at + 1}</span>
+                                    <span className="flex gap-1 order-last shrink-0">
+                                        {iconButton("▲", "เลื่อนขึ้น", () => move(at, -1), at === 0)}
+                                        {iconButton("▼", "เลื่อนลง", () => move(at, 1), at === value.length - 1)}
+                                        {!item.keep && iconButton("✕", "เอาออก", () => send(item, value.filter((each) => each !== option)))}
+                                    </span>
+                                </>,
+                                true,
+                            )}
+                        </li>
+                    ))}
+                </ol>
+            )}
+            {!item.keep && rest.length > 0 && (
+                <>
+                    {rest.length > 10 && (
+                        <input
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="ค้นหา"
+                            aria-label="ค้นหา"
+                            className="mb-1.5 w-full h-8 px-2.5 rounded-lg border border-white/[0.08] bg-transparent text-[13px] outline-none placeholder:text-[#71717a] focus:border-white/25"
+                        />
+                    )}
+                    <ul className="space-y-1">
+                        {shownRest.map((option) => (
+                            <li key={option}>
+                                <button type="button" disabled={disabled} onClick={() => send(item, [...value, option])} className="w-full text-left cursor-pointer disabled:cursor-default">
+                                    {row(option, <span className="w-5 h-5 grid place-items-center text-sm text-[#71717a] shrink-0">+</span>, false)}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+        </div>
+    )
+}
+
+/** Any separate hub window: its tabs down the side, each tab's controls on the right. */
+export function HubWindow({
+    data,
+    disabled,
+    valueOf,
+    send,
+    renderItem,
+    onClose,
+}: {
+    data: HubWindowData
+    disabled: boolean
+    valueOf: ValueOf
+    send: Send
+    renderItem: (item: ControlItem) => React.ReactNode
+    onClose: () => void
+}) {
+    const [index, setIndex] = React.useState(0)
+    const tab = data.tabs[Math.min(index, data.tabs.length - 1)]
+    const picked = (each: HubWindowData["tabs"][number]) =>
+        each.sections.reduce((sum, section) => sum + section.items.filter((item) => item.multi && !item.keep).reduce((n, item) => n + ((valueOf(item) as string[]) ?? []).length, 0), 0)
+    const switchOn = (each: HubWindowData["tabs"][number]) =>
+        each.sections.some((section) => section.items.some((item) => (item.kind ?? "toggle") === "toggle" && valueOf(item) === true))
+
+    return (
+        <PopupFrame
+            title={data.title}
+            subtitle={data.subtitle}
+            sideWidth={190}
+            wide
+            onClose={onClose}
+            side={
+                data.tabs.length > 1 ? (
+                    <ul className="flex-1 min-h-0 overflow-y-auto px-2.5 pb-2.5 space-y-1">
+                        {data.tabs.map((each, at) => {
+                            const count = picked(each)
+                            return (
+                                <li key={each.name + at}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIndex(at)}
+                                        className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2 text-xs cursor-pointer ${at === index ? "" : "hover:bg-white/[0.04]"}`}
+                                        style={{ background: at === index ? COLORS.raised : undefined, color: at === index ? COLORS.text : "rgba(235,235,235,0.55)" }}
+                                    >
+                                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: switchOn(each) ? COLORS.text : "transparent" }} />
+                                        <span className="flex-1 text-left truncate">{each.name}</span>
+                                        {count > 0 && <span className="tabular-nums text-[11px] text-white/50">{count}</span>}
+                                    </button>
+                                </li>
+                            )
+                        })}
+                    </ul>
+                ) : undefined
+            }
+        >
+            {tab && (
+                <div className="space-y-5">
+                    {tab.sections.map((section) => (
+                        <section key={section.name} className="space-y-3">
+                            {section.items.map((item) => (
+                                <div key={item.flag}>
+                                    {item.kind === "dropdown" && item.multi ? (
+                                        <OrderedList item={item} valueOf={valueOf} send={send} disabled={disabled} />
+                                    ) : (
+                                        <div className="rounded-lg border border-white/[0.06] px-3 py-2.5" style={{ background: COLORS.raised }}>{renderItem(item)}</div>
+                                    )}
+                                </div>
+                            ))}
+                        </section>
+                    ))}
+                </div>
+            )}
         </PopupFrame>
     )
 }

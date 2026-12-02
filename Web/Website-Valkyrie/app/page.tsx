@@ -21,6 +21,7 @@ import { AnimatePresence, motion } from "motion/react"
 
 // Components
 import { RecentPurchasesDomino } from "@/components/recent-purchases-domino"
+import { TrustedBrands } from "@/components/trusted-brands"
 import { Stagger, StaggerItem } from "@/components/motion"
 import { riseVariants } from "@/lib/motion"
 
@@ -317,6 +318,11 @@ export default function Home() {
             </Stagger>
           </div>
         </section>
+
+        {/* ==================== TRUSTED INFRASTRUCTURE ==================== */}
+        <div className="relative left-1/2 w-screen -translate-x-1/2">
+          <TrustedBrands />
+        </div>
 
         {/* ==================== RECENT PURCHASES ==================== */}
         {mounted && recentPurchases.length > 0 && (

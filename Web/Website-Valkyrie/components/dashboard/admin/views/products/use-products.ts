@@ -8,24 +8,29 @@ import type { CatalogController } from '../../hooks/use-catalog';
 /** Product modal state and the create / edit / delete calls behind it. */
 export function useProducts(catalog: CatalogController) {
     const { t, pushToast } = useAdmin();
-    const { dbCategories, plansOf, fetchDbProducts, fetchDbCategories } = catalog;
+    const { dbCategories, botMaps, plansOf, fetchDbProducts, fetchDbCategories } = catalog;
 
     const [isProductModalOpen, setIsProductModalOpen] = React.useState(false);
     const [editingProduct, setEditingProduct] = React.useState<any | null>(null);
     const [productForm, setProductForm] = React.useState(emptyProductForm());
     const [uploadingImage, setUploadingImage] = React.useState(false);
     const productFileRef = React.useRef<HTMLInputElement>(null);
+    // Roblox game the picture is pulled from: a Place ID or roblox.com link, filled from the map when it has one
+    const [robloxPlace, setRobloxPlace] = React.useState('');
+    const [fetchingRoblox, setFetchingRoblox] = React.useState<'' | 'icon' | 'cover'>('');
 
     const refresh = () => { fetchDbProducts(); fetchDbCategories(); };
 
     const openNewProduct = () => {
         setEditingProduct(null);
         setProductForm(emptyProductForm(dbCategories.length > 0 ? dbCategories[0].id : ''));
+        setRobloxPlace('');
         setIsProductModalOpen(true);
     };
 
     const openEditProduct = (product: any) => {
         setEditingProduct(product);
+        setRobloxPlace(botMaps.find((m) => m.mapName === product.mapName)?.placeId || '');
         setProductForm({
             name: product.name, description: product.description || '', image: product.image || '',
             price: String(product.price), originalPrice: product.originalPrice ? String(product.originalPrice) : '',
@@ -62,6 +67,33 @@ export function useProducts(catalog: CatalogController) {
         } finally {
             setUploadingImage(false);
         }
+    };
+
+    const fetchRobloxImage = async (kind: 'icon' | 'cover', place: string = robloxPlace) => {
+        if (!place.trim()) { pushToast(t.ui.robloxNeedPlace, 'error'); return; }
+        setFetchingRoblox(kind);
+        try {
+            const res = await fetch('/api/admin/products/roblox-image', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ place, kind }),
+            });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok || !d.url) { pushToast(d.error || t.ui.errGeneric, 'error'); return; }
+            setProductForm((prev) => ({ ...prev, image: d.url }));
+            pushToast(t.ui.robloxImageDone.replace('{name}', d.name || place), 'success');
+        } catch {
+            pushToast(t.ui.errGeneric, 'error');
+        } finally {
+            setFetchingRoblox('');
+        }
+    };
+
+    // Picking a map fills in its Roblox game, and pulls the game icon when the product has no picture yet.
+    const pickMap = (mapName: string) => {
+        setProductForm((prev) => ({ ...prev, mapName }));
+        const placeId = botMaps.find((m) => m.mapName === mapName)?.placeId;
+        if (!placeId) return;
+        setRobloxPlace(placeId);
+        if (!productForm.image) fetchRobloxImage('icon', placeId);
     };
 
     const handleSaveProduct = async (e: React.FormEvent) => {
@@ -112,6 +144,7 @@ export function useProducts(catalog: CatalogController) {
         uploadingImage, productFileRef,
         openNewProduct, openEditProduct,
         handleImageUpload, handleSaveProduct, handleDeleteProduct,
+        robloxPlace, setRobloxPlace, fetchingRoblox, fetchRobloxImage, pickMap,
     };
 }
 

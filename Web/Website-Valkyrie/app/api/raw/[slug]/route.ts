@@ -9,6 +9,7 @@ import { issueLaunch, ticketsEnforced, verifyTicket } from "@/lib/script-ticket"
 import { launchGuard } from "@/lib/script-guard";
 import { sealBody } from "@/lib/script-seal";
 import { obfLaunchGuard, obfOpenSlugs, obfSealBody, obfStubEnabled, obfuscateOpen } from "@/lib/script-obf";
+import { scriptDataPrologue } from "@/lib/script-data";
 
 import { scriptDecoy } from "@/lib/script-decoy";
 
@@ -120,11 +121,14 @@ export async function GET(
             if (launch) {
                 // SCRIPT_SEAL encrypts the body under a key the launch endpoint
                 // only releases for a live, HWID-bound token, so deleting the
-                // guard from a dump leaves ciphertext. Off, the old plaintext
-                // guard still ships, for the rollout window.
-                // SCRIPT_OBF_STUB swaps both for the Clyde-obfuscated stub
-                // (lib/script-obf.ts): same protocol, unreadable.
-                const seal = process.env.SCRIPT_SEAL === "1";
+                // guard from a dump leaves ciphertext. SECURE BY DEFAULT: on
+                // unless SCRIPT_SEAL=0 (the plaintext-guard rollout window is
+                // over -- a static dump of an unsealed body is self-decrypting).
+                // SCRIPT_OBF_STUB (obfStubEnabled, also default-on) swaps both
+                // for the Clyde-obfuscated stub (lib/script-obf.ts): same
+                // protocol, unreadable. SCRIPT_TICKET_SECRET must be set for a
+                // launch to issue at all; without it this whole block is skipped.
+                const seal = process.env.SCRIPT_SEAL !== "0";
                 const hwid = query.get("hwid");
                 if (obfStubEnabled()) {
                     decodedContent = seal
@@ -135,6 +139,13 @@ export async function GET(
                         ? sealBody(decodedContent, slug, hwid, ticket, launch)
                         : launchGuard(slug, hwid, ticket, launch) + "\n" + decodedContent;
                 }
+                // Server-owned data (the measured IP, e.g. King Legacy's quest/
+                // position tables) is NOT embedded: this only injects a short-lived
+                // URL the hub fetches from /api/script-data at startup, so the data
+                // bytes never ship in the file and getting them takes a live,
+                // HWID-bound call the server controls (lib/script-data.ts).
+                const dataPrologue = scriptDataPrologue(slug, hwid, launch);
+                if (dataPrologue) decodedContent = dataPrologue + decodedContent;
             }
         }
 

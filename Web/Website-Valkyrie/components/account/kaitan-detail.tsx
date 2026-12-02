@@ -28,6 +28,7 @@ import {
 } from "@/components/account/bits"
 import { GameReport, hasReport } from "@/components/account/game-report"
 import { AdventuresReport, hasAdventures } from "@/components/account/adventures-report"
+import { LegacyReport, hasLegacy } from "@/components/account/legacy-report"
 import { ControlScript, countOn, type ControlPage } from "@/components/account/control-script"
 import type { HologramData } from "@/components/account/hologram-editor"
 import type { DungeonConfigData } from "@/components/account/dungeon-config"
@@ -217,6 +218,7 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
         : `/account/kaitan?mode=${isKaitan ? "kaitan" : "manual"}${isKaitan && detail.game ? `&game=${detail.game}` : ""}`
     // An admin watches; only the owner drives the script.
     const controllable = !admin && detail.online
+    const RichReport = (hasLegacy(state) ? LegacyReport : AdventuresReport) as typeof AdventuresReport
     const viewOnlyNote = admin ? " (โหมดแอดมิน ดูได้อย่างเดียว)" : !detail.online ? " (สคริปต์ออฟไลน์อยู่ ดูได้อย่างเดียว)" : ""
     const name = detail.displayName ?? detail.robloxName ?? detail.robloxId
 
@@ -277,10 +279,10 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
                 </div>
             }
         >
-            {hasAdventures(state) ? (
+            {hasAdventures(state) || hasLegacy(state) ? (
                 <div className="max-w-6xl">
-                    <AdventuresReport
-                        report={state.Adventures}
+                    <RichReport
+                        report={hasLegacy(state) ? state.Legacy : state.Adventures}
                         profile={{
                             name,
                             handle: detail.hidden && !admin ? (
@@ -455,7 +457,7 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
                 })()}
 
                 {/* ── Control Script: the script's settings, changeable from here ── */}
-                {!hasAdventures(state) && Array.isArray(state.Controls) && state.Controls.length > 0 && (() => {
+                {!hasAdventures(state) && !hasLegacy(state) && Array.isArray(state.Controls) && state.Controls.length > 0 && (() => {
                     const { on, total } = countOn(state.Controls as ControlPage[])
                     return (
                         <div className="ac-card p-5 flex flex-col sm:flex-row sm:items-center gap-4">
@@ -481,7 +483,7 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
                 {controlOpen && Array.isArray(state.Controls) && (
                     <ControlScript
                         robloxId={detail.robloxId}
-                        name={hasAdventures(state) ? "Scripts Control" : undefined}
+                        name={hasAdventures(state) || hasLegacy(state) ? "Scripts Control" : undefined}
                         dungeon={state.DungeonConfig as DungeonConfigData | undefined}
                         hologram={state.Hologram as HologramData | undefined}
                         popups={state.Popups as HubPopupsData | undefined}
@@ -610,7 +612,7 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
 
                     <div className="grid lg:grid-cols-2 gap-6">
                     {/* Another game sends its own sections; the GFC ones below would only be zeros for it. */}
-                    {hasReport(state) || hasAdventures(state) ? null : Array.isArray(state.Sections) ? (
+                    {hasReport(state) || hasAdventures(state) || hasLegacy(state) ? null : Array.isArray(state.Sections) ? (
                         state.Sections.map((section: { title: string; rows: { label: string; value: string }[] }, index: number) => (
                             <Section key={index} title={section.title}>
                                 {section.rows.map((row, rowIndex) => (

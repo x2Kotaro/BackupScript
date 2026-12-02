@@ -1,6 +1,166 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@keyframes brand-marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-50% - 0.5rem)); }
+}
+
+.brand-marquee-track {
+  animation: brand-marquee-scroll 34s linear infinite;
+}
+
+.brand-marquee:hover .brand-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-marquee-track { animation: none; }
+}
+
+/* ══ Trusted brands strip: two tilted rows drifting opposite ways ══ */
+.pw { padding: clamp(36px, 5vw, 64px) 0; overflow: hidden; }
+.pw-strip {
+  perspective: 1800px;
+  margin: clamp(-70px, -6vw, -30px) 0;
+  padding: clamp(90px, 10vw, 140px) 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+.pw-tilt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+  transform: rotateX(14deg) rotateY(-16deg) rotate(-5deg);
+}
+.pw-track { position: relative; display: flex; width: max-content; translate: -50%; }
+.pw-strip.is-drift .pw-row { cursor: grab; touch-action: pan-y; user-select: none; }
+.pw-row.is-dragging { cursor: grabbing; }
+.pw-row.is-dragging .pw-card { pointer-events: none; }
+.pw-run { display: flex; gap: 26px; margin: 0; padding: 0 13px; list-style: none; }
+.pw-card {
+  position: relative;
+  display: block;
+  width: clamp(280px, 26vw, 380px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 24px;
+  color: #fff;
+  text-decoration: none;
+  background:
+    radial-gradient(110% 90% at 88% 0%, color-mix(in oklab, var(--brand) 38%, transparent), transparent 62%),
+    linear-gradient(160deg, rgba(39, 39, 42, .55), rgba(9, 9, 11, .75));
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 24px 50px -28px rgba(0, 0, 0, .8), inset 0 1px rgba(255, 255, 255, .06);
+  transition: translate .35s cubic-bezier(.16, 1, .3, 1), border-color .3s, box-shadow .35s;
+}
+.pw-card:hover {
+  translate: 0 -10px;
+  border-color: rgba(35, 175, 220, .4);
+  box-shadow: 0 34px 60px -28px rgba(35, 175, 220, .35), inset 0 1px rgba(255, 255, 255, .08);
+}
+.pw-card:focus-visible { outline: 2px solid #23afdc; outline-offset: 3px; }
+.pw-mark {
+  position: absolute;
+  top: -22%;
+  right: -10%;
+  width: 66%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 22%;
+  rotate: -12deg;
+  opacity: .18;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent 8%, #000 55%);
+  mask-image: linear-gradient(100deg, transparent 8%, #000 55%);
+}
+.pw-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 62%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  opacity: .35;
+  filter: saturate(.55);
+  mix-blend-mode: luminosity;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 5%, #000 70%), linear-gradient(180deg, #000 55%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 5%, #000 70%), linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-composite: intersect;
+}
+.pw-logo {
+  position: absolute;
+  top: 22px;
+  left: 22px;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .04);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, .6);
+}
+.pw-logo img { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; }
+.pw-domain {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  color: #a1a1aa;
+  font-family: var(--font-line-seed), ui-monospace, monospace;
+  font-size: .7rem;
+  letter-spacing: .04em;
+}
+.pw-tag {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 9px 16px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 14px;
+  white-space: nowrap;
+  background: rgba(9, 9, 11, .55);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.pw-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.pw-role { color: #6ec8d2; font-size: .82rem; font-weight: 600; }
+.pw-strip.is-wait .pw-card { opacity: 0; }
+.pw-strip.is-burst .pw-card { animation: pw-burst .8s cubic-bezier(.16, 1, .3, 1) var(--wait, 0s) backwards; }
+@keyframes pw-burst {
+  0% { opacity: 0; translate: var(--dx, 0) 0; filter: blur(6px); scale: .6; }
+}
+.pw-strip[data-still] { overflow-x: auto; }
+.pw-strip[data-still] .pw-track { translate: none; }
+.pw-strip[data-still] .pw-tilt { transform: none; }
+.pw-strip[data-still] .pw-card { opacity: 1; }
+@media (max-width: 560px) {
+  .pw-tilt { transform: rotateX(10deg) rotateY(-10deg) rotate(-4deg); }
+  .pw-card { width: 260px; border-radius: 16px; }
+  .pw-logo { top: 16px; left: 16px; width: 56px; height: 56px; border-radius: 14px; }
+  .pw-logo img { width: 40px; height: 40px; }
+  .pw-name { font-size: 1rem; }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 :root {

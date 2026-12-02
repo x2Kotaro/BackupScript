@@ -41,6 +41,7 @@ export const SCRIPT_MAPS: Record<string, string> = {
     "aa": "Anime Adventures",
     "cameraman-tower-defense": "Cameraman Tower Defense",
     "kinglegacy": "King Legacy",
+    "anime-champions-x": "Anime Champions X",
 }
 
 export type ScriptAccess =

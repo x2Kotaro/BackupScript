@@ -8,7 +8,7 @@ import React from 'react';
 export function useCatalog({ withMaps = false }: { withMaps?: boolean } = {}) {
     const [dbProducts, setDbProducts] = React.useState<any[]>([]);
     const [dbCategories, setDbCategories] = React.useState<any[]>([]);
-    const [botMaps, setBotMaps] = React.useState<{ mapName: string }[]>([]);
+    const [botMaps, setBotMaps] = React.useState<{ mapName: string; placeId?: string | null }[]>([]);
 
     const lowStockItems = React.useMemo(
         () => dbProducts

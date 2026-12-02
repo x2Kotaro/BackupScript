@@ -37,7 +37,7 @@ type Clyde = {
     parseWithErrors: (tokens: unknown[]) => { ast: unknown; errors: unknown[] }
     obfuscate: (ast: unknown, opts: { renameLocals: boolean; preserveGlobals: boolean }) => unknown
     compile: (ast: unknown) => unknown
-    generateVM: (chunk: unknown, opts: { level: string; executorGlobals: boolean; noCompression?: boolean }) => string
+    generateVM: (chunk: unknown, opts: { level: string; executorGlobals: boolean; noCompression?: boolean; forceFeatures?: string[] }) => string
 }
 
 let clyde: Promise<Clyde> | null = null
@@ -47,10 +47,57 @@ function loadClyde(): Promise<Clyde> {
 }
 
 /**
+ * ══ Hardened feature set (the `harden` path) ══
+ *
+ * The `--vm` default (level "normal") shuffles opcodes per build, but encodes
+ * string constants with a LINEAR keystream `(xorKey + i*xorStep + index) & 0xFF`
+ * and does nothing else: two known plaintexts recover xorKey/xorStep, the opcode
+ * handlers lower 1:1 back to Lua, and a generic Clyde devirtualizer lifts the
+ * whole chunk no matter how its locals are named. That is the exact hole a
+ * reconstruction of KingLegacy walked through.
+ *
+ * These Clyde features, forced on at level "normal", close it without touching
+ * the level-"max" anti-debug/anti-dump/sandbox-detect bundle (those probe the
+ * executor and have false-positived real users before — see the loader's dump
+ * guard history), and without max's VM-in-VM (5x size, 11-66x already slow) or
+ * its console telemetry:
+ *   - lazyDecode + stringMutation : constants keyed by a per-string hash chain
+ *     folding each decoded byte back in — NON-LINEAR, so known-plaintext is dead;
+ *   - superOperators              : fuses opcode runs into new ops, so the ISA
+ *     shape differs per build and no fixed handler table lifts it;
+ *   - nonLinearJumps              : jump targets XOR-encoded, control flow hidden;
+ *   - constantFolding             : numbers emitted as arithmetic, never literal;
+ *   - stringFragment + nopCamouflage : split strings + decoy chunks for noise.
+ * Every key is reseeded per build from entropy (vm-gen seeds from Date.now^rand),
+ * so a crack of one push does not transfer to the next. Verified: 8/8 builds of
+ * two programs (incl. metatables/varargs/pcall/format) run identically to source;
+ * ~+7% size over the "normal" build.
+ *
+ * antiTamper/contextOpcodes are NOT forced: their runtime check/decode is gated
+ * behind level "max" in vm-gen, so forcing them at "normal" only encodes without
+ * decoding (a broken chunk) or computes a hash nothing checks.
+ */
+const HARDEN_FEATURES = [
+    "lazyDecode",
+    "stringMutation",
+    "superOperators",
+    "nonLinearJumps",
+    "constantFolding",
+    "stringFragment",
+    "nopCamouflage",
+]
+
+/**
  * Same pipeline as `node tools/clyde/dist/cli/obfuscate.js --vm`, minus Clyde's
  * leading `--[[ banner ]]` (it names the obfuscator). Throws on a syntax error.
+ *
+ * `harden` forces the non-linear / fused feature set above (HARDEN_FEATURES).
+ * It is for the paid body embedded on push (embedForPush) -- the one a cracker
+ * actually attacks. The loader and the fixed stub stay on the plain "normal"
+ * build: they must run first on every executor before any whitelist state
+ * exists, so they get the most conservative, longest-proven pipeline.
  */
-export async function obfuscateLua(source: string): Promise<string> {
+export async function obfuscateLua(source: string, opts: { harden?: boolean } = {}): Promise<string> {
     const c = await loadClyde()
     const { tokens, errors } = c.lex(source)
     if (errors.length > 0) throw new Error(`clyde lex: ${JSON.stringify(errors[0])}`)
@@ -58,7 +105,11 @@ export async function obfuscateLua(source: string): Promise<string> {
     const parsed = c.parseWithErrors(tokens)
     if (parsed.errors.length > 0) throw new Error(`clyde parse: ${JSON.stringify(parsed.errors[0])}`)
     const ast = c.obfuscate(parsed.ast, { renameLocals: true, preserveGlobals: true })
-    let out = c.generateVM(c.compile(ast), { level: "normal", executorGlobals: true }).trimStart()
+    let out = c.generateVM(c.compile(ast), {
+        level: "normal",
+        executorGlobals: true,
+        ...(opts.harden ? { forceFeatures: HARDEN_FEATURES } : {}),
+    }).trimStart()
     if (out.startsWith("--[[")) {
         const end = out.indexOf("]]")
         if (end >= 0) out = out.slice(end + 2).trimStart()
@@ -185,7 +236,7 @@ export function pushedSourceSha(stored: string): string | null {
  * (Anime-Zero's `local VkTk = ...`), with no plain prologue left outside the VM.
  */
 export async function embedForPush(source: string, sha: string): Promise<string> {
-    const program = await obfuscateLua(`return function(...)\n${TOKEN_CHECK}\n${source}\nend`)
+    const program = await obfuscateLua(`return function(...)\n${TOKEN_CHECK}\n${source}\nend`, { harden: true })
     return `--[[vksrc:${sha}]]\nreturn (function()\n${program}\nend)()(...)`
 }
 
@@ -245,7 +296,14 @@ export async function embedStoredContent(
 const openCache = new Map<string, Promise<string>>()
 
 export function obfOpenSlugs(): Set<string> {
-    return new Set((process.env.SCRIPT_OBF_OPEN || "").split(",").map((s) => s.trim()).filter(Boolean))
+    // Secure by default: the loader (slug `loading`) ships VM-obfuscated unless
+    // SCRIPT_OBF_OPEN is set to another list, or to `none`/`off` to disable.
+    // A build failure still falls back to the plain source (obfuscateOpen), so
+    // this can never take the loader down -- only serve it readable.
+    const raw = process.env.SCRIPT_OBF_OPEN
+    if (raw === undefined) return new Set(["loading"])
+    if (raw.trim().toLowerCase() === "none" || raw.trim().toLowerCase() === "off") return new Set()
+    return new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))
 }
 
 /**
@@ -358,8 +416,9 @@ export async function obfStub(): Promise<string> {
     return stub.job
 }
 
+/** Secure by default: the obfuscated stub ships unless SCRIPT_OBF_STUB=0. */
 export function obfStubEnabled(): boolean {
-    return process.env.SCRIPT_OBF_STUB === "1"
+    return process.env.SCRIPT_OBF_STUB !== "0"
 }
 
 function launchUrl(slug: string, hwid: string | null | undefined, launch: string): string {

@@ -122,7 +122,17 @@ export async function POST(req: Request) {
     // Controls arrive as one JSON string (`ControlsJson`): sent as nested JSON they
     // pushed a hub report past ModSecurity's 1000-key limit and Apache refused it
     // before it got here. The plain `Controls` array from older scripts still works.
-    const rawState = (body?.state ?? {}) as KaitanState & { ControlsJson?: unknown; HologramJson?: unknown; DungeonConfigJson?: unknown; PopupsJson?: unknown };
+    const rawState = (body?.state ?? {}) as KaitanState & { ControlsJson?: unknown; HologramJson?: unknown; DungeonConfigJson?: unknown; PopupsJson?: unknown; LegacyJson?: unknown };
+    // King Legacy's bag is hundreds of rows: one string for the same reason as ControlsJson
+    if (typeof rawState.LegacyJson === "string") {
+        try {
+            const legacy = JSON.parse(rawState.LegacyJson);
+            if (legacy && typeof legacy === "object") rawState.Legacy = legacy;
+        } catch {
+            // no King Legacy page for this report
+        }
+        delete rawState.LegacyJson;
+    }
     if (typeof rawState.ControlsJson === "string") {
         try {
             const controls = JSON.parse(rawState.ControlsJson);

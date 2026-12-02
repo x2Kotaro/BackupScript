@@ -40,6 +40,15 @@ export const KAITAN_GAMES: KaitanGame[] = [
         stateGame: "Anime Adventures",
     },
     {
+        key: "king-legacy",
+        name: "King Legacy",
+        universeId: 1451439645,
+        placeId: 4520749081,
+        // First / Second / Third Sea
+        placeIds: [4520749081, 6381829480, 15759515082],
+        stateGame: "King Legacy",
+    },
+    {
         key: "gfc",
         name: "Grow a Chicken Fighter",
         universeId: 10338952197,

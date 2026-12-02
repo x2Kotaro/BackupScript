@@ -68,6 +68,8 @@ export interface KaitanState {
     Report?: Record<string, unknown>;
     // Anime Adventures' own page (components/account/adventures-report.tsx)
     Adventures?: Record<string, unknown>;
+    // King Legacy's own page (components/account/legacy-report.tsx)
+    Legacy?: Record<string, unknown>;
     // Anime Adventures' map editor: maps, spots per slot, locks (components/account/hologram-editor.tsx)
     Hologram?: Record<string, unknown>;
     // Anime Adventures' Dungeon Config window: same item shape as Controls (components/account/dungeon-config.tsx)
@@ -311,6 +313,94 @@ function cleanAdventures(report: any): Record<string, unknown> {
     };
 }
 
+const KL_CATEGORIES = new Set(["Sword", "Fruit", "Accessory", "Material", "Fish", "Collectible"]);
+
+function klCategory(value: unknown): string {
+    const out = String(value ?? "");
+    return KL_CATEGORIES.has(out) ? out : "Material";
+}
+
+function cleanLegacy(report: any): Record<string, unknown> {
+    const now = report?.now;
+    const player = report?.player;
+    const stats = player?.stats;
+
+    return {
+        now: {
+            key: text(now?.key, 40) ?? undefined,
+            running: now?.running === true,
+            name: text(now?.name, 60) ?? "-",
+            info: text(now?.info, 160) ?? undefined,
+            page: text(now?.page, 40) ?? undefined,
+            target: text(now?.target, 60) ?? undefined,
+            hp: now?.hp === undefined ? undefined : Math.max(0, Math.min(100, num(now?.hp))),
+            quest: text(now?.quest, 60) ?? undefined,
+            questDone: num(now?.questDone),
+            questNeed: num(now?.questNeed),
+            questMob: text(now?.questMob, 60) ?? undefined,
+            queue: list(now?.queue, 40).map((q: any) => ({ name: text(q?.name, 60) ?? "-", on: q?.on === true, now: q?.now === true })),
+        },
+        player: {
+            level: num(player?.level),
+            exp: num(player?.exp),
+            need: num(player?.need),
+            sea: num(player?.sea),
+            seaName: text(player?.seaName, 30) ?? undefined,
+            race: text(player?.race, 30) ?? undefined,
+            fruit: text(player?.fruit, 40) ?? undefined,
+            fruitId: text(player?.fruitId, 40) ?? undefined,
+            style: text(player?.style, 40) ?? undefined,
+            sword: text(player?.sword, 60) ?? undefined,
+            accessory: text(player?.accessory, 60) ?? undefined,
+            title: text(player?.title, 60) ?? undefined,
+            crew: text(player?.crew, 40) ?? undefined,
+            stats: {
+                melee: num(stats?.melee),
+                defense: num(stats?.defense),
+                sword: num(stats?.sword),
+                fruit: num(stats?.fruit),
+                points: num(stats?.points),
+            },
+            pvp: player?.pvp === true,
+            armament: player?.armament === true,
+            conqueror: player?.conqueror === true,
+        },
+        currencies: list(report?.currencies, 6).map((c: any) => ({
+            icon: icon(c?.icon),
+            label: text(c?.label, 24) ?? "-",
+            value: num(c?.value),
+            delta: num(c?.delta),
+        })),
+        days: list(report?.days, 7).map((d: any) => ({
+            date: /^\d{4}-\d{2}-\d{2}$/.test(String(d?.date ?? "")) ? String(d.date) : "-",
+            beli: num(d?.beli),
+            gems: num(d?.gems),
+            levels: num(d?.levels),
+            bounty: num(d?.bounty),
+            chests: num(d?.chests),
+            items: list(d?.items, 80).map((i: any) => ({
+                cat: klCategory(i?.cat),
+                id: text(i?.id, 80) ?? "-",
+                name: text(i?.name, 80) ?? "-",
+                tier: text(i?.tier, 20) ?? undefined,
+                count: Math.max(0, num(i?.count)),
+            })),
+        })),
+        bag: list(report?.bag, 600).map((i: any) => ({
+            cat: klCategory(i?.cat),
+            id: text(i?.id, 80) ?? "-",
+            name: text(i?.name, 80) ?? "-",
+            tier: text(i?.tier, 20) ?? undefined,
+            count: Math.max(0, num(i?.count)),
+            equipped: i?.equipped === true,
+            stored: i?.stored === true,
+            upgrade: num(i?.upgrade) || undefined,
+            enchant: text(i?.enchant, 40) ?? undefined,
+        })),
+        session: { runtime: num(report?.session?.runtime) },
+    };
+}
+
 /** What a run reports about its part in a carry (state.Carry). */
 /** the stage an account would farm if carried (Anime-Zero-KT Carry.Want) */
 export interface CarryWant {
@@ -436,6 +526,9 @@ export function cleanGenericState(state: KaitanState): KaitanState {
 
     if (state?.Adventures && typeof state.Adventures === "object") out.Adventures = cleanAdventures(state.Adventures);
     else delete out.Adventures;
+
+    if (state?.Legacy && typeof state.Legacy === "object") out.Legacy = cleanLegacy(state.Legacy);
+    else delete out.Legacy;
 
     if (state?.Hologram && typeof state.Hologram === "object") out.Hologram = cleanHologram(state.Hologram);
     else delete out.Hologram;
@@ -815,6 +908,9 @@ function cleanControlItem(item: any): Record<string, unknown> | null {
                 .filter((option): option is string => option !== null);
             out.options = options;
             out.multi = item?.multi === true;
+            // ordered = the value's order is the order the hub works in / keep = every option stays (reorder only)
+            if (out.multi && item?.ordered === true) out.ordered = true;
+            if (out.multi && item?.keep === true) out.keep = true;
             if (item?.costs && typeof item.costs === "object") {
                 out.costs = Object.fromEntries(options.map((option) => [option, num(item.costs[option])]));
             }
@@ -822,7 +918,14 @@ function cleanControlItem(item: any): Record<string, unknown> | null {
                 out.details = Object.fromEntries(
                     options.map((option) => {
                         const detail = item.details[option];
-                        return [option, { name: text(detail?.name, 60) ?? option, rarity: text(detail?.rarity, 20) ?? undefined, sub: text(detail?.sub, 40) ?? undefined }];
+                        const art = text(detail?.art, 100);
+                        return [option, {
+                            name: text(detail?.name, 60) ?? option,
+                            rarity: text(detail?.rarity, 20) ?? undefined,
+                            sub: text(detail?.sub, 40) ?? undefined,
+                            // "<Category>|<game id>" for lib/kl-item-images.ts
+                            art: art && /^[A-Za-z]{1,20}\|[^<>"]{1,80}$/.test(art) ? art : undefined,
+                        }];
                     }),
                 );
             }
@@ -881,8 +984,30 @@ function cleanDungeonConfig(report: any): Record<string, unknown> {
     return { sections: page?.sections ?? [], teams };
 }
 
+function cleanWindows(reported: any): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    if (!reported || typeof reported !== "object" || Array.isArray(reported)) return out;
+    for (const key of Object.keys(reported).slice(0, 12)) {
+        if (!/^[a-z]{1,20}$/.test(key)) continue;
+        const window = reported[key];
+        const tabs = list(window?.tabs, 12)
+            .map((tab: any) => {
+                const [page] = cleanControls([{ name: text(tab?.name, 40) ?? "-", sections: tab?.sections }]) as any[];
+                return page ? { name: page.name, sections: page.sections } : null;
+            })
+            .filter(Boolean);
+        if (tabs.length === 0) continue;
+        out[key] = { title: text(window?.title, 40) ?? key, subtitle: text(window?.subtitle, 120) ?? undefined, tabs };
+    }
+    return out;
+}
+
 function cleanPopups(report: any): Record<string, unknown> {
     const out: Record<string, unknown> = {};
+
+    // King Legacy: every separate window as tabs of control sections (components/account/hub-popups.tsx HubWindow)
+    const windows = cleanWindows(report?.windows);
+    if (Object.keys(windows).length > 0) out.windows = windows;
 
     for (const key of ["lock", "feed", "fuse"]) {
         if (!report?.[key]) continue;
@@ -932,7 +1057,8 @@ function cleanPopups(report: any): Record<string, unknown> {
 function findControl(state: KaitanState | undefined, flag: string): any | null {
     const dungeon = state?.DungeonConfig as { sections?: unknown } | undefined;
     const popups = (state?.Popups ?? {}) as Record<string, unknown>;
-    for (const page of [...((state?.Controls as any[]) ?? []), dungeon ?? {}, popups.lock ?? {}, popups.feed ?? {}, popups.fuse ?? {}] as any[]) {
+    const windows = Object.values((popups.windows ?? {}) as Record<string, { tabs?: unknown[] }>).flatMap((window) => window?.tabs ?? []);
+    for (const page of [...((state?.Controls as any[]) ?? []), dungeon ?? {}, popups.lock ?? {}, popups.feed ?? {}, popups.fuse ?? {}, ...windows] as any[]) {
         for (const section of page?.sections ?? []) {
             for (const item of section?.items ?? []) {
                 if (item?.flag === flag) return item;
@@ -1013,9 +1139,10 @@ export function controlValue(state: KaitanState | undefined, flag: string, value
         case "dropdown": {
             const options: string[] = item.options ?? [];
             if (item.multi) {
-                return Array.isArray(value) && value.every((option) => typeof option === "string" && options.includes(option))
-                    ? [...new Set(value as string[])]
-                    : undefined;
+                if (!(Array.isArray(value) && value.every((option) => typeof option === "string" && options.includes(option)))) return undefined;
+                const picked = [...new Set(value as string[])];
+                // a keep list is only reordered: every option must still be there
+                return item.keep && picked.length !== options.length ? undefined : picked;
             }
             return typeof value === "string" && options.includes(value) ? value : undefined;
         }

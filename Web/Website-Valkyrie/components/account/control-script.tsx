@@ -31,7 +31,7 @@ import {
 import { swal } from "@/lib/swal"
 import { DungeonConfig, PopupFrame, type DungeonConfigData } from "@/components/account/dungeon-config"
 import { HologramEditor, type HologramData } from "@/components/account/hologram-editor"
-import { MacroWindow, PickWindow, StepsWindow, macroItems, type HubPopupsData } from "@/components/account/hub-popups"
+import { HubWindow, MacroWindow, PickWindow, StepsWindow, macroItems, type HubPopupsData } from "@/components/account/hub-popups"
 
 /**
  * The Control Script window: the script's own UI (pages down the side, boxes of
@@ -57,6 +57,10 @@ export interface ControlItem {
     suffix?: string
     options?: string[]
     multi?: boolean
+    /** multi list whose order is the order the hub works in */
+    ordered?: boolean
+    /** ordered list that keeps every option (reorder only) */
+    keep?: boolean
     placeholder?: string
     /** a button that opens one of the hub's separate windows, which also has a version here */
     popup?: string
@@ -66,7 +70,7 @@ export interface ControlItem {
     transient?: boolean
     maxLength?: number
     /** option -> what the page shows for it, when the option itself is an id */
-    details?: Record<string, { name: string; rarity?: string; sub?: string }>
+    details?: Record<string, { name: string; rarity?: string; sub?: string; art?: string }>
 }
 
 export interface ControlSection {
@@ -522,13 +526,26 @@ export function ControlScript({
             for (const section of popups?.[key]?.sections ?? []) for (const item of section.items) reported.set(item.flag, item.value)
         }
         for (const item of macroItems(popups?.macro)) reported.set(item.flag, item.value)
+        // ordered lists: a new order of the same picks is a change, so they compare in order
+        const ordered = new Set<string>()
+        for (const window of Object.values(popups?.windows ?? {})) {
+            for (const tab of window.tabs) {
+                for (const section of tab.sections) {
+                    for (const item of section.items) {
+                        reported.set(item.flag, item.value)
+                        if (item.ordered) ordered.add(item.flag)
+                    }
+                }
+            }
+        }
 
         setWanted((current) => {
             const next = { ...current }
             let changed = false
             let late = false
             for (const [flag, want] of Object.entries(current)) {
-                const done = reported.has(flag) && sameValue(reported.get(flag) as ControlValue, want.value)
+                const now = reported.get(flag) as ControlValue
+                const done = reported.has(flag) && (ordered.has(flag) ? JSON.stringify(now) === JSON.stringify(want.value) : sameValue(now, want.value))
                 const stale = Date.now() - want.at > WAIT_MS
                 if (done || stale) {
                     delete next[flag]
@@ -583,7 +600,7 @@ export function ControlScript({
     const valueOf = (item: ControlItem): ControlValue => (item.flag in wanted ? wanted[item.flag].value : item.value)
 
     const hasWeb = (name: string) =>
-        name === "dungeon" ? !!dungeon : name === "hologram" ? !!hologram : !!popups?.[name as keyof HubPopupsData]
+        name === "dungeon" ? !!dungeon : name === "hologram" ? !!hologram : !!popups?.windows?.[name] || (name !== "windows" && !!popups?.[name as keyof HubPopupsData])
 
     // a button that opens one of the hub's windows: ask which side it should open on
     const askWhere = async (item: ControlItem) => {
@@ -822,6 +839,9 @@ export function ControlScript({
             )}
             {popup === "macro" && popups?.macro && (
                 <MacroWindow data={popups.macro} disabled={!online} valueOf={valueOf} send={send} onClose={() => setPopup(null)} />
+            )}
+            {popup && popups?.windows?.[popup] && (
+                <HubWindow data={popups.windows[popup]} disabled={!online} valueOf={valueOf} send={send} renderItem={renderItem} onClose={() => setPopup(null)} />
             )}
             {popup === "steps" && popups?.steps && <StepsWindow data={popups.steps} disabled={!online} send={send} onClose={() => setPopup(null)} />}
             {(popup === "lock" || popup === "feed" || popup === "fuse") && popups?.[popup] && (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, X, Trash2, Package, Upload, ImageIcon } from 'lucide-react';
+import { Plus, X, Trash2, Package, Upload, ImageIcon, Download } from 'lucide-react';
 import { Dropdown } from '@/components/ui/dropdown';
 import { durationOptions } from '../../constants';
 import { ModalPortal } from '../../layout/modal-portal';
@@ -11,7 +11,7 @@ import { type ProductsController } from './use-products';
 export function ProductModal({ catalog, products }: { catalog: CatalogController; products: ProductsController }) {
     const { t } = useAdmin();
     const { dbCategories, botMaps, parentProducts, plansOf } = catalog;
-    const { isProductModalOpen, setIsProductModalOpen, editingProduct, productForm, setProductForm, uploadingImage, productFileRef, handleImageUpload, handleSaveProduct } = products;
+    const { isProductModalOpen, setIsProductModalOpen, editingProduct, productForm, setProductForm, uploadingImage, productFileRef, handleImageUpload, handleSaveProduct, robloxPlace, setRobloxPlace, fetchingRoblox, fetchRobloxImage, pickMap } = products;
 
     if (!(isProductModalOpen)) return null;
 
@@ -74,6 +74,32 @@ export function ProductModal({ catalog, products }: { catalog: CatalogController
                                     )}
                                 </div>
                             )}
+                            {/* ── Pull the picture straight from the game's Roblox page ── */}
+                            <div className="mt-2 flex gap-2">
+                                <input
+                                    type="text"
+                                    value={robloxPlace}
+                                    onChange={(e) => setRobloxPlace(e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); fetchRobloxImage('icon'); } }}
+                                    className="flex-1 min-w-0 bg-[var(--bg-background)] border border-[var(--border-color)] rounded py-1.5 px-3 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--bo-accent)] font-semibold"
+                                    placeholder={t.ui.phRobloxPlace}
+                                />
+                                {(['icon', 'cover'] as const).map((kind) => (
+                                    <button
+                                        key={kind}
+                                        type="button"
+                                        disabled={fetchingRoblox !== ''}
+                                        onClick={() => fetchRobloxImage(kind)}
+                                        className="shrink-0 px-3 py-1.5 bg-[var(--bo-tone-stronger-bg)] hover:opacity-80 text-[var(--text-primary)] text-xs font-semibold rounded transition-opacity cursor-pointer border border-[var(--border-color)] disabled:opacity-40 disabled:cursor-wait inline-flex items-center gap-1"
+                                    >
+                                        {fetchingRoblox === kind
+                                            ? <span className="w-3 h-3 border-2 border-[var(--bo-tone-strong-border)] border-t-[var(--bo-accent)] rounded-full animate-spin"></span>
+                                            : <Download className="w-3 h-3" />}
+                                        {kind === 'icon' ? t.ui.robloxIcon : t.ui.robloxCover}
+                                    </button>
+                                ))}
+                            </div>
+                            <p className="text-[10px] text-[var(--text-muted)] mt-1">{t.ui.robloxImageHint}</p>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -227,7 +253,7 @@ export function ProductModal({ catalog, products }: { catalog: CatalogController
                                             aria-label="Map Name"
                                             placeholder={t.ui.phMapName}
                                             value={productForm.mapName}
-                                            onChange={(v) => setProductForm({ ...productForm, mapName: v })}
+                                            onChange={pickMap}
                                             options={[
                                                 ...botMaps.map((m) => ({ value: m.mapName, label: m.mapName })),
                                                 ...(productForm.mapName && !botMaps.some((m) => m.mapName === productForm.mapName)
