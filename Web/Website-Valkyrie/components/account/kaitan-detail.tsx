@@ -175,23 +175,28 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
         if (admin || !robloxId || typeof EventSource === "undefined") return
 
         let source: EventSource | null = null
+        // polling only stops once real data has come through the stream, and comes
+        // back as soon as the stream goes quiet (no ping for 25 s; no data for 70 s, past the script's 60 s heartbeat)
+        let pingAt = 0
+        let dataAt = 0
 
         const open = () => {
             if (source || document.hidden) return
+            pingAt = Date.now()
+            dataAt = 0
             source = new EventSource(`/api/kaitan/accounts/${encodeURIComponent(robloxId)}/stream`)
-            source.onopen = () => setLive(true)
             source.onmessage = (event) => {
                 try {
                     const data = JSON.parse(event.data)
                     setDetail(data.account)
                     setSamples(data.samples ?? [])
                     setMissing(false)
+                    pingAt = dataAt = Date.now()
                     setLive(true)
                 } catch {}
             }
-            source.addEventListener("gone", () => {
-                shut()
-                load(true)
+            source.addEventListener("ping", () => {
+                pingAt = Date.now()
             })
             source.onerror = () => setLive(false)
         }
@@ -200,15 +205,26 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
             source = null
             setLive(false)
         }
+        const watchdog = setInterval(() => {
+            if (!source) return
+            const now = Date.now()
+            if (now - pingAt > 25_000) {
+                shut()
+                open()
+            } else if (now - dataAt > 70_000) {
+                setLive(false)
+            }
+        }, 5_000)
         const onVisible = () => (document.hidden ? shut() : open())
 
         open()
         document.addEventListener("visibilitychange", onVisible)
         return () => {
+            clearInterval(watchdog)
             document.removeEventListener("visibilitychange", onVisible)
             shut()
         }
-    }, [admin, robloxId, load])
+    }, [admin, robloxId])
 
     // paused while the tab is hidden or the live stream is up; one catch-up load when it comes back
     usePolling(() => load(true), REFRESH_MS, !live)

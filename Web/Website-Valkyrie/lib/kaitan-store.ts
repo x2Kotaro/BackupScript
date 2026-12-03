@@ -195,7 +195,7 @@ export function putRun(
     }
 
     runs.set(robloxId, run);
-    publishRun(owner, robloxId);
+    publishRun(owner, robloxId, run);
 
     return run;
 }
