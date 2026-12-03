@@ -8,6 +8,7 @@ import {
     type KaitanState,
     type ScriptMode,
 } from "@/lib/kaitan";
+import { publishRun } from "@/lib/kaitan-live";
 
 /**
  * Where live Kaitan runs are kept: process memory, nothing else.
@@ -194,6 +195,7 @@ export function putRun(
     }
 
     runs.set(robloxId, run);
+    publishRun(owner, robloxId);
 
     return run;
 }

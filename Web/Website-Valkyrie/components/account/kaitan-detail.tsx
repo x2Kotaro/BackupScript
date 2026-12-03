@@ -166,8 +166,52 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
         load()
     }, [load])
 
-    // paused while the tab is hidden; one catch-up load when it comes back
-    usePolling(() => load(true), REFRESH_MS)
+    // Live: SSE pushes every report as it lands (the script reports every second
+    // while this is open). Closed while the tab is hidden so a forgotten tab does
+    // not keep the script on its fast beat; polling covers any time it is down.
+    const [live, setLive] = React.useState(false)
+
+    React.useEffect(() => {
+        if (admin || !robloxId || typeof EventSource === "undefined") return
+
+        let source: EventSource | null = null
+
+        const open = () => {
+            if (source || document.hidden) return
+            source = new EventSource(`/api/kaitan/accounts/${encodeURIComponent(robloxId)}/stream`)
+            source.onopen = () => setLive(true)
+            source.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data)
+                    setDetail(data.account)
+                    setSamples(data.samples ?? [])
+                    setMissing(false)
+                    setLive(true)
+                } catch {}
+            }
+            source.addEventListener("gone", () => {
+                shut()
+                load(true)
+            })
+            source.onerror = () => setLive(false)
+        }
+        const shut = () => {
+            source?.close()
+            source = null
+            setLive(false)
+        }
+        const onVisible = () => (document.hidden ? shut() : open())
+
+        open()
+        document.addEventListener("visibilitychange", onVisible)
+        return () => {
+            document.removeEventListener("visibilitychange", onVisible)
+            shut()
+        }
+    }, [admin, robloxId, load])
+
+    // paused while the tab is hidden or the live stream is up; one catch-up load when it comes back
+    usePolling(() => load(true), REFRESH_MS, !live)
 
     const remove = async () => {
         if (!robloxId) return
@@ -262,6 +306,12 @@ export function KaitanDetail({ robloxId, admin = false }: { robloxId: string; ad
             nav={admin ? ADMIN_NAV : undefined}
             action={
                 <div className="flex items-center gap-2">
+                    {live && (
+                        <span className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-semibold tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            LIVE
+                        </span>
+                    )}
                     <button
                         onClick={() => load()}
                         className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs bg-white/5 border border-[var(--ac-line)] hover:bg-white/10 transition-colors cursor-pointer"

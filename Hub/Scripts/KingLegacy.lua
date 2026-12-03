@@ -1,3 +1,4 @@
+-- rebuild 2026-12-03: plain embed (VM harden off pending fix)
 pcall(function()
     game.Players.LocalPlayer.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
 end)
@@ -15904,6 +15905,7 @@ end
 function Site.Apply(Reply)
     if type(Reply) ~= "table" then return end
     if Reply.fast then Site.FastUntil = os.clock() + 20 end
+    if Reply.live then Site.LiveUntil = os.clock() + 5 end
     local Applied = false
     for _, Command in ipairs(type(Reply.commands) == "table" and Reply.commands or { }) do
         local Id = type(Command) == "table" and type(Command.id) == "string" and Command.id
@@ -16054,11 +16056,11 @@ task.spawn(function()
         repeat
             task.wait(1)
             Tick = Tick + 1
-            if Config().WebsiteReport and os.clock() < Site.FastUntil and os.clock() - Site.PollAt >= 2 then
+            if Config().WebsiteReport and os.clock() >= (Site.LiveUntil or 0) and os.clock() < Site.FastUntil and os.clock() - Site.PollAt >= 2 then
                 Site.PollAt = os.clock()
                 pcall(Site.Poll)
             end
-        until Tick % 15 == 0 or not Alive()
+        until Tick % 15 == 0 or os.clock() < (Site.LiveUntil or 0) or not Alive()
         if not Alive() then break end
         if Config().WebsiteReport then
             local Posted = Site.PostAt
@@ -16067,7 +16069,7 @@ task.spawn(function()
         end
         local Text = Config().WebsiteReport and Site.Text or "Off"
         pcall(function() StatusLabel:SetText(Library.Tr("Status") .. ": " .. Library.Tr(Text)) end)
-        Site.SaveSession()
+        if Tick % 15 == 0 then Site.SaveSession() end
     end
 end)
 end

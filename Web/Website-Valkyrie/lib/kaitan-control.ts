@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { controlValue, type ControlValue, type KaitanState } from "@/lib/kaitan";
+import { isWatched } from "@/lib/kaitan-live";
 
 /**
  * Control Script: the account page changes a script's settings — switches,
@@ -140,5 +141,8 @@ export function controlReply(owner: string, robloxId: string, acks: unknown) {
 
     const commands = publicCommands(state);
 
-    return { commands, fast: state.watchUntil > now || commands.length > 0 };
+    // live = the account page is open over SSE: the script reports every second while it is
+    const live = isWatched(owner, robloxId);
+
+    return { commands, fast: live || state.watchUntil > now || commands.length > 0, ...(live ? { live: true } : {}) };
 }

@@ -71,11 +71,8 @@ end
 
 local filenameConfiguration = FolderConfiguration .. "/" .. "Setting_AnimeAdventures_" .. LocalPlayer.Name .. ".json"
 
-task.spawn(function()
-    if isfolder and makefolder then
-        if not isfolder(FolderConfiguration) then makefolder(FolderConfiguration) end
-        if not isfolder(FolderSettings) then makefolder(FolderSettings) end
-    end
+task.defer(function()
+    MakeFolders({ FolderConfiguration, FolderSettings })
 end)
 
 ---- ============ Configuration ============ ----
@@ -111,29 +108,33 @@ local function MergeConfiguration(loaded, defaults)
 end
 
 function LoadConfiguration()
-    if readfile and isfile and isfile(filenameConfiguration) then
-        local data = readfile(filenameConfiguration)
-        local success, decoded = pcall(function()
-            return HttpService:JSONDecode(data)
-        end)
-
-        if success and type(decoded) == "table" then
-            getgenv().ConfigurationTable = MergeConfiguration(decoded, DefaultConfiguration)
-        else
-            getgenv().ConfigurationTable = DefaultConfiguration
-        end
+    local success, decoded = pcall(function()
+        if isfile and not isfile(filenameConfiguration) then return nil end
+        return HttpService:JSONDecode(readfile(filenameConfiguration))
+    end)
+    if success and type(decoded) == "table" then
+        getgenv().ConfigurationTable = MergeConfiguration(decoded, DefaultConfiguration)
     else
         getgenv().ConfigurationTable = DefaultConfiguration
     end
 end
 
-function SaveConfiguration()
-    if writefile and makefolder then
-        if not isfolder(FolderConfiguration) then makefolder(FolderConfiguration) end
-
-        local json = HttpService:JSONEncode(getgenv().ConfigurationTable)
-        writefile(filenameConfiguration, json)
+function MakeFolders(Folders)
+    for _, Folder in ipairs(Folders) do
+        pcall(function()
+            if isfolder then
+                if not isfolder(Folder) then makefolder(Folder) end
+            elseif makefolder then
+                makefolder(Folder)
+            end
+        end)
     end
+end
+
+function SaveConfiguration()
+    if not writefile then return false end
+    MakeFolders({ FolderConfiguration })
+    return pcall(writefile, filenameConfiguration, HttpService:JSONEncode(getgenv().ConfigurationTable))
 end
 
 LoadConfiguration()
@@ -204,6 +205,28 @@ local DefaultSettings = {
         ["JoinArtifact"] = false,
         ["ArtifactFindMatch"] = false,
         ["ArtifactTeam"] = "Current",
+
+        ["JoinMisty"] = false,
+        ["MistyStage"] = "Best Open",
+        ["MistyDayFallback"] = true,
+        ["MistyFindMatch"] = false,
+        ["MistyTeam"] = "Current",
+        ["JoinMistyTower"] = false,
+        ["MistyTowerFindMatch"] = false,
+        ["MistyTowerTeam"] = "Current",
+
+        ["AutoForgeOre"] = false,
+        ["ForgeKeepOre"] = 50,
+        ["AutoSellSwords"] = false,
+        ["AutoForgeUpgrade"] = false,
+        ["AutoSmithUpgrade"] = false,
+        ["AutoRepairDefenses"] = false,
+        ["AutoEquipDefenses"] = false,
+        ["AutoPlaceDefenses"] = false,
+        ["PlaceShrines"] = false,
+        ["AutoVillageShop"] = false,
+        ["VillageShopKeepOre"] = 0,
+        ["AutoDefenseOffer"] = false,
 
         ["AutoVoteStart"] = false,
         ["AutoSkipWave"] = false,
@@ -385,27 +408,28 @@ local function MergeSettings(defaults, loaded)
 end
 
 function LoadSettings()
-    if readfile and isfile and isfile(filenameSetting) then
-        local Ok, loaded = pcall(function()
-            return HttpService:JSONDecode(readfile(filenameSetting))
-        end)
-        if Ok and type(loaded) == "table" then
-            MergeSettings(DefaultSettings, loaded)
-            getgenv().Settings = loaded
-            return
-        end
+    local Ok, loaded = pcall(function()
+        if isfile and not isfile(filenameSetting) then return nil end
+        return HttpService:JSONDecode(readfile(filenameSetting))
+    end)
+    if Ok and type(loaded) == "table" then
+        MergeSettings(DefaultSettings, loaded)
+        getgenv().Settings = loaded
+        return
     end
 
     getgenv().Settings = DefaultSettings
 end
 
 function SaveSetting()
-    if writefile and makefolder then
-        if not isfolder(FolderConfiguration) then makefolder(FolderConfiguration) end
-        if not isfolder(FolderSettings) then makefolder(FolderSettings) end
-
-        writefile(filenameSetting, HttpService:JSONEncode(getgenv().Settings))
+    if not writefile then return false end
+    MakeFolders({ FolderConfiguration, FolderSettings })
+    local Ok, Json = pcall(HttpService.JSONEncode, HttpService, getgenv().Settings)
+    if not Ok then
+        warn("[Valkyrie] settings not saved: " .. tostring(Json))
+        return false
     end
+    return pcall(writefile, filenameSetting, Json)
 end
 
 LoadSettings()
@@ -2073,6 +2097,45 @@ Library:AddLanguage("th", {
     ["Artifact Stage"] = "Artifact Stage",
     ["Auto Join Artifact Stage"] = "เข้า Artifact Stage อัตโนมัติ",
     ["Opens this rotation's Artifact Stage (Elf Mage) on Hard"] = "เปิด Artifact Stage รอบนี้ (Elf Mage) ระดับ Hard",
+    ["Auto Join Misty Village"] = "เข้า Misty Village อัตโนมัติ",
+    ["Plays the Misty Village stage picked below (Day opens all the time, Night and Blood Moon only at night)"] = "เล่นด่าน Misty Village ที่เลือกด้านล่าง (Day เปิดตลอด / Night กับ Blood Moon เปิดเฉพาะกลางคืน)",
+    ["Best Open = Blood Moon when it is up, then Night, then Day"] = "Best Open = Blood Moon ถ้าขึ้น ต่อด้วย Night แล้วค่อย Day",
+    ["Best Open"] = "ด่านที่ดีสุดที่เปิดอยู่",
+    ["Day Stage While Closed"] = "เล่น Day ระหว่างรอ",
+    ["Plays the Day Stage while the stage picked is closed"] = "เล่น Day Stage ไปก่อนระหว่างที่ด่านที่เลือกยังไม่เปิด",
+    ["Auto Join Misty Tower"] = "เข้า Misty Tower อัตโนมัติ",
+    ["Climbs the Misty Tower from the next floor you have not cleared"] = "ไต่ Misty Tower จากชั้นถัดไปที่ยังไม่ผ่าน",
+    ["Night not open"] = "ยังไม่ถึงกลางคืน",
+    ["Stage locked"] = "ด่านยังไม่ปลดล็อก",
+    ["No tower"] = "ไม่มีหอคอยตอนนี้",
+    ["Village Forge"] = "Village Forge",
+    ["Auto Put In Ore"] = "ใส่แร่อัตโนมัติ",
+    ["Puts Scarlet Ore into the Forge so the Blacksmith keeps making swords (needs a Day Stage clear)"] = "ใส่ Scarlet Ore เข้าเตาให้ช่างตีดาบต่อเนื่อง (ต้องผ่าน Day Stage ก่อน)",
+    ["Keep Ore"] = "เก็บแร่ไว้",
+    ["Scarlet Ore kept for upgrades, repairs and the Village Shop"] = "จำนวน Scarlet Ore ที่เก็บไว้ใช้อัป ซ่อม และซื้อใน Village Shop",
+    ["Auto Sell Swords"] = "ขายดาบอัตโนมัติ",
+    ["Sells every forged sword for Dawn Coins"] = "ขายดาบที่ตีเสร็จทั้งหมดเป็น Dawn Coins",
+    ["Auto Upgrade Forge"] = "อัป Forge อัตโนมัติ",
+    ["Upgrades the Forge with Scarlet Ore (swords forge faster)"] = "อัป Forge ด้วย Scarlet Ore (ตีดาบเร็วขึ้น)",
+    ["Auto Upgrade Swordsmith"] = "อัป Swordsmith อัตโนมัติ",
+    ["Upgrades the Swordsmith with Scarlet Ore (better sword grades)"] = "อัป Swordsmith ด้วย Scarlet Ore (ดาบเกรดดีขึ้น)",
+    ["Defenses"] = "Defenses",
+    ["Auto Repair Defenses"] = "ซ่อม Defense อัตโนมัติ",
+    ["Repairs worn Defenses with Scarlet Ore in the lobby"] = "ซ่อม Defense ที่สึกด้วย Scarlet Ore ตอนอยู่ lobby",
+    ["Auto Equip Defenses"] = "ใส่ Defense อัตโนมัติ",
+    ["Fills empty Defense slots with the best rarity and grade, and swaps in better ones"] = "ใส่ Defense ที่ rarity และเกรดดีสุดลงช่องว่าง และสลับตัวที่ดีกว่าเข้าแทน",
+    ["Misty Defenses"] = "Defense ใน Misty",
+    ["Auto Place Defenses"] = "วาง Defense อัตโนมัติ",
+    ["Places your equipped Defenses in Misty Village stages: traps on the path, buffs next to your units"] = "วาง Defense ที่ใส่ไว้ในด่าน Misty Village: กับดักวางบนทาง ตัวบัฟวางข้างยูนิตเรา",
+    ["Place Demon Shrines"] = "วาง Demon Shrine",
+    ["Also places Demon Shrines at night (enemies get stronger, kills give more Dawn Coins)"] = "วาง Demon Shrine ตอนกลางคืนด้วย (ศัตรูแกร่งขึ้น แต่ฆ่าแล้วได้ Dawn Coins มากขึ้น)",
+    ["Auto Buy Village Shop"] = "ซื้อ Village Shop อัตโนมัติ",
+    ["Buys the rarest Defense you can afford when the Village Shop opens"] = "ซื้อ Defense ที่หายากสุดที่ซื้อไหวเมื่อ Village Shop เปิด",
+    ["Keep Better Defense"] = "เก็บ Defense ที่ดีกว่า",
+    ["When your Defenses are full, swaps the new one in if it beats your worst one, else discards it for Scarlet Ore"] = "เมื่อ Defense เต็ม ถ้าตัวใหม่ดีกว่าตัวที่แย่สุดจะสลับเข้า ถ้าไม่ดีกว่าจะทิ้งเพื่อรับ Scarlet Ore",
+    ["Shop Keep Ore"] = "แร่ที่ไม่ใช้ซื้อของ",
+    ["Scarlet Ore the Village Shop never spends"] = "จำนวน Scarlet Ore ที่ Village Shop จะไม่ใช้",
+    ["Waiting for units"] = "รอยูนิตลงสนาม",
     ["Summer Merchant"] = "Summer Merchant",
     ["Summer Bingo"] = "Summer Bingo",
     ["Open"] = "เปิดกล่อง",
@@ -2096,8 +2159,6 @@ Library:AddLanguage("th", {
     ["not in party"] = "ยังไม่เข้าปาร์ตี้",
     ["Leader"] = "หัวตี้",
     ["Member"] = "ลูกตี้",
-    ["Place Money Units First"] = "วางตัวทำเงินก่อน",
-    ["Places every money unit before the attackers. Not used when Place Order is My order"] = "วางตัวทำเงินให้ครบก่อนตัวตี ไม่ใช้เมื่อความสำคัญในการวางเป็นแบบจัดเอง",
     ["Unit Config"] = "ตั้งค่ายูนิต",
     ["Rules for each unit"] = "ตั้งค่าแยกรายตัว",
     ["Used by Auto Placement, Quick Auto Play and Hologram Auto Play"] = "ใช้กับ Auto Placement, Quick Auto Play และ Hologram Auto Play",
@@ -2391,11 +2452,16 @@ local function LoaderSource()
     if type(getgenv().ValkyrieLoader) == "string" and getgenv().ValkyrieLoader ~= "" then
         return getgenv().ValkyrieLoader
     end
+    local Envs = { getgenv(), _G, shared }
+    pcall(function() table.insert(Envs, getrenv()) end)
     local Lines = { }
-    for _, Name in ipairs({ "LicenseKey", "License", "Key", "ValkyrieKey", "Mode", "ValkyrieProduct" }) do
-        local Value = getgenv()[Name]
-        if type(Value) == "string" and Value ~= "" then
-            table.insert(Lines, ("getgenv().%s = %q"):format(Name, Value))
+    for _, Name in ipairs({ "License", "LicenseKey", "Key", "ValkyrieKey", "Mode", "ValkyrieProduct", "ValkyrieHWID", "ValkyrieEndpoint" }) do
+        for _, Env in ipairs(Envs) do
+            local Ok, Value = pcall(function() return Env[Name] end)
+            if Ok and type(Value) == "string" and Value ~= "" then
+                table.insert(Lines, ("getgenv().%s = %q"):format(Name, Value))
+                break
+            end
         end
     end
     table.insert(Lines, ("loadstring(game:HttpGet(%q))()"):format(LoaderUrl))
@@ -2495,19 +2561,21 @@ local IsLobby = workspace:FindFirstChild("_LOBBIES") ~= nil
 local Join = {
     Thread = nil,
     Status = nil,
-    Order = { "Friend", "Daily Challenge", "Challenge", "Event", "Raid", "Artifact Stage", "Key Stage", "Contract", "Portal", "Dungeon", "Infinity Mansion", "Legend Stage", "Infinite", "Story" },
+    Order = { "Friend", "Daily Challenge", "Challenge", "Event", "Misty Village", "Misty Tower", "Raid", "Artifact Stage", "Key Stage", "Contract", "Portal", "Dungeon", "Infinity Mansion", "Legend Stage", "Infinite", "Story" },
     Toggles = {
         ["Friend"] = "JoinFriend",
         ["Story"] = "JoinStory", ["Infinite"] = "JoinInfinite", ["Legend Stage"] = "JoinLegend", ["Raid"] = "JoinRaid",
         ["Challenge"] = "JoinChallenge", ["Daily Challenge"] = "JoinDaily", ["Infinity Mansion"] = "JoinMansion",
         ["Dungeon"] = "AutoDungeon", ["Portal"] = "JoinPortal", ["Contract"] = "JoinContract", ["Key Stage"] = "JoinKeyStage",
         ["Event"] = "JoinEvent", ["Artifact Stage"] = "JoinArtifact",
+        ["Misty Village"] = "JoinMisty", ["Misty Tower"] = "JoinMistyTower",
     },
     Teams = {
         ["Story"] = "StoryTeam", ["Infinite"] = "InfiniteTeam", ["Legend Stage"] = "LegendTeam", ["Raid"] = "RaidTeam",
         ["Challenge"] = "ChallengeTeam", ["Daily Challenge"] = "ChallengeTeam", ["Infinity Mansion"] = "MansionTeam",
         ["Dungeon"] = "DungeonTeam", ["Portal"] = "PortalTeam", ["Contract"] = "ContractTeam", ["Key Stage"] = "KeyStageTeam",
         ["Artifact Stage"] = "ArtifactTeam",
+        ["Misty Village"] = "MistyTeam", ["Misty Tower"] = "MistyTowerTeam",
     },
     Cooldown = { },
     Skipped = { },
@@ -3399,6 +3467,8 @@ function Join.Try(Mode)
     if Mode == "Contract" then return Join.Contract() end
     if Mode == "Key Stage" then return Join.KeyStage() end
     if Mode == "Artifact Stage" then return Join.Artifact() end
+    if Mode == "Misty Village" then return Join.Misty() end
+    if Mode == "Misty Tower" then return Join.MistyTower() end
 
     if Mode == "Infinity Mansion" then
         local Room = math.max(math.floor(tonumber(OneClick.Settings().MansionRoom) or 1), 1)
@@ -3681,6 +3751,73 @@ function Join.Artifact()
     Join.SetStatus("Artifact Stage", Name, "Joining")
     if Settings().ArtifactFindMatch and Join.CanMatchmake(LevelId) then return Join.Queue(LevelId) end
     local Ok, Result = Join.Invoke("open_portal_level_new", LevelId, { difficulty = "Hard", friends_only = Settings().JoinFriendsOnly or nil })
+    if not Ok or Result == false then return false, "Join refused", 60 end
+    return true
+end
+
+---- Misty Village ----
+Join.MistyStages = { ["Day Stage"] = "swordsmith_day", ["Night Stage"] = "swordsmith_night", ["Blood Moon Stage"] = "swordsmith_blood_moon" }
+
+function Join.MistyOpen(World)
+    local Ok, Open = pcall(function()
+        local Loader = require(ReplicatedStorage.src.Loader)
+        local Session = Loader.load_client_service(script, "ChallengeServiceClient").session
+        if not Loader.load_core_service(script, "ProgressionServiceCore").check_if_unlocked_story_world(Session, World) then return false end
+        return Loader.load_core_service(script, "SwordsmithServiceCore").check_level(require(ReplicatedStorage.src.Data.Levels)[World]) == true
+    end)
+    return Ok and Open
+end
+
+function Join.MistyLevel()
+    local Pick = OneClick.Settings().MistyStage or "Best Open"
+    local Order = Pick == "Best Open" and { "swordsmith_blood_moon", "swordsmith_night", "swordsmith_day" } or { Join.MistyStages[Pick] }
+    if Pick ~= "Best Open" and OneClick.Settings().MistyDayFallback then table.insert(Order, "swordsmith_day") end
+    for _, World in ipairs(Order) do
+        if Join.MistyOpen(World) then return World end
+    end
+    local Night = false
+    pcall(function() Night = require(ReplicatedStorage.src.Loader).load_core_service(script, "SwordsmithServiceCore").is_night() end)
+    return nil, Night and "Stage locked" or "Night not open"
+end
+
+function Join.Misty()
+    local LevelId, Why = Join.MistyLevel()
+    if not LevelId then return false, Why, 30 end
+    local Name = LevelId
+    pcall(function() Name = require(ReplicatedStorage.src.Data.Levels)[LevelId].name or LevelId end)
+    Join.LoadTeam("Misty Village")
+    Join.SetStatus("Misty Village", Name, "Joining")
+    if OneClick.Settings().MistyFindMatch and Join.CanMatchmake(LevelId) then return Join.Queue(LevelId) end
+    local Ok, Result = Join.Invoke("open_portal_level_new", LevelId, { difficulty = "Hard", friends_only = OneClick.Settings().JoinFriendsOnly or nil })
+    if not Ok or Result == false then return false, "Join refused", 60 end
+    return true
+end
+
+function Join.MistyTowerFloor()
+    local Ok, Level, Floor = pcall(function()
+        local Loader = require(ReplicatedStorage.src.Loader)
+        local Core = Loader.load_core_service(script, "EventTowerServiceCore")
+        local Session = Loader.load_client_service(script, "ChallengeServiceClient").session
+        local World = Core.get_current(workspace:GetServerTimeNow())
+        if not World then return nil end
+        local Floor = Core.get_floor_reached(Session, World)
+        local Level = Core.get_floor_level_id(World, Floor)
+        while not Level and Floor > 1 do
+            Floor = Floor - 1
+            Level = Core.get_floor_level_id(World, Floor)
+        end
+        return Level, Floor
+    end)
+    if Ok then return Level, Floor end
+end
+
+function Join.MistyTower()
+    local LevelId, Floor = Join.MistyTowerFloor()
+    if not LevelId then return false, "No tower", 120 end
+    Join.LoadTeam("Misty Tower")
+    Join.SetStatus("Misty Tower", "Floor " .. tostring(Floor), "Joining")
+    if OneClick.Settings().MistyTowerFindMatch and Join.CanMatchmake(LevelId) then return Join.Queue(LevelId) end
+    local Ok, Result = Join.Invoke("open_portal_level_new", LevelId, { difficulty = "Hard", friends_only = OneClick.Settings().JoinFriendsOnly or nil })
     if not Ok or Result == false then return false, "Join refused", 60 end
     return true
 end
@@ -4193,6 +4330,62 @@ ArtifactSection:Toggle({
 })
 TeamDropdown(ArtifactSection, "ArtifactTeam", false)
 
+---- Misty Village ----
+local MistySection = JoinPage:Section({ Name = "Misty Village", Icon = "wind", Side = 1 })
+ModeToggle(MistySection, "Auto Join Misty Village", "JoinMisty", "Plays the Misty Village stage picked below (Day opens all the time, Night and Blood Moon only at night)")
+MistySection:Dropdown({
+    Name = "Stage",
+    Flag = "AAMistyStage",
+    Description = "Best Open = Blood Moon when it is up, then Night, then Day",
+    Items = { "Best Open", "Day Stage", "Night Stage", "Blood Moon Stage" },
+    KeepOrder = true,
+    Seperator = false,
+    Default = Settings().MistyStage,
+    Callback = function(Value)
+        if type(Value) ~= "string" or Value == "" then return end
+        Settings().MistyStage = Value
+        SaveSetting()
+    end
+})
+MistySection:Toggle({
+    Name = "Day Stage While Closed",
+    Flag = "AAMistyDayFallback",
+    Description = "Plays the Day Stage while the stage picked is closed",
+    Default = Settings().MistyDayFallback,
+    Callback = function(Value)
+        Settings().MistyDayFallback = Value
+        SaveSetting()
+    end
+})
+MistySection:Toggle({
+    Name = "Find Match",
+    Flag = "AAMistyFindMatch",
+    Description = "Queues with other players instead of opening a portal",
+    Default = Settings().MistyFindMatch,
+    Seperator = true,
+    Callback = function(Value)
+        Settings().MistyFindMatch = Value
+        SaveSetting()
+    end
+})
+TeamDropdown(MistySection, "MistyTeam", false)
+
+---- Misty Tower ----
+local MistyTowerSection = JoinPage:Section({ Name = "Misty Tower", Icon = "trending-up", Side = 1 })
+ModeToggle(MistyTowerSection, "Auto Join Misty Tower", "JoinMistyTower", "Climbs the Misty Tower from the next floor you have not cleared")
+MistyTowerSection:Toggle({
+    Name = "Find Match",
+    Flag = "AAMistyTowerFindMatch",
+    Description = "Queues with other players instead of opening a portal",
+    Default = Settings().MistyTowerFindMatch,
+    Seperator = true,
+    Callback = function(Value)
+        Settings().MistyTowerFindMatch = Value
+        SaveSetting()
+    end
+})
+TeamDropdown(MistyTowerSection, "MistyTowerTeam", false)
+
 ---- Portal ----
 local PortalNames = { }
 pcall(function()
@@ -4565,29 +4758,42 @@ local RoomIconNames = {
     Shop = "shop", Shrine = "shrine", Curse = "Curse",
 }
 
+-- Separate windows follow the game's own windows (user 2026-11-29: "style เหมือนในเกม" like the ACX picker):
+-- settings_new / collection = panel #0A0A0A, inner #121212, rows #1A1A1A edge #1E1E1E, FredokaOne white with a black outline,
+-- desc #ACACAC, yellow banner header, chunky buttons with a white>#CFCFCF gloss. Deep/Brand/Soft stay the Valkyrie brand (black screen, loader).
 local DC = {
-    Bg = Color3.fromRGB(7, 10, 18),
-    Surface = Color3.fromRGB(13, 16, 25),
-    Raised = Color3.fromRGB(20, 24, 34),
-    Hover = Color3.fromRGB(27, 32, 44),
+    Bg = Color3.fromHex("0A0A0A"),
+    Surface = Color3.fromHex("121212"),
+    Raised = Color3.fromHex("1A1A1A"),
+    Hover = Color3.fromHex("242424"),
     Line = Color3.fromRGB(255, 255, 255),
-    Text = Color3.fromRGB(244, 244, 245),
-    Muted = Color3.fromRGB(161, 161, 170),
-    Dim = Color3.fromRGB(113, 113, 122),
+    Text = Color3.fromRGB(255, 255, 255),
+    Muted = Color3.fromHex("ACACAC"),
+    Dim = Color3.fromHex("7C7C7C"),
     Deep = Color3.fromRGB(65, 95, 170),
     Brand = Color3.fromRGB(35, 175, 220),
     Soft = Color3.fromRGB(110, 200, 210),
-    Danger = Color3.fromRGB(239, 68, 68),
-    Font = Font.new("rbxassetid://12187365364", Enum.FontWeight.SemiBold),
-    Bold = Font.new("rbxassetid://12187365364", Enum.FontWeight.Bold),
+    Danger = Color3.fromHex("FF3B3B"),
+    Font = Font.new("rbxasset://fonts/families/FredokaOne.json"),
+    Bold = Font.new("rbxasset://fonts/families/FredokaOne.json"),
+}
+local GameUI = {
+    Accent = Color3.fromRGB(35, 175, 220),
+    Outline = Color3.new(0, 0, 0), Edge = Color3.fromHex("161616"), TitleInk = Color3.fromHex("231105"),
+    Banner = "rbxassetid://121137419733860", Glow = "rbxassetid://105669515169727",
+    Close = "rbxassetid://127107762130467", CloseIcon = "rbxassetid://138757835015563", Shine = "rbxassetid://71660300536447",
+    BannerTint = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromHex("FFF13A")), ColorSequenceKeypoint.new(0.6, Color3.fromHex("FFB144")), ColorSequenceKeypoint.new(1, Color3.fromHex("FF9748")),
+    }),
+    Gloss = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHex("CFCFCF")),
 }
 DC.Gradient = ColorSequence.new({
     ColorSequenceKeypoint.new(0, DC.Deep), ColorSequenceKeypoint.new(0.55, DC.Brand), ColorSequenceKeypoint.new(1, DC.Soft),
 })
 
 local RX = {
-    Bg = Color3.fromRGB(12, 12, 14), Row = Color3.fromRGB(16, 16, 18), Raised = Color3.fromRGB(25, 25, 28), Hover = Color3.fromRGB(32, 32, 36),
-    Lift = Color3.fromRGB(42, 42, 47), Text = Color3.fromRGB(235, 235, 235), X = Color3.fromRGB(100, 165, 255), Z = Color3.fromRGB(255, 70, 70),
+    Bg = Color3.fromHex("0A0A0A"), Row = Color3.fromHex("121212"), Raised = Color3.fromHex("1A1A1A"), Hover = Color3.fromHex("242424"),
+    Lift = Color3.fromHex("2E2E2E"), Text = Color3.fromRGB(255, 255, 255), X = Color3.fromRGB(100, 165, 255), Z = Color3.fromRGB(255, 70, 70),
 }
 
 local function Elevated(Fn)
@@ -4630,7 +4836,18 @@ local function New(Class, Props, Children)
     for Key, Value in pairs(Props or { }) do
         if Key ~= "Parent" then Object[Key] = Value end
     end
-    if Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox") then ThaiFont(Object) end
+    local Text = Object:IsA("TextLabel") or Object:IsA("TextButton")
+    if Text or Object:IsA("TextBox") then ThaiFont(Object) end
+    -- game look: every caption has a black outline, every filled button the white>grey gloss
+    if Text then
+        local Outline = Instance.new("UIStroke")
+        Outline.Color, Outline.Transparency, Outline.Thickness = GameUI.Outline, 0.1, Object.TextSize >= 16 and 1.6 or 1
+        Outline.Parent = Object
+    end
+    if Object:IsA("TextButton") and Object.BackgroundTransparency < 1 then
+        local Gloss = Instance.new("UIGradient")
+        Gloss.Color, Gloss.Rotation, Gloss.Parent = GameUI.Gloss, 90, Object
+    end
     for _, Child in ipairs(Children or { }) do Child.Parent = Object end
     if Props and Props.Parent then Object.Parent = Props.Parent end
     return Object
@@ -4643,6 +4860,56 @@ end
 local function Round(Radius) return New("UICorner", { CornerRadius = UDim.new(0, Radius or 8) }) end
 local function Border(Transparency)
     return New("UIStroke", { Color = DC.Line, Transparency = Transparency or 0.92, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+-- Colours come from the hub theme picked right now (Theme dropdown, user 2026-11-29: "ใช้สีของ theme ตอนนั้นเลย");
+-- the game's shapes stay (black rim, banner, red X, outlined text, gloss). Called whenever a window gets built.
+function GameUI.CurrentTheme()
+    local Ok, Name = pcall(function() return LibraryMilenium:get_theme() end)
+    return Ok and Name or nil
+end
+
+function GameUI.Sync()
+    local Ok, Name, Theme = pcall(function() return LibraryMilenium:get_theme() end)
+    if not (Ok and type(Theme) == "table" and typeof(Theme.accent) == "Color3") or GameUI.Theme == Name then return end
+    GameUI.Theme = Name
+    local White, Black = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+    DC.Bg, RX.Bg = Theme.background, Theme.background
+    DC.Surface, RX.Row = Theme.section, Theme.section
+    DC.Raised, RX.Raised = Theme.element, Theme.element
+    DC.Hover, RX.Hover = Theme.element:Lerp(White, 0.05), Theme.element:Lerp(White, 0.05)
+    RX.Lift = Theme.element:Lerp(White, 0.1)
+    DC.Text, RX.Text = Theme.text, Theme.text
+    DC.Muted, DC.Dim = Theme.text_info2, Theme.text_sub
+    GameUI.Accent = Theme.accent
+    GameUI.BannerTint = ColorSequence.new(Theme.accent:Lerp(White, 0.35), Theme.accent:Lerp(Black, 0.12))
+    -- the Dungeon pages keep their colours in locals: rebuild them with the new ones
+    pcall(DungeonConfig.Setup)
+end
+
+-- The game's window dress: thick black rim, yellow banner with the title above the top edge, red X close in the corner.
+-- Returns the banner (also a drag handle). The banner sits 36px above Root, so callers fit Root + 40px into the screen.
+function GameUI.Chrome(Root, Title, Width, OnClose)
+    Root.BackgroundColor3 = DC.Bg
+    local Rim = Root:FindFirstChildOfClass("UIStroke") or New("UIStroke", { Parent = Root, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    Rim.Color, Rim.Thickness, Rim.Transparency = GameUI.Outline, 3, 0
+    local Fit = math.min(1, Width * 0.62 / 515)
+    local Banner = New("ImageLabel", { Parent = Root, Name = "Banner", Active = true, BackgroundTransparency = 1, Image = GameUI.Banner, ScaleType = Enum.ScaleType.Stretch,
+        Position = UDim2.new(0, -12, 0, -36), Size = UDim2.fromOffset(515 * Fit, 48 * Fit), ZIndex = 5 }, { New("UIGradient", { Color = GameUI.BannerTint }) })
+    local Caption = New("TextLabel", { Parent = Banner, BackgroundTransparency = 1, Text = Library.Tr(Title or ""), FontFace = DC.Bold, TextSize = 26, TextColor3 = Color3.new(1, 1, 1),
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 34, 0, 0), Size = UDim2.new(1, -70, 1, -4), ZIndex = 6 })
+    local Ink = Caption:FindFirstChildOfClass("UIStroke")
+    Ink.Color, Ink.Thickness, Ink.Transparency = GameUI.TitleInk, 2.4, 0
+    local Close = New("ImageButton", { Parent = Root, Name = "Close", AutoButtonColor = false, BackgroundTransparency = 1, Image = GameUI.Close, ScaleType = Enum.ScaleType.Fit,
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(42, 42), ZIndex = 6 }, {
+        New("ImageLabel", { BackgroundTransparency = 1, Image = GameUI.CloseIcon, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.4, 0.4), ZIndex = 7 }),
+    })
+    local Pop = New("UIScale", { Parent = Close })
+    Close.MouseEnter:Connect(function() Tween(Pop, { Scale = 1.08 }, 0.1) end)
+    Close.MouseLeave:Connect(function() Tween(Pop, { Scale = 1 }, 0.1) end)
+    Close.MouseButton1Down:Connect(function() Tween(Pop, { Scale = 0.92 }, 0.06) end)
+    Close.MouseButton1Click:Connect(OnClose)
+    return Banner, Close
 end
 
 local function Label(Props)
@@ -4966,8 +5233,8 @@ end
 ---- Dungeon Config pages (2026-11-22): one question per tab, pictures and colours before words ----
 -- A function, not a do block: the main chunk is near the local limit.
 function DungeonConfig.Setup()
-    local Good, Bad, Gold = Color3.fromRGB(74, 222, 128), DC.Danger, Color3.fromRGB(250, 204, 21)
-    local Ink = Color3.fromRGB(8, 20, 12)
+    local Good, Bad, Gold = GameUI.Accent, DC.Danger, Color3.fromRGB(250, 204, 21)
+    local Ink = Color3.new(1, 1, 1)
     local GoodFill, BadFill = RX.Raised:Lerp(Good, 0.13), RX.Raised:Lerp(Bad, 0.16)
     local Tr = Library.Tr
     local Changed = DungeonConfig.Changed
@@ -5376,6 +5643,7 @@ end
 pcall(Popup.Sweep)
 
 function Popup.Build(State)
+    GameUI.Sync()
     local Tabs = State.MakeTabs()
     if Tabs then Popup.BuildSide(State, Tabs) end
 end
@@ -5389,11 +5657,13 @@ function Popup.BuildSide(State, Tabs)
     end
     State.Gui = Gui
     State.Language = LibraryMilenium.language
+    State.Theme = GameUI.Theme
     local Shade = New("TextButton", { Parent = Gui, AutoButtonColor = false, Text = "", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0) })
     State.Shade = Shade
-    local Root = New("TextButton", { Parent = Gui, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, W, 0, H) },
+    local Root = New("TextButton", { Parent = Gui, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 18), Size = UDim2.new(0, W, 0, H) },
         { Round(12), New("UIStroke", { Color = RX.Raised, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
     State.Root = Root
+    local Banner = GameUI.Chrome(Root, State.Title, W, function() Popup.Close(State) end)
     Shade.MouseButton1Click:Connect(function()
         local Mouse = game:GetService("UserInputService"):GetMouseLocation()
         local Min, Max = Root.AbsolutePosition, Root.AbsolutePosition + Root.AbsoluteSize
@@ -5404,7 +5674,7 @@ function Popup.BuildSide(State, Tabs)
     State.Scale = Scale
     local function Fit()
         local View = workspace.CurrentCamera.ViewportSize
-        State.Fit = math.min(1, View.X * 0.94 / W, View.Y * 0.88 / H)
+        State.Fit = math.min(1, View.X * 0.94 / W, View.Y * 0.88 / (H + 40))
         Scale.Scale = State.Fit
     end
     Fit()
@@ -5415,23 +5685,18 @@ function Popup.BuildSide(State, Tabs)
     New("Frame", { Parent = Sidebar, BorderSizePixel = 0, BackgroundColor3 = RX.Row, Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 12, 1, 0) })
     New("Frame", { Parent = Sidebar, BorderSizePixel = 0, BackgroundColor3 = RX.Raised, Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 1, 1, 0) })
     local Head = New("Frame", { Parent = Sidebar, BackgroundTransparency = 1, Active = true, Size = UDim2.new(1, 0, 0, 58) })
-    Label({ Parent = Head, Text = State.Title, FontFace = DC.Bold, TextSize = 18, TextColor3 = RX.Text, Position = UDim2.new(0, 14, 0, 14), Size = UDim2.new(1, -56, 0, 20) })
     local Single = #Tabs == 1
-    Label({ Parent = Sidebar, Text = State.Subtitle, TextSize = 12, TextColor3 = RX.Text, TextTransparency = 0.5, TextWrapped = Single, TextTruncate = Single and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd,
-        TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 14, 0, 35), Size = UDim2.new(1, -28, 0, Single and 64 or 14) })
-    local Close = New("TextButton", { Parent = Sidebar, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Row, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 11), Size = UDim2.new(0, 26, 0, 26), ZIndex = 2 }, { Round(7) })
-    for _, Angle in ipairs({ 45, -45 }) do
-        New("Frame", { Parent = Close, BorderSizePixel = 0, BackgroundColor3 = RX.Text, BackgroundTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 11, 0, 2), Rotation = Angle, ZIndex = 2 }, { Round(9999) })
-    end
-    Close.MouseEnter:Connect(function() Tween(Close, { BackgroundColor3 = RX.Hover }) end)
-    Close.MouseLeave:Connect(function() Tween(Close, { BackgroundColor3 = RX.Row }) end)
-    Close.MouseButton1Click:Connect(function() Popup.Close(State) end)
+    -- the title lives on the banner; the sidebar keeps the one-line hint
+    Label({ Parent = Sidebar, Text = State.Subtitle, TextSize = 13, TextColor3 = DC.Muted, TextWrapped = true, TextTruncate = Single and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd,
+        TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 14, 0, 18), Size = UDim2.new(1, -28, 0, Single and 80 or 36) })
     local Dragging, From, Start
-    Head.InputBegan:Connect(function(Input)
+    local function Grab(Input)
         if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
             Dragging, From, Start = true, Input.Position, Root.Position
         end
-    end)
+    end
+    Head.InputBegan:Connect(Grab)
+    Banner.InputBegan:Connect(Grab)
     TrackConnection(game:GetService("UserInputService").InputChanged:Connect(function(Input)
         if Dragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
             local Delta = Input.Position - From
@@ -5442,13 +5707,13 @@ function Popup.BuildSide(State, Tabs)
         if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then Dragging = false end
     end))
 
-    local Top = Single and (State.SideTop or 110) or 66
+    local Top = Single and (State.SideTop or 110) or 62
     local Foot = State.Footer
     if Foot then
-        local Button = New("TextButton", { Parent = Sidebar, AutoButtonColor = false, Text = Library.Tr(Foot[1]), FontFace = DC.Font, TextSize = 12, TextColor3 = RX.Text, BackgroundColor3 = RX.Raised,
-            AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.new(1, -20, 0, 32) }, { Round(7) })
-        Button.MouseEnter:Connect(function() Tween(Button, { BackgroundColor3 = RX.Hover }) end)
-        Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = RX.Raised }) end)
+        local Button = New("TextButton", { Parent = Sidebar, AutoButtonColor = false, Text = Library.Tr(Foot[1]), FontFace = DC.Bold, TextSize = 15, TextColor3 = RX.Text, BackgroundColor3 = GameUI.Accent,
+            AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.new(1, -20, 0, 34) }, { Round(8), New("UIStroke", { Color = GameUI.Edge, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+        Button.MouseEnter:Connect(function() Tween(Button, { BackgroundColor3 = GameUI.Accent:Lerp(Color3.new(1, 1, 1), 0.15) }) end)
+        Button.MouseLeave:Connect(function() Tween(Button, { BackgroundColor3 = GameUI.Accent }) end)
         Button.MouseButton1Click:Connect(Foot[2])
     end
     -- a tab may carry a picture and a line with what is set in it
@@ -5466,22 +5731,23 @@ function Popup.BuildSide(State, Tabs)
     function State.PaintTab(Name, On)
         local Row, Title = State.Tabs[Name], State.TabTitles[Name]
         if not (Row and Title) then return end
-        Tween(Row, { BackgroundTransparency = On and 0 or 1 })
-        Tween(Title, { TextTransparency = On and 0 or 0.45 })
+        Tween(Row, { BackgroundColor3 = On and GameUI.Accent or RX.Raised })
+        Tween(Title, { TextTransparency = On and 0 or 0.2 })
     end
     for Order, Each in ipairs(Tabs) do
         local Name, Build = Each[1], Each[2]
         local Rich = Each.Image ~= nil
-        local Row = New("TextButton", { Parent = List, LayoutOrder = Order, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, BackgroundTransparency = 1, Visible = not Single, Size = UDim2.new(1, 0, 0, Rich and 48 or 34) }, { Round(8) })
-        local Title = Label({ Parent = Row, Text = Each.Title or Name, TextSize = Rich and 14 or 13, TextColor3 = RX.Text, TextTransparency = 0.45,
+        local Row = New("TextButton", { Parent = List, LayoutOrder = Order, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Raised, Visible = not Single, Size = UDim2.new(1, 0, 0, Rich and 48 or 36) },
+            { Round(8), New("UIStroke", { Color = GameUI.Outline, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+        local Title = Label({ Parent = Row, Text = Each.Title or Name, TextSize = Rich and 15 or 14, TextColor3 = RX.Text, TextTransparency = 0.2,
             Position = Rich and UDim2.new(0, 42, 0, 5) or UDim2.new(0, 12, 0, 0), Size = Rich and UDim2.new(1, -46, 0, 20) or UDim2.new(1, -24, 1, 0) })
         if Rich then
             New("ImageLabel", { Parent = Row, BackgroundTransparency = 1, Image = Each.Image, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(28, 28) })
             local Note = Label({ Parent = Row, Name = "TabNote", TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 42, 0, 25), Size = UDim2.new(1, -46, 0, 18) })
             if Each.Note then Each.Note(Note) end
         end
-        Row.MouseEnter:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundTransparency = 0.5 }) end end)
-        Row.MouseLeave:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundTransparency = 1 }) end end)
+        Row.MouseEnter:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundColor3 = RX.Lift }) end end)
+        Row.MouseLeave:Connect(function() if State.Tab ~= Name then Tween(Row, { BackgroundColor3 = RX.Raised }) end end)
         Row.MouseButton1Click:Connect(function() Popup.Show(State, Name) end)
         local Page = New("Frame", { Parent = Body, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), Visible = false })
         State.Pages[Name] = { Page = Page, Build = Build, Built = false }
@@ -5506,7 +5772,7 @@ function Popup.Show(State, Name, Instant)
 end
 
 function Popup.Open(State, Tab)
-    if State.Gui and State.Language ~= LibraryMilenium.language then Popup.Destroy(State) end
+    if State.Gui and (State.Language ~= LibraryMilenium.language or State.Theme ~= GameUI.CurrentTheme()) then Popup.Destroy(State) end
     if not (State.Gui and State.Gui.Parent) then Popup.Build(State) end
     if not State.Gui then return end
     State.Gui.Enabled = true
@@ -5543,7 +5809,7 @@ function DungeonConfig.MakeTabs()
         return { Name, function(Page) Build(Page, Game) end, Title = Title, Image = Image, Note = function(Note)
             DungeonConfig.Notes[Name] = function()
                 local Text, On = DungeonConfig.Summary(Name)
-                Note.Text, Note.TextColor3 = Text, On and Color3.fromRGB(74, 222, 128) or DC.Dim
+                Note.Text, Note.TextColor3 = Text, On and GameUI.Accent or DC.Dim
             end
             DungeonConfig.Notes[Name]()
         end }
@@ -5736,10 +6002,14 @@ function Units.Summon(Game)
     if Mode == "ticket" then
         if Tickets < 1 then return "Not enough currency" end
     else
-        local Each = Banner.resource_cost and tonumber(Banner.resource_cost.amount) or tonumber(Banner.gem_cost) or 50
+        local Each = Banner.item_cost and tonumber(Banner.item_cost.amount) or Banner.resource_cost and tonumber(Banner.resource_cost.amount) or tonumber(Banner.gem_cost) or 50
         local Stat = Banner.resource_cost and ("_resource" .. tostring(Banner.resource_cost.id)) or "gem_amount"
         local Value = LocalPlayer:FindFirstChild("_stats") and LocalPlayer._stats:FindFirstChild(Stat)
         local Have = Value and tonumber(Value.Value) or 0
+        if Banner.item_cost then
+            Have = 0
+            pcall(function() Have = tonumber(Game.Session.inventory:get_number_of_owned_item(Banner.item_cost.item_id)) or 0 end)
+        end
         local Keep = tonumber(Settings().SummonKeepAtLeast) or 0
         if Amount > 1 and Have - Each * Amount < Keep and Have - Each >= Keep then Mode, Amount = "gems", 1 end
         if Have - Each * Amount < Keep then return "Not enough currency" end
@@ -6388,8 +6658,8 @@ end
 
 ---- Feed / Fusion: หน้าต่างสองฝั่ง (ผู้ใช้ 2026-10-30: การ์ด / ฟอนต์ / สีเดิมดูเหมือน AI ทำ + ขอโมเดล 3D)
 local PK = {
-    Font = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium),
-    Strong = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold),
+    Font = DC.Font,
+    Strong = DC.Bold,
     Mono = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Regular),
     Line = Color3.fromRGB(28, 28, 31), Off = Color3.fromRGB(150, 150, 156), Faint = Color3.fromRGB(92, 92, 98),
     Rarity = {
@@ -7529,8 +7799,104 @@ function Market.DeleteCharms(Game)
     end
 end
 
+---- Misty Village: Forge / Defenses (decompile village_ui + inventory_ui 2026-11-23) ----
+Market.Rarity = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Secret = 7 }
+
+function Market.Village(Game)
+    if (Market.Cooldown.village or 0) > os.clock() then return end
+    Market.Cooldown.village = os.clock() + 20
+    local Ok, Core = pcall(function() return Game.Loader.load_core_service(script, "VillageServiceCore") end)
+    if not Ok or type(Core) ~= "table" then return end
+    local Called, Data = Join.Invoke("get_swordsmith_village")
+    if not Called or type(Data) ~= "table" or not Data.unlocked then return end
+    local function Send(Name, ...)
+        local Done, Fresh = Join.Invoke(Name, ...)
+        if Done and type(Fresh) == "table" then
+            Data = Fresh
+            pcall(function() Game.Loader.load_client_service(script, "NPCServiceClient").set_village(Fresh) end)
+            return true
+        end
+        return false
+    end
+    if Settings().AutoSellSwords and Core.rack_value(Data) > 0 then
+        Send("request_village_collect")
+    end
+    local Ore = Market.Owned(Game, "swordsmith_scarlet_ore")
+    for _, Kind in ipairs({ { "forge", "f", "AutoForgeUpgrade" }, { "swordsmith", "s", "AutoSmithUpgrade" } }) do
+        if Settings()[Kind[3]] then
+            local Next = Core.get_level(Kind[1], (tonumber(Data[Kind[2]]) or 1) + 1)
+            local Cost = Next and tonumber(Next.cost)
+            if Cost and Ore >= Cost and Send("request_village_upgrade", Kind[1]) then
+                Ore = Market.Owned(Game, "swordsmith_scarlet_ore")
+            end
+        end
+    end
+    if Settings().AutoForgeOre then
+        local Room = Core.rack_room(Data) * Core.ore_per_sword() - Core.ore_in_forge({ fuel = (Core.forge_until(Data, workspace:GetServerTimeNow())) })
+        local Put = math.min(math.floor(Ore - (tonumber(Settings().ForgeKeepOre) or 0)), math.floor(Room))
+        if Put >= 1 then Send("request_village_add_ore", Put) end
+    end
+end
+
+function Market.DefenseItems(Game)
+    local List = { }
+    for _, Entry in pairs(Game.Session.inventory.inventory_profile_data.unique_items or { }) do
+        local Info = Game.Items[Entry.item_id]
+        local Data = Entry._unique_item_data and Entry._unique_item_data._unique_defense_data
+        if type(Info) == "table" and Info.item_group == "Defenses" and type(Data) == "table" and Entry.uuid then
+            table.insert(List, { Uuid = Entry.uuid, Id = Entry.item_id, Info = Info, Data = Data })
+        end
+    end
+    return List
+end
+
+function Market.Defenses(Game)
+    if (Market.Cooldown.defense or 0) > os.clock() then return end
+    Market.Cooldown.defense = os.clock() + 15
+    local Ok, Core = pcall(function() return Game.Loader.load_core_service(script, "DefenseServiceCore") end)
+    if not Ok or type(Core) ~= "table" then return end
+    local Items = Market.DefenseItems(Game)
+    if Settings().AutoRepairDefenses then
+        local Ore, Pick, Cost = Market.Owned(Game, "swordsmith_scarlet_ore"), { }, 0
+        for _, Each in ipairs(Items) do
+            local Need = tonumber(Core.repair_ore(Each.Id, Each.Data.d)) or 0
+            if Need > 0 and Cost + Need <= Ore then
+                table.insert(Pick, Each.Uuid)
+                Cost = Cost + Need
+            end
+        end
+        if #Pick > 0 then Join.Invoke("request_repair_defenses", Pick) end
+    end
+    if Settings().AutoEquipDefenses then
+        local _, Order = Market.ArtifactGrades(Game)
+        local Max = 9
+        pcall(function() Max = require(ReplicatedStorage.src.Data.GameplaySettings).MAX_EQUIPPED_DEFENSES or 9 end)
+        local Used, Free, Worst = 0, { }, nil
+        local Defenses = { }
+        pcall(function() Defenses = require(ReplicatedStorage.src.Data.Defenses) end)
+        for _, Each in ipairs(Items) do
+            Each.Score = (Market.Rarity[Each.Info.rarity] or 0) * 100 + (Order[Each.Data.g] or 0)
+            if (tonumber(Each.Data.d) or 1) <= 0 then Each.Score = -1 end
+            if Each.Data._e ~= nil then
+                Used = Used + 1
+                if not Worst or Each.Score < Worst.Score then Worst = Each end
+            elseif Each.Score >= 0 and (Settings().PlaceShrines or not (type(Defenses[Each.Id]) == "table" and Defenses[Each.Id].blessing)) then
+                table.insert(Free, Each)
+            end
+        end
+        table.sort(Free, function(A, B) return A.Score > B.Score end)
+        for Index = 1, math.min(#Free, Max - Used) do
+            Join.Invoke("request_equip_defense", Free[Index].Uuid)
+            task.wait(0.5)
+        end
+        if Used >= Max and Free[1] and Worst and Free[1].Score > Worst.Score then
+            Join.Invoke("request_equip_defense", Free[1].Uuid, tonumber(Worst.Data._e) or Worst.Data._e)
+        end
+    end
+end
+
 function Market.Refresh()
-    local function On() return Settings().AutoCraft or Settings().AutoBuy or Settings().AutoOpen or Settings().AutoCharm or Settings().AutoArtifact or Settings().AutoDeletePortal or Settings().AutoDeleteCharm end
+    local function On() return Settings().AutoCraft or Settings().AutoBuy or Settings().AutoOpen or Settings().AutoCharm or Settings().AutoArtifact or Settings().AutoDeletePortal or Settings().AutoDeleteCharm or Settings().AutoForgeOre or Settings().AutoSellSwords or Settings().AutoForgeUpgrade or Settings().AutoSmithUpgrade or Settings().AutoRepairDefenses or Settings().AutoEquipDefenses end
     if not IsLobby or Market.Thread or not On() then return end
     Market.Thread = task.spawn(function()
         while On() and getgenv().ValkyrieSession == SessionToken do
@@ -7544,6 +7910,8 @@ function Market.Refresh()
                 if Settings().AutoArtifact then Market.Artifact(Game) end
                 if Settings().AutoDeletePortal then Market.DeletePortals(Game) end
                 if Settings().AutoDeleteCharm then Market.DeleteCharms(Game) end
+                if Settings().AutoForgeOre or Settings().AutoSellSwords or Settings().AutoForgeUpgrade or Settings().AutoSmithUpgrade then Market.Village(Game) end
+                if Settings().AutoRepairDefenses or Settings().AutoEquipDefenses then Market.Defenses(Game) end
             end)
             task.wait(1)
         end
@@ -7815,6 +8183,27 @@ task.spawn(function()
 end)
 
 Market.Refresh()
+
+---- Misty Village ----
+local ForgeSection = MarketPage:Section({ Name = "Village Forge", Icon = "swords", Side = 1 })
+MarketToggle(ForgeSection, "Auto Put In Ore", "AutoForgeOre", "Puts Scarlet Ore into the Forge so the Blacksmith keeps making swords (needs a Day Stage clear)")
+ForgeSection:Slider({
+    Name = "Keep Ore",
+    Flag = "AAForgeKeepOre",
+    Description = "Scarlet Ore kept for upgrades, repairs and the Village Shop",
+    Min = 0, Max = 2000, Default = tonumber(Settings().ForgeKeepOre) or 50,
+    Callback = function(Value)
+        Settings().ForgeKeepOre = Value
+        SaveSetting()
+    end
+})
+MarketToggle(ForgeSection, "Auto Sell Swords", "AutoSellSwords", "Sells every forged sword for Dawn Coins")
+MarketToggle(ForgeSection, "Auto Upgrade Forge", "AutoForgeUpgrade", "Upgrades the Forge with Scarlet Ore (swords forge faster)")
+MarketToggle(ForgeSection, "Auto Upgrade Swordsmith", "AutoSmithUpgrade", "Upgrades the Swordsmith with Scarlet Ore (better sword grades)")
+
+local DefenseSection = MarketPage:Section({ Name = "Defenses", Icon = "shield", Side = 2 })
+MarketToggle(DefenseSection, "Auto Repair Defenses", "AutoRepairDefenses", "Repairs worn Defenses with Scarlet Ore in the lobby")
+MarketToggle(DefenseSection, "Auto Equip Defenses", "AutoEquipDefenses", "Fills empty Defense slots with the best rarity and grade, and swaps in better ones")
 
 ---- ============ Rewards (decompile GUI ของเกม + วัดสด 2026-10-25) ============ ----
 local Rewards = {
@@ -8611,6 +9000,37 @@ end
 do
     local MatchPage = Window:Page({ Name = "Match", Icon = "swords", Columns = 2 })
     Match.Page = MatchPage
+
+    local DefensePlay = MatchPage:Section({ Name = "Misty Defenses", Icon = "shield", Side = 2 })
+    for _, Each in ipairs({
+        { "Auto Place Defenses", "AutoPlaceDefenses", "Places your equipped Defenses in Misty Village stages: traps on the path, buffs next to your units" },
+        { "Place Demon Shrines", "PlaceShrines", "Also places Demon Shrines at night (enemies get stronger, kills give more Dawn Coins)" },
+        { "Auto Buy Village Shop", "AutoVillageShop", "Buys the rarest Defense you can afford when the Village Shop opens" },
+        { "Keep Better Defense", "AutoDefenseOffer", "When your Defenses are full, swaps the new one in if it beats your worst one, else discards it for Scarlet Ore" },
+    }) do
+        DefensePlay:Toggle({
+            Name = Each[1],
+            Flag = "AA" .. Each[2],
+            Description = Each[3],
+            Default = Settings()[Each[2]],
+            Callback = function(Value)
+                Settings()[Each[2]] = Value
+                SaveSetting()
+                if Match.DefenseLoop then Match.DefenseLoop() end
+            end
+        })
+    end
+    DefensePlay:Slider({
+        Name = "Shop Keep Ore",
+        Flag = "AAVillageShopKeepOre",
+        Description = "Scarlet Ore the Village Shop never spends",
+        Min = 0, Max = 2000, Default = tonumber(Settings().VillageShopKeepOre) or 0,
+        Seperator = false,
+        Callback = function(Value)
+            Settings().VillageShopKeepOre = Value
+            SaveSetting()
+        end
+    })
 
     local BuffSection = MatchPage:Section({ Name = "Buff", Icon = "trending-up", Side = 1 })
     for _, Buff in ipairs(Match.Buffs) do
@@ -11474,7 +11894,7 @@ function Event.QuickFrontSpot(Id, Range, Back)
 end
 
 Event.FastChallenges = { fast_enemies = true, godspeed_enemies = true }
-function Event.QuickPlace(Game)
+function Event.QuickPlace(Game, Upgrade)
     local Team, Own = Hologram.Team(), Hologram.PlacedUnits()
     local Counts = { }
     for Model in pairs(Own) do
@@ -11490,13 +11910,13 @@ function Event.QuickPlace(Game)
             if Level and Model._stats.upgrade.Value >= Level then NeedAir = false break end
         end
     end
-    local Next, Hold, HoldRank
+    local Next, Hold, HoldRank, HoldStage
     local Wave = Macro.Wave()
     Hologram.MigrateRules(Team)
     -- My order: exactly the list. Money first, air first and the buff wait only shape Auto.
     local Custom = Hologram.PlaceCustom()
     local Ranks = Custom and Hologram.PlaceRanks(Team) or { }
-    local MoneyFirst = not (type(Game.Level) == "table" and Event.FastChallenges[Game.Level._challenge])
+    local FastRun = type(Game.Level) == "table" and Event.FastChallenges[Game.Level._challenge] ~= nil
     for Slot, Unit in pairs(Team) do
         local Info, Uuid = Game.Units[Unit.Id], tostring(Unit.Uuid)
         local Cap = math.min(Hologram.MaxOf(Unit.Id, Unit.Uuid) or math.huge, Hologram.Cap[Unit.Uuid] or math.huge)
@@ -11508,13 +11928,17 @@ function Event.QuickPlace(Game)
             and Hologram.WaveOk(Slot, "PlaceWave", Wave) then
             Hold = true
             HoldRank = math.min(HoldRank or math.huge, Ranks[Unit.Id] or math.huge)
+            local Held = (Custom or FastRun) and 2 or tonumber(Info.farm_amount) and 0 or (Count == 0 and not Buff and not Hologram.IsSupport(Unit.Id, Info)) and 1 or 2
+            HoldStage = math.min(HoldStage or 2, Held)
         end
         if Info and Count < Cap and (Event.QuickWait[Uuid] or 0) <= os.clock() and Hologram.WaveOk(Slot, "PlaceWave", Wave)
             and not (Buff and not Custom and not Event.QuickBuffReady(Game, Team, Own, Unit.Id)) then
             local Cost = math.max(tonumber(Info.cost) or 0, Hologram.Poor[Unit.Uuid] or 0)
             local Air = NeedAir and Event.AirLevel(Info) == 0
             local Rank = Ranks[Unit.Id] or math.huge
-            local Lead = (tonumber(Info.farm_amount) ~= nil) == MoneyFirst
+            local Farm = tonumber(Info.farm_amount) ~= nil
+            local Lead = FastRun and not Farm
+            local Stage = (Custom or FastRun) and 2 or Farm and 0 or (Count == 0 and not Buff and not Hologram.IsSupport(Unit.Id, Info)) and 1 or 2
             local Chain = Buff and Count > 0
             local Speed = (tonumber(Info.damage) or 0) > 0 and tonumber(Info.attack_cooldown) or math.huge
             local Take
@@ -11524,24 +11948,28 @@ function Event.QuickPlace(Game)
                 Take = Rank < Next.Rank or (Rank == Next.Rank and Count < Next.Count)
             elseif Air ~= Next.Air then
                 Take = Air
+            elseif Stage ~= Next.Stage then
+                Take = Stage < Next.Stage
             elseif Lead ~= Next.Lead then
                 Take = Lead
             elseif Chain ~= Next.Chain then
                 Take = Chain
-            elseif not MoneyFirst and Speed ~= Next.Speed then
+            elseif FastRun and Speed ~= Next.Speed then
                 Take = Speed < Next.Speed
             else
                 Take = Count < Next.Count or (Count == Next.Count and Cost < Next.Cost)
             end
             if Take then
-                Next = { Unit = Unit, Info = Info, Uuid = Uuid, Count = Count, Cap = Cap, Cost = Cost, Air = Air, Rank = Rank, Lead = Lead, Chain = Chain, Speed = Speed, Buff = Buff }
+                Next = { Unit = Unit, Info = Info, Uuid = Uuid, Count = Count, Cap = Cap, Cost = Cost, Air = Air, Rank = Rank, Lead = Lead, Stage = Stage, Chain = Chain, Speed = Speed, Buff = Buff }
             end
         end
     end
     if not Next then return Hold == true end
     -- a higher unit is retrying its spot: the lower one waits
     if Custom and HoldRank and HoldRank < Next.Rank then return true end
-    if Macro.Money() < Next.Cost then return true, Next.Cost end
+    if HoldStage and HoldStage < Next.Stage then return true end
+    if Next.Stage == 2 and not (Custom or FastRun) and Upgrade and Upgrade() then return true, 0, true end
+    if Macro.Money() < Next.Cost then return true, Next.Cost, Next.Stage == 2 end
     local Id, Info = Next.Unit.Id, Next.Info
     local Range = tonumber(Info.range or (Info.upgrade and Info.upgrade[1] and Info.upgrade[1].range)) or 15
     if Weather == "downpour" then Range = Range * 0.7 end
@@ -11555,7 +11983,7 @@ function Event.QuickPlace(Game)
     elseif tonumber(Info.farm_amount) then
         Spots = { Event.QuickFarmSpot(Id) }
     else
-        Spots = { Event.QuickFrontSpot(Id, Range, not MoneyFirst) }
+        Spots = { Event.QuickFrontSpot(Id, Range, FastRun) }
     end
     for _, At in ipairs(Spots) do
         Hologram.LastSpawn, Hologram.LastMessage = { Id, os.clock(), At.Position }, nil
@@ -11572,7 +12000,7 @@ function Event.QuickPlace(Game)
         local Message = Hologram.LastMessage and Hologram.LastMessage[1]:lower() or ""
         if Message:find("money") then
             Hologram.Poor[Next.Unit.Uuid] = Macro.Money() + 1
-            return true, Hologram.Poor[Next.Unit.Uuid]
+            return true, Hologram.Poor[Next.Unit.Uuid], Next.Stage == 2
         end
         if Message:find("more than") then
             Hologram.Cap[Next.Unit.Uuid] = Next.Count
@@ -11621,13 +12049,10 @@ function Event.AutoLoop()
                 end
                 Event.LearnMap()
                 Event.ShowStatus(Event.Learning and not Event.Map and "Learning map" or "Playing")
-                -- Place every unit first, upgrade after (ผู้ใช้ 2026-11-21): no spare-money upgrades while a unit
-                -- is still waiting to be placed. Units on a no-spot cooldown drop out of QuickPlace, so they don't block.
-                local Placing = Event.QuickPlace(Game)
-                if Placing then Match.PlaceHold = os.clock() + 1.5 end
-                if not Placing then
-                    Hologram.UpgradeStep(Game, Event.QuickPoints, Macro.Wave(), OneClick.Settings().FocusFarming ~= false)
-                end
+                local function Upgrade() return Hologram.UpgradeStep(Game, Event.QuickPoints, Macro.Wave(), OneClick.Settings().FocusFarming ~= false) end
+                local Placing, _, Poor = Event.QuickPlace(Game, Upgrade)
+                if Placing and not Poor then Match.PlaceHold = os.clock() + 1.5 end
+                if not Placing then Upgrade() end
             end)
             if not Ok then warn("[Valkyrie] Quick Auto Play:", Err) end
             task.wait(0.5)
@@ -11637,6 +12062,176 @@ function Event.AutoLoop()
         Event.AutoThread = nil
     end)
 end
+
+---- Misty Village: Defenses ในแมตช์ (decompile defenses_panel_ui / village_shop / defenses_ui 2026-11-23) ----
+Event.DefenseKinds = {
+    swordsmith_spike_trap = "Road", swordsmith_barricade = "Road", swordsmith_wisteria_incense = "Path",
+    swordsmith_rare_blood_shrine = "Shrine", swordsmith_biwa_shrine = "Shrine", swordsmith_blue_lily_shrine = "Shrine",
+}
+Event.DefenseRoad = { swordsmith_barricade = { 80, 72, 88, 64 }, swordsmith_spike_trap = { 55, 45, 65, 35, 72, 28, 60, 40, 50 } }
+Event.Rarity = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Secret = 7 }
+
+function Event.DefenseOn()
+    local S = OneClick.Settings()
+    return S.AutoPlaceDefenses or S.AutoVillageShop or S.AutoDefenseOffer
+end
+
+function Event.DefenseSession()
+    local Ok, Session = pcall(function() return require(ReplicatedStorage.src.Loader).load_client_service(script, "GUIService").session end)
+    return Ok and type(Session) == "table" and Session or nil
+end
+
+function Event.DefenseScore(Id, Grade)
+    local Order = 0
+    pcall(function()
+        for _, Each in ipairs(require(ReplicatedStorage.src.Loader).load_core_service(script, "ArtifactItemServiceCore").GRADES) do
+            if Each.id == Grade then Order = Each.order end
+        end
+    end)
+    local Info = select(2, pcall(function() return require(ReplicatedStorage.src.Data.Items)[Id] end))
+    return (Event.Rarity[type(Info) == "table" and Info.rarity] or 0) * 100 + (tonumber(Order) or 0)
+end
+
+function Event.DefenseRoadSpot(Id, Info)
+    local Core = require(ReplicatedStorage.src.Loader).load_core_service(script, "PlacementCore")
+    local Taken = { }
+    for _, Model in ipairs(Event.OwnUnits()) do table.insert(Taken, UnitPos(Model)) end
+    local Lanes = Event.LaneNodes()
+    for _, Pct in ipairs(Event.DefenseRoad[Id] or { 50 }) do
+        for _, Nodes in ipairs(Lanes) do
+            for _, Shift in ipairs({ 0, 3, -3, 6, -6 }) do
+                local Point = Event.PathPoint(Nodes, Pct + Shift)
+                local Hit = Point and Core.raycast(Point + Vector3.new(0, 12, 0), Vector3.new(0, -60, 0))
+                if Hit and Core.is_valid_raycast_hit(Hit.Instance, Info) then
+                    local Free = true
+                    for _, At in ipairs(Taken) do
+                        if Vector2.new(At.X - Hit.Position.X, At.Z - Hit.Position.Z).Magnitude < 4.5 then Free = false break end
+                    end
+                    if Free then return CFrame.new(Hit.Position) end
+                end
+            end
+        end
+    end
+end
+
+function Event.DefenseSpot(Id, Info)
+    local Kind = Event.DefenseKinds[Id] or "Aura"
+    if Kind == "Road" then return Event.DefenseRoadSpot(Id, Info) end
+    local Range = tonumber(Info.range) or 20
+    local Lane = Event.LaneNodes()[1]
+    if Kind == "Path" or Kind == "Shrine" then
+        local Point = Event.PathPoint(Lane, Kind == "Shrine" and 20 or 50)
+        return Point and Event.SpotNear(Id, Point, math.min(Range, 18))
+    end
+    local Sum, Count = Vector3.zero, 0
+    local Units = require(ReplicatedStorage.src.Data.Units)
+    for _, Model in ipairs(Event.OwnUnits()) do
+        local Data = Units[Model._stats.id.Value]
+        if type(Data) == "table" and not Data._defense and not tonumber(Data.farm_amount) then
+            Sum, Count = Sum + UnitPos(Model), Count + 1
+        end
+    end
+    if Count < 2 then return nil, "Waiting for units" end
+    return Event.SpotNear(Id, Sum / Count, math.max(Range * 0.4, 6))
+end
+
+function Event.PlaceDefenses(Session)
+    local Units, Defenses, Level = require(ReplicatedStorage.src.Data.Units), require(ReplicatedStorage.src.Data.Defenses), require(ReplicatedStorage.src.Loader).LevelData or { }
+    local MaxShrines = 3
+    pcall(function() MaxShrines = require(ReplicatedStorage.src.Data.GameplaySettings).MAX_PLACED_SHRINES or 3 end)
+    local Shrines, List = 0, { }
+    for Slot, Entry in pairs(Session.defense_units or { }) do
+        local Info = Defenses[Entry.item_id]
+        if Entry.placed and Info and Info.blessing then Shrines = Shrines + 1 end
+        if not Entry.placed and (tonumber(Entry.d) or 1) > 0 and Info and not (Info.night_only and not Level._night) then
+            table.insert(List, { Slot = Slot, Entry = Entry, Order = ({ Road = 1, Path = 2, Aura = 3, Shrine = 4 })[Event.DefenseKinds[Entry.item_id] or "Aura"] })
+        end
+    end
+    table.sort(List, function(A, B) return A.Order < B.Order end)
+    for _, Each in ipairs(List) do
+        local Id = Each.Entry.item_id
+        local Shrine = Event.DefenseKinds[Id] == "Shrine"
+        if (not Shrine or (OneClick.Settings().PlaceShrines and Shrines < MaxShrines)) and (Event.DefenseWait[Each.Slot] or 0) <= os.clock() then
+            local Info = Units[Id]
+            local At = type(Info) == "table" and Event.DefenseSpot(Id, Info)
+            if At then
+                Join.Invoke("spawn_unit", Each.Entry.unit_uuid, At)
+                local Start = os.clock()
+                while os.clock() - Start < 2 and not (Session.defense_units[Each.Slot] and Session.defense_units[Each.Slot].placed) do task.wait(0.1) end
+                if Session.defense_units[Each.Slot] and Session.defense_units[Each.Slot].placed then
+                    Event.Note("Placed " .. tostring(Info.name or Id))
+                    if Shrine then Shrines = Shrines + 1 end
+                else
+                    Event.DefenseWait[Each.Slot] = os.clock() + 10
+                end
+                return
+            end
+            Event.DefenseWait[Each.Slot] = os.clock() + 5
+        end
+    end
+end
+
+function Event.VillageShop(Session)
+    local Offers = Session.village_shop
+    if type(Offers) ~= "table" or Session.defense_offer then return end
+    local Ore = 0
+    pcall(function() Ore = Session.inventory:get_number_of_owned_item("swordsmith_scarlet_ore") or 0 end)
+    local Keep = tonumber(OneClick.Settings().VillageShopKeepOre) or 0
+    local Have = { }
+    pcall(function()
+        for _, Entry in pairs(Session.inventory.inventory_profile_data.unique_items or { }) do
+            if Entry.item_id then Have[Entry.item_id] = (Have[Entry.item_id] or 0) + 1 end
+        end
+    end)
+    local Best
+    for Index, Offer in pairs(Offers) do
+        local Price = tonumber(Offer.price) or math.huge
+        if Ore - Price >= Keep then
+            local Score = Event.DefenseScore(Offer.item_id, nil) * 1e6 - (Have[Offer.item_id] or 0) * 1e4 - Price
+            if not Best or Score > Best.Score then Best = { Index = Index, Id = Offer.item_id, Score = Score } end
+        end
+    end
+    if Best then
+        Join.Invoke("request_buy_village_shop", Best.Index, Best.Id)
+        task.wait(1)
+    end
+end
+
+function Event.DefenseOffer(Session)
+    local Offer = Session.defense_offer
+    if type(Offer) ~= "table" then return end
+    local Score = Event.DefenseScore(Offer.item_id, Offer.g)
+    local Worst
+    for Slot, Entry in pairs(Session.defense_units or { }) do
+        local Each = Event.DefenseScore(Entry.item_id, Entry.g)
+        if not Worst or Each < Worst.Score then Worst = { Slot = Slot, Score = Each } end
+    end
+    if Worst and Score > Worst.Score then
+        Join.Invoke("request_replace_defense", Worst.Slot)
+    else
+        Join.Invoke("request_discard_defense_offer")
+    end
+    task.wait(1)
+end
+
+function Event.DefenseLoop()
+    if IsLobby or Event.DefenseThread or not Event.DefenseOn() then return end
+    Event.DefenseWait = { }
+    Event.DefenseThread = task.spawn(function()
+        while getgenv().ValkyrieSession == SessionToken and Event.DefenseOn() do
+            pcall(function()
+                local Session = Event.DefenseSession()
+                if not Session then return end
+                if OneClick.Settings().AutoDefenseOffer then Event.DefenseOffer(Session) end
+                if OneClick.Settings().AutoVillageShop then Event.VillageShop(Session) end
+                if OneClick.Settings().AutoPlaceDefenses and not Macro.Finished() and (tonumber(Macro.Wave()) or 0) >= 1 then Event.PlaceDefenses(Session) end
+            end)
+            task.wait(1)
+        end
+        Event.DefenseThread = nil
+    end)
+end
+Match.DefenseLoop = Event.DefenseLoop
 
 function Event.Refresh()
     if IsLobby or Event.Thread then return end
@@ -13556,6 +14151,7 @@ Hologram = {
     Maps = {
         ["7ds"] = { Name = "Fabled Kingdom", Image = 75102944418920, X = -89.870, Z = -257.886, Size = 220 },
         amegakure = { Name = "Rain Village", Image = 126204115709268, X = -38.076, Z = 12.882, Size = 215 },
+        assassin_park = { Name = "Assassin Park", Image = 128472220825829, X = 250, Z = -31, Size = 260 },
         aot = { Name = "Walled City", Image = 81547182581111, X = -3008.491, Z = -698.593, Size = 105 },
         berserk = { Name = "Snowy Kingdom", Image = 101982815006453, X = -262.887, Z = -6.355, Size = 200 },
         bleach_legend = { Name = "Spirit Town", Image = 86922675653719, X = -169.226, Z = 538.825, Size = 180 },
@@ -13585,7 +14181,9 @@ Hologram = {
         overlord = { Name = "Dungeon Throne", Image = 82737170118563, X = 209.816, Z = -9.437, Size = 180 },
         sao = { Name = "Virtual Dungeon", Image = 105284244558764, X = 113.813, Z = 20.144, Size = 180 },
         shibuya = { Name = "Shibuya District", Image = 127584300603773, X = 299.788, Z = -1186.907, Size = 225 },
-        skypiea = { Name = "Sky Island", Image = 124188080702567, X = -1780.487, Z = -219.579, Size = 279.3 },
+        skypiea = { Name = "Sky Island", Image = 75877605176983, X = -1795, Z = -215, Size = 370 },
+        swordsmith = { Name = "Misty Village", Image = 122582758981707, X = -168, Z = -328, Size = 240 },
+        thriller_bark = { Name = "Haunted Mansion", Image = 136241454122285, X = -162, Z = -618, Size = 270 },
         tokyo_ghoul = { Name = "Fiend City", Image = 76270166283135, X = -2939.542, Z = -82.673, Size = 155 },
         uchiha = { Name = "Storm Hideout", Image = 126426247929812, X = 255.359, Z = -546.644, Size = 175 },
         west_city = { Name = "Future City", Image = 79538928689175, X = -2325.078, Z = -67.930, Size = 160 },
@@ -13599,6 +14197,8 @@ Hologram = {
         uchiha_hideout = "uchiha", demonslayer_raid = "demonslayer_raid_1", karakura = "bleach_legend",
         namek_summer = "namek", aot_summer = "aot", hxhant_summer = "hxhant", jjk_summer = "jjk", boros_ship_summer = "opm",
         ["7ds_summer"] = "7ds", dressrosa_summer = "dressrosa",
+        swordsmith_day = "swordsmith", swordsmith_night = "swordsmith", swordsmith_blood_moon = "swordsmith", event_tower_swordsmith = "swordsmith",
+        artifact_albedo = "overlord", artifact_stain = "mha", artifact_tengen_2 = "entertainment_district", artifact_usopp_ts = "dressrosa",
     },
     Colors = {
         Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 160, 60), Color3.fromRGB(250, 210, 70),
@@ -13665,11 +14265,12 @@ function Hologram.HereWorld()
     local Game = Macro.Game()
     local Level = Game and type(Game.Level) == "table" and Game.Level
     if not Level then return nil end
+    -- a world without a picture falls through to its map name (Mansion rooms, new worlds on an old map)
     local World = Hologram.World(Level.id)
-    if World then return World end
+    if World and Hologram.Maps[World] then return World end
     local Template = Level._override_waves and Level._override_waves.template
     local ByTemplate = type(Template) == "string" and Hologram.World(Template)
-    if ByTemplate then return ByTemplate end
+    if ByTemplate and Hologram.Maps[ByTemplate] then return ByTemplate end
     local Candidates = { }
     for _, Each in ipairs({ Level.world or false, Level.map or false }) do
         if type(Each) == "string" then table.insert(Candidates, Each) end
@@ -13678,7 +14279,8 @@ function Hologram.HereWorld()
         local Name = Hologram.Alias[Each] or Each
         if Hologram.Maps[Name] then return Name end
     end
-    return nil
+    -- no picture anywhere: keep the world id (path cache and Auto Play still key on it)
+    return World or ByTemplate or nil
 end
 
 function Hologram.EditWorld()
@@ -15098,7 +15700,7 @@ function Hologram.PriorityStep(Game, Points, Wave, Budget)
     Hologram.UpgradeStuck = Hologram.UpgradeStuck or setmetatable({ }, { __mode = "k" })
     if not Pick.Parent or Pick._stats.upgrade.Value ~= Before then
         Hologram.UpgradeStuck[Pick] = nil
-        return
+        return Pick.Parent ~= nil
     end
     local Stuck = Hologram.UpgradeStuck[Pick] or { Count = 0, Until = 0 }
     Stuck.Count = Stuck.Count + 1
@@ -15183,7 +15785,9 @@ function Hologram.UpgradeStep(Game, Points, Wave, FarmFirst, Budget)
     if not Hologram.SendUpgrade(Pick) then return end
     local Start = os.clock()
     while Pick.Parent and Pick._stats.upgrade.Value == Before and os.clock() - Start < 1 do task.wait(0.05) end
-    if Attack and Pick.Parent and Pick._stats.upgrade.Value ~= Before then Hologram.AirTurn = not Hologram.AirTurn end
+    local Moved = Pick.Parent ~= nil and Pick._stats.upgrade.Value ~= Before
+    if Attack and Moved then Hologram.AirTurn = not Hologram.AirTurn end
+    return Moved
 end
 
 function Hologram.LoopOn()
@@ -15202,7 +15806,7 @@ function Hologram.AutoLoop()
             if Game then pcall(Hologram.SellAtWave, Wave) end
             if Game and (World or Hologram.RandomHand()) then
                 local Points, Team, Own = World and Hologram.Slots(World) or { }, Hologram.Team(), Hologram.PlacedUnits()
-                local Placed, Pending = false, false
+                local Placed, Pending, Upgraded = false, false, false
                 local Upgrading = OneClick.Settings().PlacementUpgrade
                 if OneClick.Settings().PlacementAuto and World then
                     local Manual = Hologram.Manual()
@@ -15218,11 +15822,24 @@ function Hologram.AutoLoop()
                         local Each = Team[tostring(Slot)]
                         return Each and Counts[tostring(Each.Uuid)] or 0
                     end
-                    local MoneyFirst = OneClick.Settings().PlacementFarmPlace
-                    local function FarmOf(Slot)
-                        local Each = Team[tostring(Slot)]
-                        return MoneyFirst and Each ~= nil and Hologram.IsFarm(Each.Id) or false
+                    local Stages = { }
+                    for Slot = 1, 6 do
+                        local Each, Stage = Team[tostring(Slot)], 2
+                        local Info = Each and Game.Units[Each.Id]
+                        if not Custom and Info and type(Points[tostring(Slot)]) == "table" and Hologram.WaveOk(Slot, "PlaceWave", Wave) and not Hologram.Sold.All then
+                            if Hologram.IsFarm(Each.Id) then
+                                local Cap = Hologram.MaxOf(Each.Id, Each.Uuid) or math.huge
+                                if Manual then Cap = math.min(Cap, #Hologram.Spots(World, tostring(Slot))) end
+                                if not Hologram.Sold.Farm and CountOf(Slot) < Cap and (Hologram.Fails[tostring(Each.Uuid)] or 0) < 3 then Stage = 0 end
+                            elseif CountOf(Slot) == 0 and not Hologram.IsSupport(Each.Id, Info) and (Hologram.Fails[tostring(Each.Uuid)] or 0) < 3 then
+                                Stage = 1
+                            end
+                        end
+                        Stages[Slot] = Stage
                     end
+                    local Early = false
+                    for Slot = 1, 6 do if Stages[Slot] < 2 then Early = true end end
+                    if not Early and not Custom and Upgrading and Hologram.UpgradeStep(Game, Points, Wave, OneClick.Settings().FocusFarming ~= false) then Upgraded = true end
                     local Open = { }
                     for Slot = 1, 6 do
                         local Each = Team[tostring(Slot)]
@@ -15242,12 +15859,12 @@ function Hologram.AutoLoop()
                             if RankOf(A) ~= RankOf(B) then return RankOf(A) < RankOf(B) end
                             return A < B
                         end
+                        if Stages[A] ~= Stages[B] then return Stages[A] < Stages[B] end
                         if (Open[A] == true) ~= (Open[B] == true) then return Open[A] == true end
-                        if FarmOf(A) ~= FarmOf(B) then return FarmOf(A) end
                         if CountOf(A) ~= CountOf(B) then return CountOf(A) < CountOf(B) end
                         return A < B
                     end)
-                    for _, Slot in ipairs(Order) do
+                    for _, Slot in ipairs(Upgraded and { } or Order) do
                         local Point, Unit = Points[tostring(Slot)], Team[tostring(Slot)]
                         local Info = Unit and Game.Units[Unit.Id]
                         local Skip = Hologram.Sold.All or (Hologram.Sold.Farm and Unit and Hologram.IsFarm(Unit.Id))
@@ -15316,20 +15933,21 @@ function Hologram.AutoLoop()
                                     Hologram.PlacementRetry(Slot, FailKey, TargetKey)
                                 end
                             end
-                            -- Place every unit first, upgrade after (ผู้ใช้ 2026-11-21). Only a slot that keeps failing
-                            -- (3+ tries, no spot / rejected) stops holding upgrades, so it cannot block them forever.
                             if Target and not Placed and Count < math.min(Cap, Hologram.MaxOf(Unit.Id, Unit.Uuid) or math.huge)
                                 and not (TargetKey and Hologram.IsSkipped(TargetKey)) then
                                 Waiting = true
-                                if (Hologram.Fails[FailKey] or 0) < 3 then Pending, Holds = true, true end
+                                if (Hologram.Fails[FailKey] or 0) < 3 then
+                                    Holds = true
+                                    if Stages[Slot] < 2 or Macro.Money() >= Need then Pending = true end
+                                end
                             end
                         end
                         -- My order keeps the money for the higher unit. Auto only does so for an open buff chain.
-                        if Placed or (Custom and Holds) or (not Custom and Open[Slot] and Waiting) then break end
+                        if Placed or (Custom and Holds) or (not Custom and Holds and Stages[Slot] < 2) or (not Custom and Open[Slot] and Waiting) then break end
                     end
                 end
                 if Placed or Pending then Match.PlaceHold = os.clock() + 1.5 end
-                if Upgrading and not Placed and not Pending then Hologram.UpgradeStep(Game, Points, Wave, OneClick.Settings().FocusFarming ~= false) end
+                if Upgrading and not Placed and not Pending and not Upgraded then Hologram.UpgradeStep(Game, Points, Wave, OneClick.Settings().FocusFarming ~= false) end
             end
           end)
           if not Ok then warn("[Valkyrie] Auto Placement:", Err) end
@@ -15423,6 +16041,7 @@ end
 function Hologram.Open(Force)
     pcall(function() setthreadidentity(8) end)
     Hologram.Close()
+    GameUI.Sync()
     local World = type(Force) == "string" and Force or Hologram.EditWorld() or Hologram.FirstMap()
     local Map = World and Hologram.Maps[World]
     if not (Map and Map.Image) then
@@ -15458,12 +16077,12 @@ function Hologram.Open(Force)
     end
     Hologram.Gui = Gui
     local Shade = New("TextButton", { Parent = Gui, AutoButtonColor = false, Text = "", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Size = UDim2.new(1, 0, 1, 0) })
-    local Win = New("Frame", { Parent = Gui, Active = true, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, W, 0, H) },
+    local Win = New("Frame", { Parent = Gui, Active = true, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 18), Size = UDim2.new(0, W, 0, H) },
         { Round(12), New("UIStroke", { Color = RX.Raised, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
     local Scale = New("UIScale", { Parent = Win })
     local function Fit()
         local View = workspace.CurrentCamera.ViewportSize
-        Scale.Scale = math.min(1, View.X * 0.94 / W, View.Y * 0.9 / H)
+        Scale.Scale = math.min(1, View.X * 0.94 / W, View.Y * 0.9 / (H + 40))
     end
     Fit()
     table.insert(Hologram.Conns, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(Fit))
@@ -15473,7 +16092,7 @@ function Hologram.Open(Force)
     New("Frame", { Parent = Sidebar, BorderSizePixel = 0, BackgroundColor3 = RX.Row, Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 12, 1, 0) })
     New("Frame", { Parent = Sidebar, BorderSizePixel = 0, BackgroundColor3 = RX.Raised, Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 1, 1, 0) })
 
-    Text({ Parent = Sidebar, Text = "Hologram", FontFace = DC.Bold, TextSize = 18, Position = UDim2.new(0, 14, 0, 14), Size = UDim2.new(1, -56, 0, 20) })
+    Text({ Parent = Sidebar, Text = Library.Tr("Map"), TextSize = 13, TextColor3 = DC.Muted, Position = UDim2.new(0, 14, 0, 18), Size = UDim2.new(1, -28, 0, 20) })
     local Manual = Hologram.Manual()
     local Modes = New("Frame", { Parent = Sidebar, BackgroundColor3 = RX.Bg, Position = UDim2.new(0, 10, 0, 84), Size = UDim2.new(1, -20, 0, 28) }, { Round(7) })
     New("Frame", { Parent = Modes, BackgroundColor3 = RX.Hover, Position = Manual and UDim2.new(0.5, 1, 0, 2) or UDim2.new(0, 2, 0, 2), Size = UDim2.new(0.5, -3, 1, -4) }, { Round(5) })
@@ -15600,12 +16219,7 @@ function Hologram.Open(Force)
     CodeLabels()
     Hologram.CodeLabels = CodeLabels
 
-    local Close = New("TextButton", { Parent = Sidebar, AutoButtonColor = false, Text = "", BackgroundColor3 = RX.Row, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 11), Size = UDim2.new(0, 26, 0, 26) }, { Round(7) })
-    for _, Angle in ipairs({ 45, -45 }) do
-        New("Frame", { Parent = Close, BorderSizePixel = 0, BackgroundColor3 = RX.Text, BackgroundTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 11, 0, 2), Rotation = Angle }, { Round(9999) })
-    end
-    Hover(Close, RX.Row, RX.Hover)
-    Close.MouseButton1Click:Connect(Hologram.Close)
+    GameUI.Chrome(Win, "Hologram", W, Hologram.Close)
 
     local Markers, Rows, Ranges, Selected, Index, Dragging, Panning, Moved, Pulse = { }, { }, { }, "1", 1, nil, nil, false, nil
     local Area = Settings().PlacementArea ~= false
@@ -16331,7 +16945,6 @@ do
     end)
     Toggle(PlaceSection, "Keep Air Units on Hills", "PlacementHillLock", "Auto mode: air units can stand on hills or ground. Once one is on a hill, the rest of that unit only go on hills", true)
     Toggle(PlaceSection, "Auto Upgrade", "PlacementUpgrade", "Upgrades placed units with spare money", false, Hologram.AutoLoop)
-    Toggle(PlaceSection, "Place Money Units First", "PlacementFarmPlace", "Places every money unit before the attackers. Not used when Place Order is My order", false, Hologram.AutoLoop)
 
     ---- In Game: ขายยูนิตตาม wave ----
     local SellSection = PlacementPage:Section({ Name = "In Game", Icon = "coins", Side = 1 })
@@ -17006,6 +17619,17 @@ do
     local function KindName(Id, Info)
         return Hologram.IsFarm(Id) and "Money" or Hologram.IsSupport(Id, Info) and "Buff" or "Attacker"
     end
+    local function Portrait(Row, Id, X)
+        local Box, World, Camera = PKView(Row, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, X, 0.5, 0), Size = UDim2.fromOffset(38, 38) })
+        Box.Name = "Portrait"
+        New("UIStroke", { Parent = Box, Color = GameUI.Outline, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+        task.spawn(function()
+            local Game = Units.Game()
+            local Ok, Model = pcall(function() return Game and Game.UnitCore.get_unit_model(Id) end)
+            if Ok and typeof(Model) == "Instance" then Elevated(function() Picker.Place(Model, World, Camera) end) end
+        end)
+        return Box
+    end
     local function ColumnTitle(Parent, Text, Right, Width, Top)
         -- 14 = the scrollbar padding + the row margin, so a title sits right over its boxes
         Label({ Parent = Parent, Text = Text, TextSize = 11, TextColor3 = DC.Muted, TextXAlignment = Enum.TextXAlignment.Center,
@@ -17049,7 +17673,8 @@ do
     end
     local function Segment(Parent, Options, Props, Get, Put)
         local Box = New("Frame", { Parent = Parent, Name = Props.Name, BackgroundColor3 = RX.Bg, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -Props.Right, 0.5, 0), Size = UDim2.new(0, Props.Width, 0, 28) }, { Round(8), Border() })
-        local Knob = New("Frame", { Parent = Box, BackgroundColor3 = RX.Lift, Size = UDim2.new(1 / #Options, -4, 1, -6), Position = UDim2.new(0, 2, 0, 3) }, { Round(6) })
+        local Knob = New("Frame", { Parent = Box, BackgroundColor3 = GameUI.Accent, Size = UDim2.new(1 / #Options, -4, 1, -6), Position = UDim2.new(0, 2, 0, 3) },
+            { Round(6), New("UIGradient", { Color = GameUI.Gloss, Rotation = 90 }), New("UIStroke", { Color = GameUI.Outline, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
         local Buttons = { }
         for Index, Option in ipairs(Options) do
             Buttons[Index] = New("TextButton", { Parent = Box, Name = Option[1], AutoButtonColor = false, BackgroundTransparency = 1, Text = Library.Tr(Option[2]), FontFace = DC.Bold, TextSize = 11, TextColor3 = RX.Text,
@@ -17123,7 +17748,7 @@ do
                 local On, Limit = Hologram.UpgradeOn(Id, Info), tonumber(Hologram.RuleOf(Id).UpTo)
                 WavePaint(not On)
                 LevelPaint(not On)
-                Tween(Switch, { BackgroundColor3 = On and DC.Brand or RX.Hover }, 0.15)
+                Tween(Switch, { BackgroundColor3 = On and GameUI.Accent or RX.Hover }, 0.15)
                 Tween(Knob, { Position = On and UDim2.new(1, -18, 0.5, 0) or UDim2.new(0, 2, 0.5, 0) }, 0.15)
                 local Goal = Library.Tr("No upgrade")
                 if On and Limit then
@@ -17273,8 +17898,9 @@ do
             Each.Stroke = New("UIStroke", { Parent = Frame, Color = RX.Raised, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
             local Grip = New("TextButton", { Parent = Frame, Name = "Grip", AutoButtonColor = false, BackgroundColor3 = RX.Hover, Text = "", Size = UDim2.new(0, 44, 1, 0) }, { Round(10) })
             Each.Number = Label({ Parent = Grip, Name = "Rank", FontFace = DC.Bold, TextSize = 15, TextColor3 = RX.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, 0) })
-            Each.Title = Label({ Parent = Frame, Name = "UnitName", Text = Macro.UnitName(Id), FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 56, 0, 5), Size = UDim2.new(1, -56 - Spec.Used, 0, 18) })
-            Each.Sub = Label({ Parent = Frame, Name = "State", TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 56, 0, 23), Size = UDim2.new(1, -56 - Spec.Used, 0, 16) })
+            Each.Title = Label({ Parent = Frame, Name = "UnitName", Text = Macro.UnitName(Id), FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 98, 0, 5), Size = UDim2.new(1, -98 - Spec.Used, 0, 18) })
+            Each.Sub = Label({ Parent = Frame, Name = "State", TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 98, 0, 23), Size = UDim2.new(1, -98 - Spec.Used, 0, 16) })
+            Portrait(Frame, Id, 52)
             Each.Paint = Spec.Fill(Each)
 
             Grip.InputBegan:Connect(function(Pressed)
@@ -17305,8 +17931,9 @@ do
             if Unit then
                 local Id = Unit.Id
                 local Row = New("Frame", { Parent = Scroll, Name = "SkillRow", LayoutOrder = Slot, BackgroundColor3 = RX.Raised, Size = UDim2.new(1, -6, 0, RowStep - 6) }, { Round(10) })
-                Label({ Parent = Row, Name = "UnitName", Text = Macro.UnitName(Id), FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 14, 0, 5), Size = UDim2.new(1, -434, 0, 18) })
-                Label({ Parent = Row, Text = KindName(Id), TextSize = 11, TextColor3 = DC.Muted, Position = UDim2.new(0, 14, 0, 23), Size = UDim2.new(1, -434, 0, 16) })
+                Label({ Parent = Row, Name = "UnitName", Text = Macro.UnitName(Id), FontFace = DC.Bold, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 56, 0, 5), Size = UDim2.new(1, -476, 0, 18) })
+                Label({ Parent = Row, Text = KindName(Id), TextSize = 11, TextColor3 = DC.Muted, Position = UDim2.new(0, 56, 0, 23), Size = UDim2.new(1, -476, 0, 16) })
+                Portrait(Row, Id, 8)
                 local function Get(Key) return function() return Hologram.RuleOf(Id)[Key] end end
                 local function Put(Key) return function(Value) Hologram.SetRule(Id, Key, Value) Changed() end end
                 table.insert(Paints, Segment(Row, { { "Auto", "Auto" }, { "Wave", "Wave" }, { "Off", "Off" } }, { Name = "SkillMode", Right = 264, Width = 150 }, Get("Skill"), Put("Skill")))
@@ -18318,6 +18945,7 @@ end
 function Site.Apply(Reply)
     if type(Reply) ~= "table" then return end
     if Reply.fast then Site.FastUntil = os.clock() + 20 end
+    if Reply.live then Site.LiveUntil = os.clock() + 5 end
     local Applied = false
     for _, Command in ipairs(type(Reply.commands) == "table" and Reply.commands or { }) do
         local Id = type(Command) == "table" and type(Command.id) == "string" and Command.id
@@ -18482,11 +19110,11 @@ task.spawn(function()
         repeat
             task.wait(1)
             Tick = Tick + 1
-            if Settings().WebsiteReport and os.clock() < Site.FastUntil and os.clock() - Site.PollAt >= 2 then
+            if Settings().WebsiteReport and os.clock() >= (Site.LiveUntil or 0) and os.clock() < Site.FastUntil and os.clock() - Site.PollAt >= 2 then
                 Site.PollAt = os.clock()
                 pcall(Site.Poll)
             end
-        until Tick % 15 == 0 or getgenv().ValkyrieSession ~= SessionToken
+        until Tick % 15 == 0 or os.clock() < (Site.LiveUntil or 0) or getgenv().ValkyrieSession ~= SessionToken
         if Settings().WebsiteReport then
             local Posted = Site.PostAt
             pcall(Site.Report)
@@ -18494,7 +19122,7 @@ task.spawn(function()
         end
         local Text = Settings().WebsiteReport and Site.Text or "Off"
         pcall(function() StatusLabel:SetText(Library.Tr("Status") .. ": " .. Library.Tr(Text)) end)
-        Site.SaveSession()
+        if Tick % 15 == 0 then Site.SaveSession() end
     end
 end)
 end
