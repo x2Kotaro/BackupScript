@@ -3410,7 +3410,28 @@ end
 -- 2026-11-29), so "round over" only counts once that has lasted M.DepthStillFor seconds (user 2026-11-29
 -- "เกิดแล้วย้ายทำไม มันต้องรอสักพักก่อน").
 M.DepthStillFor, M.DepthStillAt, M.DepthNear = 90, nil, 1500
+-- king dead here = write this server down as not due for M.DeadFor (measured 2026-12-08: a record said due 15:25, the
+-- king was sped up, spawned 15:19 and died 15:20 -> the marker has no Text while dead so nothing updated the record and
+-- the hop list sent us back to the same dead server 4 times)
+M.DeadFor = 7200
+function M.NoteDead()
+    local Now = os.time()
+    local List = M.Known()
+    local Rec = List[game.JobId] or {}
+    if (tonumber(Rec["Depth King"]) or 0) - Now > M.DeadFor / 2 then return end
+    Rec["Depth King"], Rec.at = Now + M.DeadFor, Now
+    List[game.JobId] = Rec
+    Write(M.KnownName, List)
+    M.KnownAt = os.clock()
+end
+
 function M.DepthDead()
+    local Dead = M.DepthDeadNow()
+    if Dead then pcall(M.NoteDead) end
+    return Dead
+end
+
+function M.DepthDeadNow()
     local Island = workspace:FindFirstChild("Island")
     for _, Each in ipairs(Island and Island:GetChildren() or {}) do
         if Each.Name:find("^Gate of Behemoth") then
@@ -7814,60 +7835,47 @@ function Items.V3Step(Item, Chain, Style)
     return nil
 end
 
--- Electro V3 "struck by lightning 10 times at Legacy Island" (only strikes on that island count, "don't dodge"):
--- Legacy Island is an event island in workspace.Island ("Legacy IslandN") -> stand on its ground until the step moves on
-function Items.LegacyIsland()
-    local Folder = workspace:FindFirstChild("Island")
-    for _, Each in ipairs(Folder and Folder:GetChildren() or { }) do
-        -- user 2026-12-08: Legacy Island = Depth King's island (workspace.Island "Gate of Behemoth" = his cave)
-        if (Each.Name:find("^Legacy Island") or Each.Name:find("^Gate of Behemoth")) and Each:IsA("Model") then return Each end
-    end
-    return nil
+-- user 2026-12-08: Legacy Island = Depth King's island. Measured 2026-12-08 (king up, 7 players on him): every ~5s a
+-- Cloud MeshPart then an Impact Part (workspace Effects) lands at the king / the players on him; standing at the island's
+-- centre (~640 studs off) got none -> stand next to him (NoCombat: never hit him), follow his timer otherwise
+-- (Items.WantDepth = Item Hop looks for a server where he spawns soon)
+Items.StrikeNear = 30
+function Items.StrikeWatch(Item)
+    if Items.StrikeConn then return end
+    Items.StrikeConn = TrackConnection(workspace.DescendantAdded:Connect(function(Part)
+        if Part.Name ~= "Impact" or not Part:IsA("BasePart") then return end
+        task.defer(function()
+            local _, Root = Game.Character()
+            if Root and Part.Parent and (Root.Position - Part.Position).Magnitude <= Items.StrikeNear then
+                Items.Strikes = (Items.Strikes or 0) + 1
+            end
+        end)
+    end))
 end
+
 function Items.LegacyLightning(Item, Step)
-    local Island = Items.LegacyIsland()
-    -- his island loaded but the king dead / not due = no lightning: never park there (Item Hop moves on)
-    if Island then
-        local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
-        local Left = Area and Boss.TimerSeconds(Area:GetAttribute("Text"))
-        if Items.DepthDead() or (Left and Left > 120) then Island = nil end
-    end
-    if not Island then
-        -- user 2026-12-08: Legacy Island = Depth King's island -> follow his timer (Items.WantDepth = Item Hop looks
-        -- for a server where he spawns soon), wait at his spot; never hit him (the island goes with him)
-        local Label = ("Step %d: Legacy Island lightning 10x"):format(Item.Index)
-        Items.WantDepth = os.clock()
-        for _, Folder in ipairs(Boss.Folders()) do
-            for _, Model in ipairs(Folder:GetChildren()) do
-                local Root = Model.Name:find(Items.DepthName, 1, true) and Game.MobRoot(Model)
-                if Root then
-                    Items.Say(Item, Label .. " - Depth King is up, going to his island")
-                    return { Stand = Root.Position + Vector3.new(0, 40, 0), NoCombat = true }
-                end
+    local Label = ("Step %d: Legacy Island lightning 10x"):format(Item.Index)
+    Items.WantDepth = os.clock()
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            local Root = Model.Name:find(Items.DepthName, 1, true) and Game.MobRoot(Model)
+            if Root then
+                Items.StrikeWatch(Item)
+                Items.Say(Item, ("%s - next to Depth King (struck near us: %d)"):format(Label, Items.Strikes or 0))
+                return { Stand = Root.Position + Vector3.new(12, 6, 0), NoCombat = true }
             end
         end
-        if Items.DepthDead() then
-            Items.Say(Item, Label .. " - Depth King is dead in this server")
-            return { Wait = true }
-        end
-        local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
-        local Text = Area and Area:GetAttribute("Text")
-        local Left = Boss.TimerSeconds(Text)
-        Items.Say(Item, ("%s - Depth King spawns in %s"):format(Label, tostring(Text or "?")))
-        if Area and (not Left or Left <= 120) then return { Stand = Area.Position + Vector3.new(0, 60, 0), NoCombat = true } end
+    end
+    if Items.DepthDead() then
+        Items.Say(Item, Label .. " - Depth King is dead in this server")
         return { Wait = true }
     end
-    if not (Item.Ground and Item.GroundOf == Island) then
-        local Centre, Size = Island:GetBoundingBox()
-        local Params = RaycastParams.new()
-        Params.FilterType = Enum.RaycastFilterType.Include
-        Params.FilterDescendantsInstances = { Island }
-        local Top = Centre.Position + Vector3.new(0, Size.Y / 2 + 20, 0)
-        local Hit = workspace:Raycast(Top, Vector3.new(0, -Size.Y - 60, 0), Params)
-        Item.Ground, Item.GroundOf = Hit and Hit.Position or Centre.Position, Island
-    end
-    Items.Say(Item, ("Step %d: standing on Legacy Island for the lightning"):format(Item.Index))
-    return { Stand = Item.Ground, NoCombat = true }
+    local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
+    local Text = Area and Area:GetAttribute("Text")
+    local Left = Boss.TimerSeconds(Text)
+    Items.Say(Item, ("%s - Depth King spawns in %s"):format(Label, tostring(Text or "?")))
+    if Area and (not Left or Left <= 120) then return { Stand = Area.Position + Vector3.new(0, 60, 0), NoCombat = true } end
+    return { Wait = true }
 end
 
 -- the step's own task line from QuestChains Dialogue (Progress while doing it, else the last Request line), no rich text
