@@ -35,6 +35,8 @@ FUNCTIONS = [
     "Boss.RareNext",
     "Boss.RareWaitHere",
     "Boss.RareKeep",
+    "Dungeon.BiggestHit",
+    "Dungeon.Hurry",
     "Dungeon.LowHp",
     "Dungeon.ResumeHp",
     "Dungeon.BusyLeft",

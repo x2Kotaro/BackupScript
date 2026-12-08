@@ -236,7 +236,12 @@ export function pushedSourceSha(stored: string): string | null {
  * (Anime-Zero's `local VkTk = ...`), with no plain prologue left outside the VM.
  */
 export async function embedForPush(source: string, sha: string): Promise<string> {
-    const program = await obfuscateLua(`return function(...)\n${TOKEN_CHECK}\n${source}\nend`, { harden: true })
+    // Hardening is env-gated and OFF by default: the forced superOperators/
+    // nonLinearJumps profile regressed the large King Legacy build at runtime
+    // ("too many results to unpack" inside the VM) even though it passed the
+    // small offline tests. The plain level-"normal" build is the proven one.
+    // Re-enable with SCRIPT_OBF_HARDEN=1 once the offending feature is isolated.
+    const program = await obfuscateLua(`return function(...)\n${TOKEN_CHECK}\n${source}\nend`, { harden: process.env.SCRIPT_OBF_HARDEN === "1" })
     return `--[[vksrc:${sha}]]\nreturn (function()\n${program}\nend)()(...)`
 }
 

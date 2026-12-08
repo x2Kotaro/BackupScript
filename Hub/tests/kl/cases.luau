@@ -142,19 +142,24 @@ do
 	Check("no level set never stops", not Farm.LevelReached(5450, { StopAtLevel = true }))
 end
 
----- Dungeon health thresholds ----
+---- Dungeon health thresholds (automatic) ----
 do
-	CurrentConfig = { DungeonLowHp = 45, DungeonResumeOn = true, DungeonResume = 70 }
-	Check("low health from slider", Dungeon.LowHp() == 0.45)
-	Check("resume health from slider", Dungeon.ResumeHp() == 0.7)
-	CurrentConfig.DungeonResumeOn = false
-	Check("resume off = low + 5%", math.abs(Dungeon.ResumeHp() - 0.5) < 1e-9)
-	CurrentConfig = { DungeonLowHp = 80, DungeonResumeOn = true, DungeonResume = 50 }
-	Check("resume never at or below low health", Dungeon.ResumeHp() > Dungeon.LowHp())
-	CurrentConfig = {}
-	Check("defaults 65 / 90", Dungeon.LowHp() == 0.65 and Dungeon.ResumeHp() == 0.9)
-	CurrentConfig = { DungeonLowHp = 500 }
-	Check("low health clamped", Dungeon.LowHp() == 0.95)
+	local Hurry, Clock = Dungeon.Hurry, os.clock()
+	Dungeon.Hurry = function() return false end
+	Dungeon.HitLog = {}
+	Check("no hits = minimum low health", Dungeon.LowHp() == Dungeon.LowMin)
+	Dungeon.HitLog = { { Clock, 0.1 } }
+	Check("low = 2x biggest hit + 5%", math.abs(Dungeon.LowHp() - 0.25) < 1e-9)
+	Check("resume = low + 30%", math.abs(Dungeon.ResumeHp() - 0.55) < 1e-9)
+	Dungeon.HitLog = { { Clock, 0.4 } }
+	Check("low capped", Dungeon.LowHp() == Dungeon.LowMax)
+	Check("resume capped at 75%", Dungeon.ResumeHp() == 0.75)
+	Dungeon.HitLog = { { Clock - 100, 0.4 } }
+	Check("old hits forgotten", Dungeon.LowHp() == Dungeon.LowMin)
+	Dungeon.Hurry = function() return true end
+	Dungeon.HitLog = { { Clock, 0.1 } }
+	Check("hurry = one hit of margin", math.abs(Dungeon.LowHp() - 0.12) < 1e-9)
+	Dungeon.Hurry, Dungeon.HitLog = Hurry, nil
 end
 
 ---- Dungeon pad / timer / map ----

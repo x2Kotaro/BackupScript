@@ -320,6 +320,30 @@ function klCategory(value: unknown): string {
     return KL_CATEGORIES.has(out) ? out : "Material";
 }
 
+/** Auto Get Items: the item being hunted, its parts (have/need), quest step and the items it needs first. */
+function cleanLegacyItem(item: any): Record<string, unknown> | undefined {
+    if (!item || typeof item !== "object") return undefined;
+    const name = text(item?.name, 60);
+    if (!name) return undefined;
+    const art = item?.art;
+    const artCat = art?.cat === "Sword" || art?.cat === "Accessory" ? art.cat : undefined;
+    return {
+        name,
+        group: text(item?.group, 30) ?? undefined,
+        status: text(item?.status, 200) ?? undefined,
+        step: text(item?.step, 20) ?? undefined,
+        idle: item?.idle === true || undefined,
+        needs: list(item?.needs, 12).map((r: any) => ({
+            name: text(r?.name, 60) ?? "-",
+            have: Math.max(0, num(r?.have)),
+            need: Math.max(0, num(r?.need)),
+        })),
+        missing: list(item?.missing, 8).map((m: any) => ({ name: text(m?.name, 60) ?? "-", auto: m?.auto === true })),
+        next: list(item?.next, 8).map((n: unknown) => text(n, 60) ?? "").filter((n: string) => n !== ""),
+        art: artCat && text(art?.id, 80) ? { cat: artCat, id: text(art.id, 80) } : undefined,
+    };
+}
+
 function cleanLegacy(report: any): Record<string, unknown> {
     const now = report?.now;
     const player = report?.player;
@@ -339,6 +363,7 @@ function cleanLegacy(report: any): Record<string, unknown> {
             questNeed: num(now?.questNeed),
             questMob: text(now?.questMob, 60) ?? undefined,
             queue: list(now?.queue, 40).map((q: any) => ({ name: text(q?.name, 60) ?? "-", on: q?.on === true, now: q?.now === true })),
+            item: cleanLegacyItem(now?.item),
         },
         player: {
             level: num(player?.level),

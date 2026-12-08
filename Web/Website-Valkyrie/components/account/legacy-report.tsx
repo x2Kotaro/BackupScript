@@ -29,6 +29,20 @@ interface BagRow {
     enchant?: string
 }
 
+/** Auto Get Items: the item being hunted right now (Site.ItemNow in the hub). */
+export interface LegacyItemNow {
+    name: string
+    group?: string
+    status?: string
+    step?: string
+    /** nothing the hub can do for it right now (step by hand, blocked) */
+    idle?: boolean
+    needs: { name: string; have: number; need: number }[]
+    missing: { name: string; auto: boolean }[]
+    next: string[]
+    art?: { cat: "Sword" | "Accessory"; id: string }
+}
+
 export interface LegacyReportData {
     now?: {
         key?: string
@@ -43,6 +57,7 @@ export interface LegacyReportData {
         questNeed?: number
         questMob?: string
         queue?: { name: string; on: boolean; now: boolean }[]
+        item?: LegacyItemNow
     }
     player?: {
         level: number
@@ -439,6 +454,80 @@ function AccountBar({ report, profile, controls, online, onOpenControl }: { repo
     )
 }
 
+/** Auto Get Items: which item, what it is doing, and what it still lacks (parts x/y, quest step, items needed first). */
+function ItemHunt({ item }: { item: LegacyItemNow }) {
+    const rows = item.needs.filter((r) => r.need > 0)
+    const short = rows.filter((r) => r.have < r.need)
+    return (
+        <div className="border-t border-[var(--ac-line)] p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+                {item.art && (
+                    <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md border border-[var(--ac-line)] bg-white/[0.03]">
+                        <ItemArt row={{ cat: item.art.cat, id: item.art.id, name: item.name }} className="absolute inset-0 h-full w-full p-1" />
+                    </span>
+                )}
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--ac-muted)]">
+                        <Search className="h-3.5 w-3.5" /> {item.idle ? "ต้องทำเอง" : "กำลังหา"}
+                        {item.group && <span className="rounded border border-[var(--ac-line)] px-1.5 py-px">{item.group}</span>}
+                        {item.step && <span className="rounded border border-[var(--ac-line)] px-1.5 py-px tabular-nums">เควสขั้น {item.step}</span>}
+                    </div>
+                    <div className="mt-1 text-[17px] leading-tight">{item.name}</div>
+                    {item.status && <div className={`mt-1 text-[13px] break-words ${item.idle ? "text-amber-200/90" : "text-white/60"}`}>{item.status}</div>}
+                </div>
+            </div>
+
+            {item.missing.length > 0 && (
+                <div className="mt-4">
+                    <div className="mb-1.5 text-[11px] text-[var(--ac-muted)]">ต้องทำก่อน</div>
+                    <ul className="flex flex-wrap gap-1.5">
+                        {item.missing.map((each) => (
+                            <li key={each.name} className={`rounded-md border px-2 py-1 text-[12px] ${each.auto ? "border-[var(--ac-line)] text-white/80" : "border-amber-400/40 text-amber-200"}`}>
+                                {each.name}{each.auto ? "" : " (ทำเอง)"}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {rows.length > 0 && (
+                <div className="mt-4">
+                    <div className="mb-1.5 text-[11px] text-[var(--ac-muted)]">
+                        {short.length > 0 ? `ขาดอีก ${short.length} อย่าง` : "ของครบแล้ว"}
+                    </div>
+                    <ul className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+                        {rows.map((row) => {
+                            const done = row.have >= row.need
+                            return (
+                                <li key={row.name} className="flex min-w-0 items-center gap-2.5">
+                                    <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md border border-[var(--ac-line)] bg-white/[0.03]">
+                                        <ItemArt row={{ cat: "Material", id: row.name, name: row.name }} className="absolute inset-0 h-full w-full p-1" />
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                                            <span className={`truncate ${done ? "text-white/50" : ""}`}>{row.name}</span>
+                                            <span className={`shrink-0 tabular-nums ${done ? "text-emerald-300" : "text-white/70"}`}>
+                                                {row.need >= 10000 ? `${shortNumber(row.have)}/${shortNumber(row.need)}` : `${fullNumber(Math.min(row.have, row.need))}/${fullNumber(row.need)}`}
+                                            </span>
+                                        </div>
+                                        <div className="mt-1"><ProgressBar value={Math.min(100, (row.have / row.need) * 100)} height={3} /></div>
+                                    </div>
+                                </li>
+                            )
+                        })}
+                    </ul>
+                </div>
+            )}
+
+            {item.next.length > 0 && (
+                <div className="mt-4 text-[12px] text-[var(--ac-dim)]">
+                    <span className="text-[11px] text-[var(--ac-muted)]">คิวถัดไป: </span>{item.next.join(" · ")}
+                </div>
+            )}
+        </div>
+    )
+}
+
 /** What the hub does right now, on the sea's picture: the system that runs, its target, the quest, the build. */
 function NowPlaying({ report }: { report: LegacyReportData }) {
     const now = report.now
@@ -466,8 +555,8 @@ function NowPlaying({ report }: { report: LegacyReportData }) {
                     <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
                             <div className="flex items-center gap-2 text-[11px] text-white/70">
-                                <span className={`h-1.5 w-1.5 rounded-full ${now?.running ? "bg-emerald-400 animate-pulse" : "bg-white/40"}`} />
-                                {now?.running ? "กำลังทำ" : "ยังไม่ได้เริ่ม"}
+                                <span className={`h-1.5 w-1.5 rounded-full ${now?.item?.idle ? "bg-amber-400" : now?.running ? "bg-emerald-400 animate-pulse" : "bg-white/40"}`} />
+                                {now?.item?.idle ? "หาของ - รอทำเอง" : now?.running ? (now?.item ? "กำลังหาของ" : "กำลังทำ") : "ยังไม่ได้เริ่ม"}
                             </div>
                             <h2 className="mt-1.5 truncate text-2xl sm:text-[28px] leading-tight tracking-tight">{now?.name ?? "-"}</h2>
                             {now?.info && <div className="mt-0.5 max-w-xl text-[13px] text-white/60">{now.info}</div>}
@@ -505,6 +594,7 @@ function NowPlaying({ report }: { report: LegacyReportData }) {
                 </div>
             </div>
             {player && player.need > 0 && <div title={`EXP ${fullNumber(player.exp)} / ${fullNumber(player.need)}`}><ProgressBar value={expPct} height={2} /></div>}
+            {now?.item && <ItemHunt item={now.item} />}
 
             <div className="grid gap-5 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_15rem]">
                 <ul className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3.5">

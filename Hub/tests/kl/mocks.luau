@@ -26,6 +26,7 @@ function Config() return CurrentConfig end
 -- Dungeon.PadText / TimeLeft / RunDifficulty read these
 PadLabel, PadTime = "", ""
 function Dungeon.PadText() return PadLabel, PadTime end
+Dungeon.HitWindow, Dungeon.LowMin, Dungeon.LowMax, Dungeon.HurryPerFloor = 45, 0.15, 0.45, 150
 TimerText = nil
 local function Child(Name, Children)
 	local Node = { Name = Name, Children = Children or {} }

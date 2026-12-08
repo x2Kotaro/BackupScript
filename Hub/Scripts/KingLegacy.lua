@@ -109,11 +109,10 @@ local DefaultConfiguration = {
     ["DungeonSafeMode"] = true,
     ["DungeonSea"] = "Second Sea",
     ["DungeonDifficulty"] = "Easy",
-    ["DungeonLowHp"] = 65,
-    ["DungeonResumeOn"] = true,
-    ["DungeonResume"] = 90,
     ["DungeonRaceV3"] = true,
+    ["DungeonAccessory"] = "Auto (Most Defense)",
     ["DungeonStopOnDeath"] = true,
+    ["DungeonSmartDodge"] = true,
     ["DungeonLeaveForBoss"] = false,
     ["DungeonHopBusy"] = false,
     ["StopAtLevel"] = false,
@@ -188,6 +187,8 @@ local DefaultConfiguration = {
     ["HideGameUi"] = false,
     ["AutoHopTimer"] = false,
     ["AutoHopMinutes"] = 30,
+    ["HopDelay"] = 10,
+    ["HopRetryDelay"] = 3,
     ["AutoFish"] = false,
     ["FishUseSpot"] = false,
     ["FishSpot"] = { },
@@ -272,6 +273,7 @@ local DefaultConfiguration = {
     ["PriorityOrder"] = { },
     ["BossList"] = { },
     ["BossHop"] = false,
+    ["BossNotUp"] = "Hop Server",
     ["SeaEventHop"] = false,
     ["SeaEventHopMinutes"] = 5,
     ["ItemHop"] = false,
@@ -308,7 +310,8 @@ end
 local ConfigurationLoaded = false
 function LoadConfiguration()
     local Decoded = ReadConfiguration(filenameConfiguration) or ReadConfiguration(filenameConfiguration .. ".bak")
-    getgenv().ConfigurationTable = Decoded and MergeConfiguration(Decoded, DefaultConfiguration) or DefaultConfiguration
+    -- no file = a copy of the defaults (DefaultConfiguration itself stays untouched for Reset Settings)
+    getgenv().ConfigurationTable = Decoded and MergeConfiguration(Decoded, DefaultConfiguration) or MergeConfiguration({ }, DefaultConfiguration)
     ConfigurationLoaded = true
 end
 
@@ -1161,6 +1164,9 @@ Library:AddLanguage("th", {
     ["Farm Level"] = "ฟาร์มเลเวล",
     ["Auto Boss"] = "ตีบอสอัตโนมัติ",
     ["Hop When No Boss"] = "ย้ายเซิร์ฟเมื่อไม่มีบอส",
+    ["When Boss Not Up"] = "เมื่อบอสไม่เกิด",
+    ["Farm & Summon"] = "ฟาร์มของแล้วเสกบอส",
+    ["A picked boss that can be summoned is not up: hop server, or farm its summon item here, summon it and fight it"] = "บอสที่เลือกไว้ซึ่งเสกได้ยังไม่เกิด: ย้ายเซิร์ฟ หรือฟาร์มของเสกในเซิร์ฟนี้ แล้วเสกบอสมาตี",
     ["Bosses"] = "บอส",
     ["Auto Quest Boss"] = "ตีบอสเควสอัตโนมัติ",
     ["Fight the picked quest bosses when they spawn, other farms wait meanwhile"] = "ตีบอสเควสที่เลือกเมื่อเกิด ฟาร์มอื่นรอระหว่างนั้น",
@@ -1349,7 +1355,7 @@ Library:AddLanguage("th", {
     ["Master Of Dark Leg teaches V2 for $30M. Needs Dark Leg equipped and LeePung beaten (Observation V2 chain)"] = "Master Of Dark Leg สอน V2 ราคา $30M ต้องใส่ Dark Leg และชนะ LeePung แล้ว (สาย Observation V2)",
     ["Larua (Iron Ingot 1500, Rusted Scrap 1500) -> Ferrum: beat Dragon -> Oculus (Iron Ingot 3000, Hydra's Tail 2, Lost Ruby 10, Sea King's Fin 3)"] = "Larua (Iron Ingot 1500, Rusted Scrap 1500) -> Ferrum: ตี Dragon -> Oculus (Iron Ingot 3000, Hydra's Tail 2, Lost Ruby 10, Sea King's Fin 3)",
     ["Salmorn (Fresh Fish 1500, Hydra's Tail 2) -> Sukioka: beat Ravthus -> Karamba $30M. Fish race with Fish V2"] = "Salmorn (Fresh Fish 1500, Hydra's Tail 2) -> Sukioka: ตี Ravthus -> Karamba $30M เผ่า Fish ที่มี Fish V2",
-    ["Carrot 300 -> beat Dragons -> Erast $25M. Needs Mink V2 and Electro equipped"] = "Carrot 300 -> ตี Dragon -> Erast $25M ต้องมี Mink V2 และใส่ Electro",
+    ["Carrot 300 -> Duke, Bean, Meji, Petra, Joey with Electro -> Dragons -> Erast $25M. Needs Mink V2 and Electro equipped"] = "Carrot 300 -> ใช้ Electro ตี Duke, Bean, Meji, Petra, Joey -> ตี Dragon -> Erast $25M ต้องมี Mink V2 และใส่ Electro",
     ["$2M, Fresh Fish 100, Sea King's Blood 3, Sea King's Fin 1 -> hunt Sea Kings -> claim at Fish Progression 2. Fish race, Lv. 3000"] = "$2M, Fresh Fish 100, Sea King's Blood 3, Sea King's Fin 1 -> ล่า Sea King -> รับที่ Fish Progression 2 เผ่า Fish, Lv. 3000",
     ["$2M, Angellic's Feather 350, Lost Ruby 3 -> beat the One Who Above -> claim at Sky Progression 2. Sky race, Lv. 3000"] = "$2M, Angellic's Feather 350, Lost Ruby 3 -> ชนะ 'ผู้อยู่เบื้องบน' -> รับที่ Sky Progression 2 เผ่า Sky, Lv. 3000",
     ["$500K + Carrots to Mink Progression 1-10 (8 -> 4096, 8184 total), then Mink Progression 11. Mink race, Lv. 3000"] = "$500K + Carrot ให้ Mink Progression 1-10 (8 -> 4096 รวม 8184) แล้วคุย Mink Progression 11 เผ่า Mink, Lv. 3000",
@@ -1457,14 +1463,9 @@ Library:AddLanguage("th", {
     ["Stop On Death"] = "หยุดเมื่อตาย",
     ["Turn Auto Dungeon off after dying in the dungeon (off = count the death and enter again)"] = "ปิดลงดันอัตโนมัติเมื่อตายในดัน (ปิดตัวนี้ = นับตายแล้วลงใหม่)",
     ["Travel To Door"] = "เดินทางไปประตู",
+    ["Inside the dungeon: black bars and a camera that glides after you and slowly circles, so the teleporting is easy to watch"] = "ในดัน: แถบดำบนล่าง + กล้องเลื่อนตามนุ่ม ๆ และหมุนรอบช้า ๆ ดูไม่ลายตาตอนวาร์ปไปมา",
     ["Dungeon Health"] = "เลือดในดันเจี้ยน",
-    ["Below Low Health: awaken Race V3 if ready, otherwise retreat until Resume Health (off = never retreat, fight on)"] = "ต่ำกว่าเลือดต่ำ: ใช้เผ่า V3 ถ้าพร้อม ไม่งั้นถอยจนถึงเลือดกลับไปสู้ (ปิด = ไม่ถอย สู้ต่อ)",
-    ["Low Health"] = "เลือดต่ำในดัน",
-    ["Health % that triggers Race V3 or the retreat"] = "เลือด % ที่ใช้เผ่า V3 หรือถอย",
-    ["Use Resume Health"] = "ใช้ เลือดกลับไปสู้",
-    ["Off = go back to fighting as soon as health is 5% above Low Health"] = "ปิด = กลับไปสู้ทันทีที่เลือดเกินเลือดต่ำ 5%",
-    ["Resume Health"] = "เลือดกลับไปสู้",
-    ["After retreating, go back to fighting at this health %"] = "หลังถอย กลับไปสู้เมื่อเลือดถึง % นี้",
+    ["Low health is set automatically from the biggest hit you took and the time left: awaken Race V3 if ready, otherwise dodge briefly and go back in (off = never retreat, fight on)"] = "เลือดต่ำตั้งอัตโนมัติจากดาเมจครั้งใหญ่สุดที่โดนและเวลาที่เหลือ: ใช้เผ่า V3 ถ้าพร้อม ไม่งั้นหลบสั้นๆ แล้วกลับไปสู้ (ปิด = ไม่ถอย สู้ต่อ)",
     ["Race V3 At Low Health"] = "ใช้เผ่า V3 ตอนเลือดต่ำ",
     ["Awaken Race V3 (60s cooldown) at Low Health instead of retreating, if your race has V3"] = "ปลุกเผ่า V3 (คูลดาวน์ 60 วิ) ตอนเลือดต่ำแทนการถอย ถ้าเผ่ามี V3",
     ["Inside the dungeon"] = "อยู่ในดัน",
@@ -1542,6 +1543,13 @@ Library:AddLanguage("th", {
     ["Auto Executor"] = "รันอัตโนมัติ (Auto Execute)",
     ["Auto Rejoin"] = "เข้าเซิร์ฟใหม่อัตโนมัติ",
     ["Change Language"] = "เปลี่ยนภาษา",
+    ["Reset"] = "รีเซ็ต",
+    ["Back to default settings"] = "กลับเป็นค่าเริ่มต้น",
+    ["Reset Settings"] = "รีเซ็ตการตั้งค่า",
+    ["Turns every option off and back to its default value"] = "ปิดทุกระบบและคืนทุกค่ากลับเป็นค่าเริ่มต้น",
+    ["Press again within 5 seconds to reset every setting to default"] = "กดอีกครั้งภายใน 5 วินาทีเพื่อรีเซ็ตทุกการตั้งค่าเป็นค่าเริ่มต้น",
+    ["Settings reset to default - reloading the hub"] = "รีเซ็ตเป็นค่าเริ่มต้นแล้ว - กำลังโหลด hub ใหม่",
+    ["Saved - execute the script again to see the default settings"] = "บันทึกแล้ว - รันสคริปต์ใหม่อีกครั้งเพื่อดูค่าเริ่มต้น",
     ["Configuration"] = "การตั้งค่า",
     ["FPS Lock"] = "ล็อก FPS",
     ["FPS Value"] = "ค่า FPS",
@@ -2053,7 +2061,8 @@ function Game.NpcPosition(Name)
     if Npc and Npc:IsA("BasePart") then return Npc.Position end
     if Npc and Npc:IsA("Model") then return Npc:GetPivot().Position end
     local Index = Game.SeaIndex()
-    return Index and Game.Givers[Index][Name] or nil
+    local Givers = Index and Game.Givers[Index]
+    return Givers and Givers[Name] or nil
 end
 
 function Game.MobFolders()
@@ -2453,7 +2462,9 @@ function Skill.SidePoint(TargetRoot)
     local Right = TargetRoot.CFrame.RightVector
     Right = Vector3.new(Right.X, 0, Right.Z)
     if Right.Magnitude < 0.01 then Right = Vector3.new(1, 0, 0) end
-    return TargetRoot.Position + Right.Unit * Skill.SideDistance
+    -- a plan may cast from further out (dungeon: 30 = 6.8k/s vs 7k/s at 10, out of most melee)
+    local Distance = Farm.Plan and Farm.Plan.SideDistance or Skill.SideDistance
+    return TargetRoot.Position + Right.Unit * Distance
 end
 
 -- each key has its own hold (user 2026-11-22) / never set = the old one-for-all value, so saved configs keep working
@@ -3275,7 +3286,7 @@ local Players = game:GetService("Players")
 local Teleport = game:GetService("TeleportService")
 local Storage = game:GetService("ReplicatedStorage")
 local Rng = Random.new()
-local M = { Busy = false, Tries = 9, Wait = 8, MovingWait = 40, EmptyWait = 5, PublicFresh = 90, PublicStale = 600,
+local M = { Busy = false, Tries = 9, Wait = 8, MovingWait = 40, EmptyWait = 5, RetryWait = 3, PublicFresh = 90, PublicStale = 600,
     VisitedFor = 21600, FailedFor = 120, Memory = {} }
 local Setting = "ValkyrieVisited"
 local Folder = "Valkyrie Hub"
@@ -3737,6 +3748,43 @@ function M.Next(Options, Tried)
         or M.Choose(M.Game(), Skip, 1)
 end
 
+-- user 2026-12-03: "server full" prompts in quick succession can leave Roblox's prompt overlay dim + Active
+-- (RobloxPromptGui.promptOverlay: BackgroundTransparency 0.3, Active = eats every click) after the box is gone
+-- -> ClearError, let its tween end, then put the overlay back by hand if no error box is showing
+function M.Overlay()
+    local Ok, Overlay = pcall(function() return game:GetService("CoreGui").RobloxPromptGui.promptOverlay end)
+    return Ok and Overlay or nil
+end
+function M.BoxShown(Overlay)
+    for _, Each in ipairs(Overlay:GetChildren()) do
+        if Each:IsA("GuiObject") and Each.Visible then return true end
+    end
+    return false
+end
+function M.Unstick()
+    local Overlay = M.Overlay()
+    if not Overlay or M.BoxShown(Overlay) then return false end
+    if Overlay.BackgroundTransparency >= 1 and not Overlay.Active then return false end
+    pcall(function()
+        Overlay.BackgroundTransparency = 1
+        Overlay.Active = false
+    end)
+    return true
+end
+function M.ClearPrompt()
+    pcall(function() game:GetService("GuiService"):ClearError() end)
+    task.wait(0.4)
+    local Overlay = M.Overlay()
+    if Overlay then
+        pcall(function()
+            for _, Each in ipairs(Overlay:GetChildren()) do
+                if Each.Name == "ErrorPrompt" and Each:IsA("GuiObject") then Each.Visible = false end
+            end
+        end)
+    end
+    if M.Unstick() then M.Log("overlay stuck - reset") end
+end
+
 -- keeps trying until the teleport takes us away / false = every try failed
 function M.Run(Options)
     if M.Busy then return false end
@@ -3775,9 +3823,11 @@ function M.Run(Options)
                 M.Mark(Pick.id, M.FailedFor)
                 M.Log("fail " .. tostring(M.Last))
                 if Options.OnFail then pcall(Options.OnFail, Try, M.Last) end
-                pcall(function() game:GetService("GuiService"):ClearError() end)
-                -- Flooded = too many teleports / IsTeleporting = the last one is still running
-                task.wait((M.Last == "Flooded" or M.Last == "IsTeleporting") and 6 or 0.4)
+                M.ClearPrompt()
+                -- Flooded = too many teleports / IsTeleporting = the last one is still running / else Join Retry Delay
+                -- (user 2026-12-03: joins back to back into full servers jam Roblox's prompt)
+                local Gap = math.max(1, tonumber(Options.RetryWait) or M.RetryWait)
+                task.wait((M.Last == "Flooded" or M.Last == "IsTeleporting") and math.max(6, Gap) or Gap)
             else
                 -- nothing new right now: servers fill and empty all the time, ask again
                 M.Last = "NoNewServer"
@@ -3792,27 +3842,207 @@ function M.Run(Options)
     return false
 end
 
+-- countdown popup (right edge) before a hop: "off" / "now" / "timeout" / "cancel" (Check() turned false)
+-- plain Instances: the queued sea-hop step uses it too, where the hub UI is not loaded. Drawn like a Milenium
+-- section card (outline / inline / header + hairline, Inter SemiBold, 3px element buttons) in the colours of the
+-- theme picked in the hub: Texts.Theme carries them as {r, g, b} (JSON-safe for the queued step)
+M.Look = {
+    accent = { 35, 175, 220 }, section_outline = { 20, 26, 42 }, section = { 12, 15, 23 }, section_header = { 10, 13, 21 },
+    separator = { 27, 34, 52 }, element = { 22, 28, 42 }, tab_button = { 24, 31, 48 }, text = { 240, 244, 250 },
+    text_info = { 136, 146, 164 }, text_hover = { 110, 200, 210 },
+}
+function M.Prompt(Seconds, Texts, Check)
+    Texts = Texts or {}
+    local TweenService = game:GetService("TweenService")
+    local Look = {}
+    for Role, Rgb in pairs(M.Look) do
+        local Own = type(Texts.Theme) == "table" and Texts.Theme[Role]
+        local Use = type(Own) == "table" and tonumber(Own[1]) and Own or Rgb
+        Look[Role] = Color3.fromRGB(Use[1], Use[2], Use[3])
+    end
+    local Inter = Font.new("rbxassetid://12187365364", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+    local Thai = nil
+    if type(Texts.ThaiFont) == "string" then
+        pcall(function() Thai = Font.new(Texts.ThaiFont, Enum.FontWeight.SemiBold, Enum.FontStyle.Normal) end)
+    end
+    local Parent = nil
+    pcall(function() Parent = gethui and gethui() end)
+    Parent = Parent or game:GetService("CoreGui")
+    pcall(function()
+        local Old = Parent:FindFirstChild("ValkyrieHopPrompt")
+        if Old then Old:Destroy() end
+    end)
+    local Gui = Instance.new("ScreenGui")
+    Gui.Name, Gui.ResetOnSpawn, Gui.DisplayOrder = "ValkyrieHopPrompt", false, 999999
+    Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    if not pcall(function() Gui.Parent = Parent end) or not Gui.Parent then
+        Gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+    end
+    local function Make(Class, Props, Into)
+        local Item = Instance.new(Class)
+        for Key, Value in pairs(Props) do Item[Key] = Value end
+        Item.Parent = Into
+        return Item
+    end
+    local function Round(Item, Radius) Make("UICorner", { CornerRadius = UDim.new(0, Radius) }, Item) return Item end
+    local function Text(Props, Into)
+        Props.BackgroundTransparency, Props.BorderSizePixel = 1, 0
+        Props.FontFace = (Thai and tostring(Props.Text):find("\224[\184\185]")) and Thai or Inter
+        return Make("TextLabel", Props, Into)
+    end
+
+    local Width, Height = 300, 132
+    -- right edge, mid height: the game's HUD fills the bottom corners (weapon / skill panel bottom right)
+    local Outline = Round(Make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 24, 0.5, 0),
+        Size = UDim2.fromOffset(Width, Height), BackgroundColor3 = Look.section_outline, BorderSizePixel = 0, Active = true }, Gui), 10)
+    local Fade = Make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1 }, Outline)
+    local Inline = Round(Make("Frame", { Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2),
+        BackgroundColor3 = Look.section, BorderSizePixel = 0 }, Fade), 10)
+    local Head = Round(Make("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Look.section_header, BorderSizePixel = 0 }, Inline), 7)
+    Make("Frame", { Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Look.separator, BorderSizePixel = 0 }, Head)
+    Make("ImageLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 7), Size = UDim2.fromOffset(16, 16),
+        Image = "rbxassetid://" .. tostring(Texts.Logo or "113618080375475"), ScaleType = Enum.ScaleType.Fit }, Head)
+    Text({ Text = Texts.Title or "Server Hop", TextSize = 12, TextColor3 = Look.text, TextXAlignment = Enum.TextXAlignment.Left,
+        Position = UDim2.fromOffset(32, 1), Size = UDim2.new(1, -44, 1, 0) }, Head)
+
+    local Reason = Texts.Reason ~= "" and Texts.Reason or nil
+    local Body = Text({ Text = "", TextSize = 13, TextColor3 = Look.text, TextXAlignment = Enum.TextXAlignment.Left,
+        Position = UDim2.fromOffset(12, 40), Size = UDim2.new(1, -24, 0, 16) }, Inline)
+    local Why = Text({ Text = Reason or "", TextSize = 12, TextColor3 = Look.text_info, TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(12, 58), Size = UDim2.new(1, -24, 0, 15) }, Inline)
+    Why.Visible = Reason ~= nil
+    local Track = Round(Make("Frame", { Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 0, 3),
+        BackgroundColor3 = Look.separator, BorderSizePixel = 0 }, Inline), 999)
+    local Fill = Round(Make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Look.accent, BorderSizePixel = 0 }, Track), 999)
+
+    local Result = nil
+    local function Button(Label, Side, Value, Main)
+        local Item = Round(Make("TextButton", { AutoButtonColor = false, Text = "", BorderSizePixel = 0,
+            Position = Side == 0 and UDim2.fromOffset(12, 93) or UDim2.new(0.5, 4, 0, 93), Size = UDim2.new(0.5, -16, 0, 28),
+            BackgroundColor3 = Look.element }, Inline), 3)
+        local Name = Text({ Text = Label, TextSize = 13, TextColor3 = Main and Look.accent or Look.text, Size = UDim2.fromScale(1, 1) }, Item)
+        local Rest = Name.TextColor3
+        local function To(Obj, Props) TweenService:Create(Obj, TweenInfo.new(0.18, Enum.EasingStyle.Quad), Props):Play() end
+        Item.MouseEnter:Connect(function() To(Item, { BackgroundColor3 = Look.tab_button }) To(Name, { TextColor3 = Main and Look.text_hover or Look.text }) end)
+        Item.MouseLeave:Connect(function() To(Item, { BackgroundColor3 = Look.element }) To(Name, { TextColor3 = Rest }) end)
+        Item.Activated:Connect(function()
+            Name.TextColor3 = Look.accent
+            Result = Result or Value
+        end)
+    end
+    Button(Texts.Off or "Turn Off Hop", 0, "off")
+    Button(Texts.Now or "Hop Now", 1, "now", true)
+
+    local Slide = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    TweenService:Create(Outline, Slide, { Position = UDim2.new(1, -20, 0.5, 0) }):Play()
+    TweenService:Create(Fade, Slide, { GroupTransparency = 0 }):Play()
+    local Ends = os.clock() + Seconds
+    while not Result do
+        local Left = Ends - os.clock()
+        if Left <= 0 then Result = "timeout" break end
+        if Check and not Check() then Result = "cancel" break end
+        Body.Text = (Texts.Body or "Hopping server in %ds"):format(math.ceil(Left))
+        if Thai and Body.Text:find("\224[\184\185]") then Body.FontFace = Thai end
+        Fill.Size = UDim2.fromScale(math.clamp(Left / Seconds, 0, 1), 1)
+        task.wait(0.1)
+    end
+    pcall(function()
+        local Out = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        TweenService:Create(Fade, Out, { GroupTransparency = 1 }):Play()
+        TweenService:Create(Outline, Out, { Position = UDim2.new(1, 24, 0.5, 0), BackgroundTransparency = 1 }):Play()
+        task.delay(0.25, function() pcall(function() Gui:Destroy() end) end)
+    end)
+    return Result
+end
+
 return M
 ]====]
 Boss.Hops = loadstring(Boss.HopBody)()
 pcall(Boss.Hops.Mark, game.JobId) -- however we got here (hop / sea travel / Roblox), it is not hopped back into
 
--- ผู้ใช้ 2026-11-21: "เช็คแล้วไม่เจอ ย้ายได้เลย" -> ไม่มีเวลารอ (Hop Wait) แล้ว / รอแค่ 2 วิหลัง hub เริ่ม ให้ตัวละคร+โมเดลเข้าครบ
+-- ผู้ใช้ 2026-11-21: "เช็คแล้วไม่เจอ ย้ายได้เลย" -> เช็คหลัง hub เริ่ม 2 วิ (ตัวละคร+โมเดลเข้าครบ) / เวลารอก่อนย้าย = Hop Delay + ป็อปอัพใน Boss.Hop
 Boss.HopReadyAt = os.clock() + 2
 function Boss.HopReady() return os.clock() >= Boss.HopReadyAt end
 Boss.HopAgainAt = 0 -- loops ask every 0.5-2s: one hop at a time, 5s rest after a hop that failed every try
+
+-- user 2026-12-03: Hop Delay seconds + popup before every automatic hop (Turn Off Hop / Hop Now / time up = hop)
+-- StaffHop stays out of the list (and hops without the popup)
+Boss.HopKeys = { "ItemHop", "BossHop", "SeaEventHop", "FruitFinderHop", "ServerAgeHop", "BountyHop", "AutoHopTimer", "DungeonHopBusy" }
+function Boss.AnyHopOn()
+    for _, Key in ipairs(Boss.HopKeys) do
+        if Config()[Key] then return true end
+    end
+    return false
+end
+function Boss.HopOff()
+    for _, Key in ipairs(Boss.HopKeys) do
+        if Config()[Key] then
+            local Set = Library.SetFlags and Library.SetFlags["KL" .. Key]
+            if Set then pcall(Set, false) end
+            Config()[Key] = false
+        end
+    end
+    SaveConfiguration()
+end
+-- the hub's current theme for the hop popup, as {r, g, b} per role (the queued step gets it through JSON)
+function Boss.HopTheme()
+    local Ok, _, Theme = pcall(function() return LibraryMilenium:get_theme() end)
+    if not (Ok and type(Theme) == "table") then return nil end
+    local Out = { }
+    for Role in pairs(Boss.Hops.Look) do
+        local Color = Theme[Role]
+        if typeof(Color) == "Color3" then
+            Out[Role] = { math.floor(Color.R * 255 + 0.5), math.floor(Color.G * 255 + 0.5), math.floor(Color.B * 255 + 0.5) }
+        end
+    end
+    return Out
+end
+function Boss.HopTexts(Message)
+    return {
+        Title = Library.Tr("Server Hop"), Off = Library.Tr("Turn Off Hop"), Now = Library.Tr("Hop Now"),
+        Body = Library.Tr("Hopping server in %ds"), Reason = Message and Library.Tr(Message) or "",
+        Theme = Boss.HopTheme(), Logo = IconValkyrie, ThaiFont = LibraryMilenium and LibraryMilenium.thai_font_family or nil,
+    }
+end
+
+-- dim prompt overlay left behind with no error box (see M.Unstick) = nothing can be clicked: put it back after 2s
+task.spawn(function()
+    local Stuck = 0
+    while Alive() do
+        local Overlay = Boss.Hops.Overlay()
+        local Dim = Overlay and not Boss.Hops.BoxShown(Overlay) and (Overlay.BackgroundTransparency < 1 or Overlay.Active)
+        Stuck = Dim and Stuck + 1 or 0
+        if Stuck >= 2 and Boss.Hops.Unstick() then
+            Boss.Hops.Log("hub: overlay stuck - reset")
+            Stuck = 0
+        end
+        task.wait(1)
+    end
+end)
 
 function Boss.Hop(Message, Options)
     if Boss.HopStarting or Boss.Hops.Busy or os.clock() < Boss.HopAgainAt then return end
     Boss.HopStarting = true
     Options = Options or { }
-    Boss.Hops.Log("hub: " .. tostring(Message))
-    Library:Notify("Valkyrie Hub", Message or "Hopping server", 3)
-    pcall(QueueLoader)
     task.spawn(function()
+        local Delay = Options.Now and 0 or math.max(0, tonumber(Config().HopDelay) or 0)
+        if Delay > 0 then
+            local Pick = Boss.Hops.Prompt(Delay, Boss.HopTexts(Message), function() return Alive() and Boss.AnyHopOn() end)
+            if Pick == "off" then
+                Boss.HopOff()
+                Library:Notify("Valkyrie Hub", "Server hop turned off", 5)
+            end
+            if Pick == "off" or Pick == "cancel" then
+                Boss.HopStarting, Boss.HopAgainAt = nil, os.clock() + 5
+                return
+            end
+        end
+        Boss.Hops.Log("hub: " .. tostring(Message))
+        Library:Notify("Valkyrie Hub", Message or "Hopping server", 3)
+        pcall(QueueLoader)
         local Ok, Err = pcall(Boss.Hops.Run, {
             Mode = Options.Mode, Keep = Options.Keep, By = Options.By, Strict = Options.Strict, Known = Options.Known,
-            Scout = Options.Scout, ScoutLast = Options.ScoutLast, Alive = Alive,
+            Scout = Options.Scout, ScoutLast = Options.ScoutLast, Alive = Alive, RetryWait = Config().HopRetryDelay,
             OnTry = function(Try, Pick)
                 local Where = "Waiting for a server you haven't been to"
                 if Pick then
@@ -3979,36 +4209,20 @@ end
 -- คืนชื่อมอนของเควสที่ทำอยู่ + ตำแหน่งสำรอง (NPC) ไว้ลอยรอ + entry ในตาราง
 -- ถือเควสเดิมอยู่ก็ต้องคืน NPC ด้วย: มอนเกิดเฉพาะใกล้ผู้เล่น (วัดสด: Dead Troupe Captain ไม่มีในแมพเลย
 -- ตอนยืนห่าง 14k studs) - ไม่มีจุดรอ = ยืนนิ่งไม่ตี
+-- user 2026-12-06: holding any other quest (daily, half-done, higher level, other feature's) = take the current
+-- priority's quest over it right away. "take" replaces the held quest itself (measured: no CancelQuest needed)
 function Farm.QuestStep(From)
     local Want = Farm.CurrentEntry(From)
     local Current = LocalPlayer.CurrentQuest.Value
-    -- boss not up yet: fly to its spawn and leave the quest log alone (a half-done filler stays)
-    if Want and Want.Boss and not Farm.BossUp(Want, From) then
-        Farm.Quest = Current ~= "" and Current or nil
-        return Want.Mob, Want.Npc, Want
-    end
-    if Current ~= "" then
-        local Data = Game.QuestData(Current)
+    if not Want then
+        local Data = Current ~= "" and Game.QuestData(Current)
         local Mob = Data and type(Data.Mob) == "string" and Data.Mob
-        if Mob and Current:sub(1, 5) == "Kill " then
-            local Level = tonumber(Data.Level) or 0
-            local IsBoss = (tonumber(Data.Ammount) or 1) == 1 and not Data.DailyQuest
-            local BossGone = IsBoss and not Game.FindMob({ [Mob] = true }, From)
-            local Started = LocalPlayer.QuestProgress.Value > 0
-            local Keep = Data.DailyQuest or not Want or Farm.QuestMatches(Want)
-                or (not Want.Boss and not BossGone and (Started or Level >= Want.Level))
-            if not Farm.IsMissing(Current) and Keep then
-                Farm.Quest = Current
-                local Entry = Farm.EntryOf(Current)
-                return Mob, Entry and Entry.Npc, Entry
-            end
-        end
-        if not Want then return nil end
-        Farm.CancelQuest()
-        task.wait(0.3)
+        if not (Mob and Current:sub(1, 5) == "Kill " and not Farm.IsMissing(Current)) then return nil end
+        Farm.Quest = Current
+        local Entry = Farm.EntryOf(Current)
+        return Mob, Entry and Entry.Npc, Entry
     end
-    if not Want then return nil end
-    Farm.AcceptQuest(Want)
+    if not Farm.QuestMatches(Want) then Farm.AcceptQuest(Want) end
     Farm.Quest = Want.Name
     return Want.Mob, Want.Npc, Want
 end
@@ -4093,7 +4307,7 @@ function Farm.Step()
 
     -- Auto Boss: บอสที่เลือกเกิด = ตีก่อน (Stop Farm For Boss ปิด = รอจนไม่มีฟาร์มอื่นเปิดอยู่)
     -- บอสทะเล (Sea Event / Sea Boss / Galleon) ยืนบนตัวบอสเอง (Farm.SeaStand) + ระยะตีไกลขึ้น
-    Farm.HeightOverride, Farm.Reach, Farm.Above, Farm.Anchor = nil, 40, nil, nil
+    Farm.HeightOverride, Farm.Reach, Farm.Above, Farm.Anchor, Farm.Spin = nil, 40, nil, nil, nil
     if Boss.Summoning then
         Farm.Target, Farm.Hover = nil, nil
         return
@@ -4144,7 +4358,7 @@ function Farm.Step()
     if Plan then
         Farm.Target, Farm.Hover = nil, nil
         if Plan.Weapon then Game.WeaponKind, Game.WeaponKindUntil = Plan.Weapon, os.clock() + 1 end
-        Farm.Above = Plan.Above
+        Farm.Above, Farm.Spin = Plan.Above, Plan.Spin
         if Plan.Find then
             -- หาเป้าเองทุกรอบ Farm.Step (0.2 วิ) / ไม่มีเป้า + Hold = ค้างตำแหน่งเดิม (ไม่ปล่อยตัวที่ทะลุพื้นร่วง)
             Farm.Target = Plan.Find(Root.Position)
@@ -4159,6 +4373,7 @@ function Farm.Step()
             Farm.Chase(Plan.Mobs, Plan.Npc, Root.Position, nil)
         end
         if Plan.Sea then Farm.SeaStand(Farm.Target) end
+        if Plan.FinishWeapon then Farm.FinishWith(Plan.FinishWeapon) end
         return
     end
 
@@ -4206,6 +4421,17 @@ function Farm.Step()
     end
 
     Farm.Chase(Names, Npc, Root.Position, Config().AutoFarmLevel and Farm.Quest)
+end
+
+-- target at FinishAt HP or less = force that weapon kind (fast swap off while forced) so it lands the last hits
+Farm.FinishAt = 0.25
+function Farm.FinishWith(Kind)
+    local Target = Farm.Target
+    local Model = Target and (Target:IsA("Model") and Target or Target.Parent)
+    local Humanoid = Model and Model:FindFirstChildOfClass("Humanoid")
+    if Humanoid and Humanoid.MaxHealth > 0 and Humanoid.Health / Humanoid.MaxHealth <= Farm.FinishAt then
+        Game.WeaponKind, Game.WeaponKindUntil = Kind, os.clock() + 1
+    end
 end
 
 -- ไล่มอนตามชื่อ: เจอ = ตี / ไม่เจอ = ลอยรอที่จุดเกิดที่รู้ -> ถามเกม (GetEntityLocation) -> บินวนหารอบ NPC เควส
@@ -4333,19 +4559,41 @@ function Farm.PickPack(Names, From, Folders)
     return Weakest and Weakest.Model or Lead
 end
 
+-- several mobs in one plan (item drops: every dropper of an island) spawn at different spots, and mobs only spawn
+-- near players: spot cleared = go to the dropper fought longest ago instead of waiting at one spot (user 2026-12-07,
+-- Shark's Fin: Tidal Warrior / Ocean Gladiator / Ripcurrent Raider spawns 600-900 studs apart)
+Farm.Fought, Farm.SpotWait = { }, 6
+function Farm.RotateSpot(Names, From)
+    local Here = Farm.Spot and Names[Farm.Spot] and Game.Spawns[Farm.Spot]
+    if Here then
+        -- the wait counts from arriving there, not from picking it
+        if From and (From - Here).Magnitude > 80 then Farm.SpotSince = os.clock() end
+        if os.clock() - Farm.SpotSince < Farm.SpotWait then return Here end
+    end
+    local Best, BestAt
+    for Name in pairs(Names) do
+        if Game.Spawns[Name] then
+            local At = Farm.Fought[Name] or 0
+            if Name == Farm.Spot then At = At + 1e6 end
+            if not Best or At < BestAt then Best, BestAt = Name, At end
+        end
+    end
+    if Best and Best ~= Farm.Spot then Farm.Spot, Farm.SpotSince = Best, os.clock() end
+    return Best and Game.Spawns[Best]
+end
+
 function Farm.Chase(Names, Npc, From, Quest)
     local Target = Farm.PickPack(Names, From)
     Farm.Target = Target
     if Target then
+        Farm.Fought[Target.Name] = os.clock()
+        Farm.Spot, Farm.SpotSince = Target.Name, os.clock()
         Farm.Hover = nil
         Farm.SearchKey = nil
         return
     end
 
-    Farm.Hover = nil
-    for Name in pairs(Names) do
-        if Game.Spawns[Name] then Farm.Hover = Game.Spawns[Name] break end
-    end
+    Farm.Hover = Farm.RotateSpot(Names, From)
     if Farm.Hover then
         Farm.SearchKey = nil
         return
@@ -4389,7 +4637,19 @@ Farm.Angle = 0
 Farm.StandNudge = Vector3.new(0.75, 0, 0)
 function Farm.StandPoint(Position, Dt, Look)
     local C = Config()
-    if Farm.Above then return Position + Farm.StandNudge + Vector3.new(0, Farm.Above, 0) end
+    if Farm.Above then
+        -- user 2026-12-07: dungeon fights spin around the target in every direction (around + over + under it)
+        -- instead of standing still to be hit. Vertical swing runs at another rate than the turn so the path covers
+        -- the whole sphere; capped below straight up / down (the NaN M1 turn, Farm.StandNudge)
+        local Spin = Farm.Spin
+        if Spin then
+            Farm.Angle = (Farm.Angle + (Dt or 0) * Spin.Speed) % (math.pi * 200)
+            local Turn, Tilt = Farm.Angle, math.sin(Farm.Angle * Spin.TiltRate) * Spin.TiltMax
+            local Flat = math.cos(Tilt) * Spin.Radius
+            return Position + Vector3.new(math.cos(Turn) * Flat, math.sin(Tilt) * Spin.Radius, math.sin(Turn) * Flat)
+        end
+        return Position + Farm.StandNudge + Vector3.new(0, Farm.Above, 0)
+    end
     local Height = Farm.HeightOverride or tonumber(C.PositionHeight) or 8
     if C.AttackPosition == "Below" and not Farm.HeightOverride then
         return Position + Farm.StandNudge - Vector3.new(0, Height, 0)
@@ -4418,22 +4678,23 @@ end
 -- physics step (24 deg) and the server aims M1 from that -> 0.35-0.64 hits a swing, 0.6-0.8 without a floor.
 -- So once it stands, EvaluateStateMachine is off until the footer goes: 0.004 deg, 0.64-1.13 hits, no fall animation.
 -- Not before it stands, FloorMaterial would freeze on Air. FooterHide puts it back (death / walk / stop / unload).
-Farm.Footer = { Size = Vector3.new(4, 0.2, 4), Groups = { "Decoy", "Plugin_Unselectable_Group" }, Picked = { } }
+Farm.Footer = { Size = Vector3.new(4, 0.2, 4), Groups = { "Decoy", "Plugin_Unselectable_Group" }, Picked = { }, Retry = { } }
 
 function Farm.FooterGroup(Body)
     local Footer = Farm.Footer
-    if Footer.Picked[Body] ~= nil then return Footer.Picked[Body] end
+    if Footer.Picked[Body] then return Footer.Picked[Body] end
+    -- groups can register after the hub loads: a miss is looked up again every 3 s instead of cached for good
+    if (Footer.Retry[Body] or 0) > os.clock() then return false end
     local Physics = game:GetService("PhysicsService")
-    local Found = false
     for _, Name in ipairs(Footer.Groups) do
         if Physics:IsCollisionGroupRegistered(Name) and Physics:CollisionGroupsAreCollidable(Name, Body)
             and not Physics:CollisionGroupsAreCollidable(Name, "Default") then
-            Found = Name
-            break
+            Footer.Picked[Body] = Name
+            return Name
         end
     end
-    Footer.Picked[Body] = Found
-    return Found
+    Footer.Retry[Body] = os.clock() + 3
+    return false
 end
 
 function Farm.FooterRelease()
@@ -4484,6 +4745,13 @@ function Farm.FooterPlace(Character, Root)
             Humanoid.EvaluateStateMachine = false
         end
     end
+    -- on the footer but stuck in a fall state (anchored before it landed: fishing) = fall pose: stand it up
+    if Footer.Held == Humanoid then
+        local State = Humanoid:GetState()
+        if State == Enum.HumanoidStateType.Freefall or State == Enum.HumanoidStateType.FallingDown then
+            pcall(Humanoid.ChangeState, Humanoid, Enum.HumanoidStateType.Running)
+        end
+    end
 end
 
 Farm.WaterY = 4
@@ -4493,6 +4761,7 @@ function Farm.Pin(Dt)
     if not Root then return Farm.FooterHide() end
     -- แผนนิ่ง (ตกปลา) จบแล้ว = ปลด anchor
     if Farm.Anchored and not (Farm.Plan and Farm.Plan.Still) then
+        if Farm.LandHook then pcall(Farm.LandHook) end
         pcall(function() Farm.Anchored.Anchored = false end)
         Farm.Anchored = nil
     end
@@ -4518,22 +4787,43 @@ function Farm.Pin(Dt)
         -- pack = stand over its middle (the lead is at most PackRadius away, inside M1 / skill reach)
         local Position = Farm.Anchor or TargetRoot.Position
         local Stand = Farm.StandPoint(Position, Dt, TargetRoot.CFrame.LookVector)
+        if Farm.OutOfTurn() then
+            Stand, Farm.WasOut = Farm.OutPoint(Root, TargetRoot), true
+        end
         -- combo dodge always goes up: Attack Position "Below" would go 90 under the map / sea
         if Farm.ComboLifted() then Stand = Stand + Vector3.new(0, Farm.Combo.Height, 0) end
         Goal = CFrame.new(Stand, TargetRoot.Position)
     elseif Farm.Plan and Farm.Plan.SafePosition then
-        Goal = CFrame.new(Farm.Plan.SafePosition)
+        local Center, Radius = Farm.Plan.SafePosition, Farm.Plan.Kite
+        if Radius then
+            -- dodge like Spectrum (measured live 2026-12-06): jump to a random point on a ring around the mobs every
+            -- KiteEvery s, level with them = aimed shots land where we were (a smooth circle is easy to lead)
+            local T = os.clock()
+            if not Farm.KiteSpot or T >= (Farm.KiteAt or 0) then
+                local Angle = math.random() * math.pi * 2
+                local R = Radius * (0.85 + math.random() * 0.3)
+                Farm.KiteSpot = Vector3.new(math.cos(Angle) * R, 0, math.sin(Angle) * R)
+                Farm.KiteAt = T + (Farm.Plan.KiteEvery or 0.25)
+            end
+            Center = Center + Farm.KiteSpot
+        end
+        Goal = CFrame.new(Center)
     elseif Farm.Plan and Farm.Plan.Stand then
         local Spot = Farm.Plan.Stand + Vector3.new(0, 3, 0)
         -- ตกปลาต้องอยู่นิ่ง (วัดสด 2026-11-20: ตั้ง CFrame ทุกเฟรม = เกมยกเลิกการตก 0.6 วิหลังเบ็ดลงน้ำ / anchor นิ่ง = ได้ปลา)
-        if Farm.Plan.Still and (Root.Position - Spot).Magnitude < 4 then
+        -- anchored parts do not replicate: stand there unanchored 0.5 s first so the server has us at the spot
+        -- (measured 2026-12-08: anchored right after a fall into the sea = server kept us in the water, drowned)
+        local Near = Farm.Plan.Still and (Root.Position - Spot).Magnitude < 4
+        if not Near then Farm.StillAt = nil elseif not Root.Anchored and not Farm.StillAt then Farm.StillAt = os.clock() end
+        if Near and (Root.Anchored or os.clock() - Farm.StillAt >= 0.5) then
             if not Root.Anchored then
                 -- หันหน้าเข้าจุดเหวี่ยง (เบ็ดพุ่งตามทิศตัวละคร) แล้วค่อย anchor
                 local Face = Farm.Plan.Face
                 if Face then Root.CFrame = CFrame.lookAt(Spot, Vector3.new(Face.X, Spot.Y, Face.Z)) end
                 Root.Anchored, Farm.Anchored = true, Root
             end
-            Farm.FooterHide()
+            -- stand on the footer while anchored too (user 2026-12-08: floating while fishing)
+            Farm.FooterPlace(Character, Root)
             for _, Part in ipairs(Character:GetChildren()) do
                 if Part:IsA("BasePart") and Part.CanCollide then Part.CanCollide = false end
             end
@@ -4550,7 +4840,15 @@ function Farm.Pin(Dt)
     elseif Farm.Hover then
         Goal = CFrame.new(Farm.Hover + Vector3.new(0, (tonumber(Config().PositionHeight) or 8) + 15, 0))
     end
-    if not Goal then
+    -- gap between targets / plans while a farm system runs (user 2026-12-08 "part หาย"): hold where we are on the
+    -- footer instead of dropping it; a game warp (new floor / room) moves the hold spot with us
+    if Goal then
+        Farm.IdleAt = nil
+    elseif Farm.On() and not (Character:FindFirstChildOfClass("Humanoid") or {}).Sit then
+        if not Farm.IdleAt or (Root.Position - Farm.IdleAt).Magnitude > 50 then Farm.IdleAt = Root.Position end
+        Goal = CFrame.new(Farm.IdleAt) * Root.CFrame.Rotation
+    else
+        Farm.IdleAt = nil
         Farm.FooterHide()
         Aim.Point = nil
         return
@@ -4632,14 +4930,59 @@ function Farm.AttackWait()
     return math.clamp(tonumber(Config().AttackDelay) or 0.15, 0.05, 2)
 end
 
+-- user 2026-12-07: while nothing can hit (every M1 weapon resting, no skill ready) wait outside the mob's reach,
+-- come back in only for the next swing. Dungeon fights only (Farm.Spin). Back in = pin + one frame before the M1
+-- (the swing needs our position on the server first, see the attack loop).
+Farm.Out = { Min = 0.12, Distance = 75, SkillEvery = 0.1 }
+function Farm.M1ReadyIn()
+    local Now = os.clock()
+    if Farm.ComboLifted() then return Farm.Combo.Until - Now end
+    if Farm.Fast.On then
+        local Best = math.huge
+        for _, Name in ipairs(Farm.FastWeapons()) do Best = math.min(Best, (Farm.Fast.Ready[Name] or 0) - Now) end
+        return math.max(Best, 0)
+    end
+    return math.max((Farm.NextM1 or 0) - Now, 0)
+end
+function Farm.SkillWaiting()
+    if not Config().AutoSkill then return false end
+    if Skill.Busy or Skill.Casting then return true end
+    local Out, Now = Farm.Out, os.clock()
+    if Now - (Out.SkillAt or -1e9) >= Out.SkillEvery then
+        Out.SkillAt, Out.SkillReady = Now, false
+        for _, Name in ipairs(Skill.WeaponList()) do
+            local Ok, Module, _, Keys = pcall(Skill.Ready, Name)
+            if Ok and Module and Keys and #Keys > 0 then Out.SkillReady = true break end
+        end
+    end
+    return Out.SkillReady
+end
+function Farm.OutOfTurn()
+    if not Farm.Spin then return false end
+    return Farm.M1ReadyIn() > Farm.Out.Min and not Farm.SkillWaiting()
+end
+function Farm.OutPoint(Root, TargetRoot)
+    local Away = Root.Position - TargetRoot.Position
+    Away = Vector3.new(Away.X, 0, Away.Z)
+    if Away.Magnitude < 1 then Away = Vector3.new(1, 0, 0) end
+    return TargetRoot.Position + Away.Unit * Farm.Out.Distance + Vector3.new(0, Farm.Above or 0, 0)
+end
+
 function Farm.Attack()
     local Name = Farm.FastName()
     Farm.Fast.On, Farm.Fast.Waiting = Name ~= nil, Name == false
     if Name == false then return end
     local Module, Fresh = Farm.AttackModule(Name)
     if not Module then return end
+    if Farm.WasOut then
+        Farm.WasOut = false
+        pcall(Farm.Pin, 0)
+        RunService.Heartbeat:Wait()
+        if Skill.Casting or Skill.Busy then return end
+    end
     if not Name then
         Game.Call(Module.M1)
+        Farm.NextM1 = os.clock() + Farm.AttackWait()
         return
     end
     if Fresh then
@@ -4659,7 +5002,7 @@ function Farm.AttackModule(Weapon)
     local Character, Root = Game.Character()
     local Chop = not TargetRoot and Farm.Plan and Farm.Plan.Chop
     if not (Root and (TargetRoot or Chop)) then return end
-    if TargetRoot and (TargetRoot.Position - Root.Position).Magnitude > (Farm.Reach or 40) then return end
+    if TargetRoot and not Farm.WasOut and (TargetRoot.Position - Root.Position).Magnitude > (Farm.Reach or 40) then return end
     local Name = Weapon or Game.WeaponName()
     local Held = Name and Character:FindFirstChild(Name)
     local Fresh = not (Held and Held:IsA("Tool"))
@@ -4743,6 +5086,7 @@ Dodge.Attackers = setmetatable({ }, { __mode = "k" })
 -- Far = a skill (cast event / long windup) -> 200 out; otherwise an M1 -> NearDistance out
 function Dodge.Warn(Model, Duration, Range, Far)
     if not (Alive() and Config().AutoDodge and Farm.Running and Dodge.Near(Model, Range)) then return end
+    if Dodge.SmartOn() then return end
     local Now = os.clock()
     local Fresh = not Dodge.Active()
     local WasFar = Dodge.IsFar()
@@ -4761,7 +5105,7 @@ function Dodge.IsFar()
     return os.clock() < Dodge.FarUntil
 end
 function Dodge.Active()
-    if not (Config().AutoDodge and Farm.Target and Game.MobRoot(Farm.Target)) then return false end
+    if not ((Config().AutoDodge or Dodge.SmartOn()) and Farm.Target and Game.MobRoot(Farm.Target)) then return false end
     local Now = os.clock()
     if Dodge.Proj and Now < Dodge.Proj.Until and Dodge.Proj.Spot then return true end
     if Now >= Dodge.Until then return false end
@@ -4826,7 +5170,7 @@ end
 -- หลบได้ทางเดียว = Ken: Functions.KenEvent สลับ (คูลดาวน์ ~1.05 วิ, RTT ~0.08), Services.KenOpen = เปิดอยู่,
 -- Services.KenHaki = ชาร์จ 0-8 (โดน 1 ครั้ง = 1 ชาร์จ ทุกขนาด, ฟื้น 1 / 10 วิ ทั้งตอนเปิดและปิด, ไฟ Firelord 982 กันไม่ได้)
 -- -> ปิดไว้เก็บชาร์จ เปิดตอนบอสออกท่า / เหลือแต่บอส / เลือด <= 40% / ชาร์จเต็ม
-Dodge.Ken = { Until = 0, ToggleAt = -1e9, Cooldown = 1.1, Window = 1.6, LowHp = 0.4, Hooked = setmetatable({ }, { __mode = "k" }) }
+Dodge.Ken = { Until = 0, ToggleAt = -1e9, Cooldown = 1.1, Window = 1.6, LowHp = 0.4, SaveFloor = 0.08, Hooked = setmetatable({ }, { __mode = "k" }) }
 function Dodge.KenState()
     local Character = LocalPlayer.Character
     local Services = Character and Character:FindFirstChild("Services")
@@ -4839,11 +5183,21 @@ function Dodge.KenWarn(Duration)
     Dodge.Ken.Until = math.max(Dodge.Ken.Until, os.clock() + (Duration or Dodge.Ken.Window))
 end
 function Dodge.KenWanted(Charges)
-    if not (Config().AutoDodge and Dodge.InDungeon()) then return false end
+    if not ((Config().AutoDodge or Dodge.SmartOn()) and Dodge.InDungeon()) then return false end
     local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
     if not (Humanoid and Humanoid.Health > 0) then return false end
+    -- dungeon healing on the ring (Dungeon.Find sets Save): chip hits there (0.6-3%) ate every charge before we went back
+    -- to a boss hitting 18% (measured 2026-12-06) -> keep it closed, charges refill 1 / 10 s for the next fight
+    if Dodge.Ken.Save and Humanoid.Health / math.max(Humanoid.MaxHealth, 1) > Dodge.Ken.SaveFloor then return false end
     if Humanoid.Health / math.max(Humanoid.MaxHealth, 1) <= Dodge.Ken.LowHp then return true end
     if os.clock() < Dodge.Ken.Until then return true end
+    if Dodge.SmartOn() then
+        -- learned: open only for moves that need it, so the charges are there for them
+        if Dodge.SmartKenHold() then return true end
+        local Folder = workspace:FindFirstChild("MOB")
+        Dodge.Ken.Max = math.max(Dodge.Ken.Max or 8, Charges or 0)
+        return Folder ~= nil and #Folder:GetChildren() > 0 and (Charges or 0) >= Dodge.Ken.Max
+    end
     -- เหลือแต่บอส = ทุกชาร์จกันฮิตบอสพอดี (Firelord ฮิตแรก 5,895 เข้าพร้อมท่าเริ่ม เปิดตามท่าไม่ทัน) -> เปิดค้าง
     local Folder = workspace:FindFirstChild("MOB")
     local Bosses, Others = 0, 0
@@ -4873,6 +5227,193 @@ function Dodge.KenStep()
     Dodge.Ken.Opened = Want
     task.spawn(pcall, Remote.InvokeServer, Remote)
 end
+---- Smart Dodge (dungeon only, user 2026-12-08): every mob animation id is learned live - does it hurt us, how long
+-- after the windup the hit lands, how much, and does stepping out save it. A hurting one = teleport out Lead s before
+-- the learned hit time and back Spread s after; ones that never hurt are ignored (no DPS lost on harmless swings);
+-- ones that still land while we are out open Ken for the window instead of moving. Track.Length reads 0 when the
+-- animation starts (measured 2026-12-08), so the old length test called most skills an M1.
+-- Measured first sample: Heartbreaker 15587826111 lands 0.49 s after the windup for 7.1 % HP.
+Dodge.Smart = { File = "Valkyrie Hub/KL_DodgeLearn.json", Data = { }, Pending = { }, Lead = 0.2, Spread = 0.3,
+    Window = 3.5, MinDmg = 0.8, KenTick = 1, Instant = 0.15, Trust = 3, Unknown = 0.8, SaveEvery = 20, SavedAt = 0, Stats = { Out = 0, Ken = 0, Hits = 0, Saved = 0 } }
+function Dodge.SmartOn()
+    return Config().DungeonSmartDodge and Dodge.InDungeon() or false
+end
+function Dodge.SmartLoad()
+    local S = Dodge.Smart
+    if S.Loaded then return end
+    S.Loaded = true
+    if not (readfile and isfile) then return end
+    local Ok, Data = pcall(function() return isfile(S.File) and HttpService:JSONDecode(readfile(S.File)) end)
+    if Ok and type(Data) == "table" then S.Data = Data end
+end
+function Dodge.SmartSave(Force)
+    local S = Dodge.Smart
+    if not (S.Dirty and writefile) or (not Force and os.clock() - S.SavedAt < S.SaveEvery) then return end
+    S.Dirty, S.SavedAt = false, os.clock()
+    pcall(function() writefile(S.File, HttpService:JSONEncode(S.Data)) end)
+end
+function Dodge.SmartEntry(Id)
+    local S = Dodge.Smart
+    local Entry = S.Data[Id]
+    if not Entry then
+        Entry = { P = 0, H = 0, D = 0, E = 0, K = 0, M = 0, T = 0, S = 0 }
+        S.Data[Id] = Entry
+    end
+    return Entry
+end
+-- true = teleport out; "ken" = out does not save it (measured: most dungeon moves still land at 200 studs) and each
+-- tick is big enough to be worth a Ken charge (1 charge a hit, any size); false = ignore and keep hitting
+function Dodge.SmartDanger(Entry, Model)
+    local S = Dodge.Smart
+    -- hit rate only from plays we stayed for: a dodge that worked (no hit) must not make the move look harmless
+    local Stayed, StayedHits = Entry.P - Entry.T, Entry.H - Entry.S
+    if Entry.H > 0 and Entry.M < S.MinDmg and Entry.P >= S.Trust then return false end
+    -- lands with the windup (Ashen Talon 74823993788351: 0.04 s, 17.8 % at 900 studs out) = no reaction is in time;
+    -- SmartKenHold keeps Ken open while its mob lives instead
+    if Entry.H >= 2 and Entry.D < S.Instant then return false end
+    if Stayed >= S.Trust and StayedHits / Stayed < 0.2 then return false end
+    if Entry.H > 0 then
+        if Entry.T >= S.Trust and Entry.S / Entry.T >= 0.6 then
+            return Entry.M / math.max(Entry.K or 1, 1) >= S.KenTick and "ken" or false
+        end
+        return true
+    end
+    if Entry.P >= S.Trust then return false end
+    -- not learned yet: bosses hit hard (Heartbreaker 7 %, Firelord 5.9k) = out at once until we know
+    return Model:GetAttribute("Boss") ~= nil
+end
+function Dodge.SmartName(Model)
+    return (Model.Name:gsub("%s*%[.-%]%s*$", ""))
+end
+-- a living mob with a learned big instant move = keep Ken open while it is around (charges refill 1 / 10 s)
+function Dodge.SmartKenHold()
+    local S = Dodge.Smart
+    local Folder = workspace:FindFirstChild("MOB")
+    if not Folder then return false end
+    local Alive = { }
+    for _, Model in ipairs(Folder:GetChildren()) do
+        local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+        if Humanoid and Humanoid.Health > 0 then Alive[Dodge.SmartName(Model)] = true end
+    end
+    for _, Entry in pairs(S.Data) do
+        if Entry.N and Alive[Entry.N] and Entry.H >= 2 and Entry.D < S.Instant
+            and Entry.M / math.max(Entry.K or 1, 1) >= S.KenTick then
+            return true
+        end
+    end
+    return false
+end
+function Dodge.SmartOut(Model, Duration)
+    local Now = os.clock()
+    local Fresh = not Dodge.Active()
+    local Until = Now + Duration
+    Dodge.Attackers[Model] = math.max(Dodge.Attackers[Model] or 0, Until)
+    Dodge.Until = math.max(Dodge.Until, Until)
+    Dodge.FarUntil = math.max(Dodge.FarUntil, Until)
+    if Fresh then Dodge.Side = nil end
+    pcall(Farm.Pin, 0)
+end
+function Dodge.SmartPlay(Model, Track)
+    if not Dodge.SmartOn() or Dodge.IsMoveAnimation(Track) then return end
+    Dodge.SmartLoad()
+    local S = Dodge.Smart
+    local Id = Track.Animation and Track.Animation.AnimationId:match("%d+$")
+    if not Id then return end
+    local Entry = Dodge.SmartEntry(Id)
+    Entry.P = Entry.P + 1
+    Entry.N = Dodge.SmartName(Model)
+    S.Dirty = true
+    local Play = { Id = Id, Model = Model, At = os.clock() }
+    Dodge.SmartSettle()
+    table.insert(S.Pending, Play)
+    local Danger = Dodge.SmartDanger(Entry, Model)
+    if not Danger then return end
+    local Known = Entry.H >= 2
+    local Start = Known and math.max(Entry.D - S.Lead, 0) or 0
+    local Stop = Known and math.max(Entry.E or Entry.D, Entry.D) + S.Spread or S.Unknown
+    if Danger == "ken" then
+        S.Stats.Ken = S.Stats.Ken + 1
+        Dodge.KenWarn(Stop + 0.2)
+        pcall(Dodge.KenStep)
+        return
+    end
+    local function Go()
+        if not (Dodge.SmartOn() and Farm.Running and Game.MobRoot(Model)) then return end
+        Play.Out = true
+        Entry.T = Entry.T + 1
+        S.Stats.Out = S.Stats.Out + 1
+        Dodge.SmartOut(Model, Stop - Start)
+    end
+    if Start <= 0.02 then Go() else task.delay(Start, Go) end
+end
+-- damage taken in the dungeon -> blame the play whose learned delay fits best, else the newest one
+function Dodge.SmartHit(Damage)
+    local S = Dodge.Smart
+    local Now = os.clock()
+    local Best, BestScore
+    for Index = #S.Pending, 1, -1 do
+        local Play = S.Pending[Index]
+        local Age = Now - Play.At
+        if Age <= S.Window then
+            local Entry = S.Data[Play.Id]
+            local Score
+            if Entry and Entry.H >= 2 then
+                local From, To = Entry.D - 0.15, math.max(Entry.E or Entry.D, Entry.D) + 0.15
+                Score = Age < From and From - Age or Age > To and Age - To or 0
+            else
+                Score = 0.4 + Age * 0.2
+            end
+            -- a channel keeps ticking on the play it started on (Dark Warden 10088819464: 0.3 % every 0.12 s for 2-3 s)
+            if Play.Hit and Now - Play.LastHit < 0.4 then Score = Score - 0.3 end
+            if not BestScore or Score < BestScore then Best, BestScore = Play, Score end
+        end
+    end
+    S.Stats.Hits = S.Stats.Hits + 1
+    if not Best then return end
+    local Age = Now - Best.At
+    if not Best.Hit then
+        local Entry = Dodge.SmartEntry(Best.Id)
+        Best.Hit, Best.First = true, Age
+        Entry.H = Entry.H + 1
+        Entry.D = Entry.H == 1 and Age or Entry.D + (Age - Entry.D) * 0.3
+        if Best.Out and Dodge.Active() then Entry.S = Entry.S + 1 end
+    end
+    Best.Dmg, Best.LastHit, Best.Ticks = (Best.Dmg or 0) + Damage, Now, (Best.Ticks or 0) + 1
+    Best.Last = Age
+    S.Dirty = true
+end
+-- a play past the window: its whole damage and its last tick go into the learned entry
+function Dodge.SmartSettle()
+    local S = Dodge.Smart
+    local Now = os.clock()
+    while S.Pending[1] and Now - S.Pending[1].At > S.Window do
+        local Play = table.remove(S.Pending, 1)
+        if Play.Hit then
+            local Entry = Dodge.SmartEntry(Play.Id)
+            Entry.M = Entry.M == 0 and Play.Dmg or Entry.M + (Play.Dmg - Entry.M) * 0.3
+            Entry.E = (Entry.E or 0) == 0 and Play.Last or Entry.E + (Play.Last - Entry.E) * 0.3
+            Entry.K = (Entry.K or 0) == 0 and Play.Ticks or Entry.K + (Play.Ticks - Entry.K) * 0.3
+            S.Dirty = true
+        end
+    end
+end
+function Dodge.SmartWatch()
+    local S = Dodge.Smart
+    local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if Humanoid and S.Humanoid ~= Humanoid then
+        S.Humanoid = Humanoid
+        local Last = Humanoid.Health
+        TrackConnection(Humanoid.HealthChanged:Connect(function(Health)
+            local Drop = Last - Health
+            Last = Health
+            if Drop <= 0 or Health <= 0 or not Dodge.SmartOn() then return end
+            pcall(Dodge.SmartHit, Drop / math.max(Humanoid.MaxHealth, 1) * 100)
+        end))
+    end
+    Dodge.SmartSettle()
+    Dodge.SmartSave()
+end
+Systems.SmartDodge = { Stop = function() Dodge.SmartSave(true) end }
 -- ท่าที่ไม่ใช่ท่าตี (ยืน/เดิน/วิ่ง/ลอย) ข้าม
 function Dodge.IsMoveAnimation(Track)
     local Animation = Track.Animation
@@ -4888,7 +5429,8 @@ function Dodge.HookMob(Model)
         if not Animator then return end
         pcall(Dodge.HookSwing, Model)
         TrackConnection(Animator.AnimationPlayed:Connect(function(Track)
-            if Model:GetAttribute("Boss") == nil or not Config().AutoDodge then return end
+            pcall(Dodge.SmartPlay, Model, Track)
+            if Model:GetAttribute("Boss") == nil or not Config().AutoDodge or Dodge.SmartOn() then return end
             if Dodge.IsMoveAnimation(Track) then return end
             Dodge.KenWarn()
             pcall(Dodge.KenStep)
@@ -4910,6 +5452,7 @@ function Dodge.WatchDungeon()
     task.spawn(function()
         while Alive() do
             pcall(Dodge.KenStep)
+            pcall(Dodge.SmartWatch)
             task.wait(0.15)
         end
     end)
@@ -5026,7 +5569,7 @@ function Dodge.Start()
         if type(Name) ~= "string" or Name == "ChestOpen" then return end
         if typeof(Source) == "Instance" then
             local Model = Source:IsA("Model") and Source or Source:FindFirstAncestorOfClass("Model")
-            if Model and Dodge.InDungeon() and Model:GetAttribute("Boss") ~= nil and Config().AutoDodge then
+            if Model and Dodge.InDungeon() and Model:GetAttribute("Boss") ~= nil and Config().AutoDodge and not Dodge.SmartOn() then
                 Dodge.KenWarn(2.5)
                 pcall(Dodge.KenStep)
             end
@@ -5208,7 +5751,11 @@ end
 function Farm.Stop()
     if not Farm.Running then return end
     Farm.Running = false
-    if Farm.Anchored then pcall(function() Farm.Anchored.Anchored = false end) Farm.Anchored = nil end
+    if Farm.Anchored then
+        if Farm.LandHook then pcall(Farm.LandHook) end
+        pcall(function() Farm.Anchored.Anchored = false end)
+        Farm.Anchored = nil
+    end
     Farm.Target, Farm.Hover = nil, nil
     if Farm.Connection then
         pcall(function() Farm.Connection:Disconnect() end)
@@ -5484,7 +6031,9 @@ local function Hop()
     end)
     Core.Queue(Queue, Next, Id)
     -- same list / retry core as the hub (Boss.HopBody is pasted in front of this source)
-    Core.Run(Core.AgeOptions(Want, Minutes) or { })
+    local Options = Core.AgeOptions(Want, Minutes) or { }
+    Options.RetryWait = type(HopUi) == "table" and HopUi.Retry or nil
+    Core.Run(Options)
     Conn:Disconnect()
     return false
 end
@@ -5506,6 +6055,23 @@ do
     Core.Log(("arrive #%d age=%s here=%s stay=%s"):format(N, Born and tostring(os.time() - Born) or "?", tostring(Here), tostring(Verdict)))
 end
 if Verdict then return Run() end
+-- Hop Delay popup here too (HopUi comes from Boss.QueueSeaHop): Turn Off Hop = hop keys off in the config file, then the hub
+if type(HopUi) == "table" and (tonumber(HopUi.Delay) or 0) > 0 then
+    Core.Log(("arrive #%d wait %ss"):format(N, tostring(HopUi.Delay)))
+    if Core.Prompt(tonumber(HopUi.Delay), HopUi.Texts) == "off" then
+        local Http = game:GetService("HttpService")
+        for _, Path in ipairs({ HopUi.File, HopUi.File .. ".bak" }) do
+            pcall(function()
+                if not isfile(Path) then return end
+                local Data = Http:JSONDecode(readfile(Path))
+                for _, Key in ipairs(HopUi.Keys) do Data[Key] = false end
+                writefile(Path, Http:JSONEncode(Data))
+            end)
+        end
+        Core.Log("hop turned off from the popup")
+        return Run()
+    end
+end
 if not Hop() then Run() end
 ]=====]
 local SeaHopQueue = nil
@@ -5520,15 +6086,31 @@ function Boss.QueueSeaHop(Want, Minutes)
     SeaHopQueue = {
         At = os.clock(),
         Code = ("local SRC = [" .. Q .. "[%s]" .. Q .. "] loadstring(SRC)(SRC, 0, %q, %d, %q, %q)"):format(
-            "local Core = (function()\n" .. Boss.HopBody .. "\nend)()\n" .. SeaHopBody,
+            "local Core = (function()\n" .. Boss.HopBody .. "\nend)()\n"
+                .. ("local HopUi = game:GetService(\"HttpService\"):JSONDecode(%q)\n"):format(HttpService:JSONEncode({
+                    Delay = math.max(0, tonumber(Config().HopDelay) or 0), Retry = Config().HopRetryDelay, File = filenameConfiguration, Keys = Boss.HopKeys,
+                    Texts = Boss.HopTexts("No sea event soon - hopping server") }))
+                .. SeaHopBody,
             table.concat(Names, ","), math.floor(tonumber(Minutes) or 5), LoaderSource(), game.JobId:sub(1, 8)),
     }
 end
+-- Reset Settings: run the loader again in this server (the new hub cleans this one up and reads the saved config)
+function ReloadHub()
+    local Chunk = loadstring(LoaderSource())
+    if not Chunk then return false end
+    getgenv().ValkyrieBooted = nil
+    task.spawn(Chunk)
+    return true
+end
+
+-- player hunts (V3 fruit users / Auto Bounty) mark Boss.ForceQueueAt: they hop server after server, so the loader
+-- is queued for those hops even with Auto Executor off (user 2026-12-07)
+function Boss.ForceQueue() return os.clock() - (Boss.ForceQueueAt or -1e9) < 120 end
 function QueueLoader()
-    if not getgenv().ConfigurationTable.AutoExecutor then return end
+    if not (getgenv().ConfigurationTable.AutoExecutor or Boss.ForceQueue()) then return end
     local Queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
     if type(Queue) ~= "function" then return end
-    local Code = (SeaHopQueue and os.clock() - SeaHopQueue.At < 60) and SeaHopQueue.Code or LoaderSource()
+    local Code = (SeaHopQueue and os.clock() - SeaHopQueue.At < 60 + (tonumber(Config().HopDelay) or 0)) and SeaHopQueue.Code or LoaderSource()
     -- same code = same id (the 0.3s requeue at teleport start must not move the id past the chunk that got delivered)
     if LoaderWrapped and LoaderWrapped.Code ~= Code then LoaderWrapped = nil end
     if not LoaderWrapped then
@@ -6011,6 +6593,13 @@ function Items.G(Name, ...)
     local Ok, Result = pcall(function(...) return getrenv()._G[Name](LocalPlayer, ...) end, ...)
     return Ok and Result or nil
 end
+-- _G value that may be a plain flag (IsRaceV2Client / IsRaceV3Client are booleans, not functions)
+function Items.Flag(Name)
+    local Ok, Value = pcall(function() return getrenv()._G[Name] end)
+    if not Ok then return nil end
+    if type(Value) == "function" then return Items.G(Name) end
+    return Value
+end
 function Items.Awake(Key) return Items.G("CheckAwakeClient", Key) and true or false end
 function Items.Progress(Key) return tonumber(Items.G("CheckQuestProgressClient", Key)) end
 function Items.Race()
@@ -6029,6 +6618,16 @@ function Items.Say(Item, Text)
     Items.Said[Item.Key] = Text
 end
 
+-- web status (user 2026-12-07): what the item still lacks, rebuilt on every Item.Step -> Site.ItemNow
+-- Row = { name, have, need } / Item.StepText = quest step "3/8" for quest chains
+function Items.Need(Item, Name, Have, Need)
+    if not (Item and Item.Rows) then return end
+    for _, Row in ipairs(Item.Rows) do
+        if Row.name == Name then Row.have, Row.need = Have, Need return end
+    end
+    table.insert(Item.Rows, { name = tostring(Name), have = math.floor(tonumber(Have) or 0), need = math.floor(tonumber(Need) or 0) })
+end
+
 function Items.Announce(Item)
     local Text = Item and Items.Said[Item.Key]
     if not Text then return end
@@ -6040,43 +6639,100 @@ end
 
 -- คุย NPC (ยืนข้าง -> CheckQuest -> รอปุ่ม -> กด Accept) คืนแผนยืนรอ / NPC ไม่อยู่ทะเลนี้ = nil
 -- Accept ไม่มี remote ให้ยิง (spy ตอนกด = 0 remote) - Script ฝั่ง server ในปุ่มรับคลิกจากเอนจินเอง
--- -> กดด้วย GuiService.SelectedObject = Accept + ปุ่ม Return (ผู้ใช้ 2026-11-15, วัดสด: ยิง MouseButton1Click +
---    Activated เหมือนคลิกจริง ไม่ต้องรู้ตำแหน่งบนจอ) / ไม่ยิง = ถอยไปคลิกเมาส์ตรงปุ่มแบบเดิม
+-- -> กดด้วย VirtualInputManager ตรงกลางปุ่ม (ผู้ใช้ 2026-12-03: เลิกใช้ SelectedObject + Return)
+--    มือถือ (Touch ไม่มีเมาส์) = SendTouchEvent ก่อน / PC = เมาส์ก่อน, ไม่ติดสลับอีกแบบ, เช็คว่าปุ่มยิงจริงแล้ว retry
 -- Button = another button of the dialog (Fruit.Sort presses Collect / Drop - never Accept there, it eats the fruit)
-function Items.ClickAccept(Gui, Button)
-    local Accept = Button or (Gui:FindFirstChild("Dialogue") and Gui.Dialogue:FindFirstChild("Accept"))
-    local Started = os.clock()
-    while Accept and Accept.Parent and not (Accept.Visible and Accept.AbsoluteSize.Y > 5) and os.clock() - Started < 15 do task.wait(0.2) end
-    if not (Accept and Accept.Parent and Accept.Visible) then return false end
+Items.TouchId = 7301
+function Items.ButtonPoint(Button, Inset)
+    local Center = Button.AbsolutePosition + Button.AbsoluteSize / 2
+    return Inset and Center + game:GetService("GuiService"):GetGuiInset() or Center
+end
+
+function Items.PressAt(Point, Touch)
     local VIM = game:GetService("VirtualInputManager")
-    local GuiService = game:GetService("GuiService")
-    local Fired = false
-    local Connection = Accept.Activated:Connect(function() Fired = true end)
-    local Previous = GuiService.SelectedObject
-    pcall(function()
-        Accept.Selectable = true
-        GuiService.SelectedObject = Accept
-        task.wait(0.1)
-        VIM:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+    if Touch then
+        Items.TouchId = Items.TouchId + 1
+        local Id = Items.TouchId
+        VIM:SendTouchEvent(Id, 0, Point.X, Point.Y)
         task.wait(0.05)
-        VIM:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
-    end)
-    local Waited = os.clock()
-    while not Fired and os.clock() - Waited < 0.6 do task.wait(0.05) end
-    pcall(function() if GuiService.SelectedObject == Accept then GuiService.SelectedObject = Previous end end)
-    Connection:Disconnect()
-    if Fired then return true end
-    local Menu = Library.MileniumWindow
-    local Shown = LibraryMilenium and LibraryMilenium["items"] and LibraryMilenium["items"].Enabled
-    if Shown and Menu then pcall(Menu.toggle_menu, false) task.wait(0.3) end
-    local Point = Accept.AbsolutePosition + Accept.AbsoluteSize / 2 + GuiService:GetGuiInset()
-    pcall(function()
+        VIM:SendTouchEvent(Id, 2, Point.X, Point.Y)
+    else
+        VIM:SendMouseMoveEvent(Point.X, Point.Y, game)
+        task.wait(0.03)
         VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, true, game, 0)
         task.wait(0.05)
         VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, false, game, 0)
+    end
+end
+
+-- UI ลอยของสคริปต์อื่นใน CoreGui (Dex / ปุ่ม executor บนมือถือ) ที่ทับปุ่ม = กินคลิก -> ปิดชั่วคราวตอนกด
+-- (UI ของ Roblox เอง: ชื่อ Roblox*/ *App / *Overlay / *Prompt* ไม่แตะ) คืนรายการที่ปิดไว้ให้ Items.Restore
+function Items.Uncover(Button)
+    local Hidden, Seen = { }, { }
+    local Center = Button.AbsolutePosition + Button.AbsoluteSize / 2
+    local Roots = { game:GetService("CoreGui") }
+    -- gethui() of some executors (Opiumware) is a Folder inside CoreGui: no GetGuiObjectsAtPosition, CoreGui covers it
+    pcall(function()
+        local Hui = gethui and gethui()
+        if Hui and Hui ~= Roots[1] and Hui:IsA("BasePlayerGui") then table.insert(Roots, Hui) end
     end)
+    for _, Root in ipairs(Roots) do
+        local Ok, List = pcall(function() return Root:GetGuiObjectsAtPosition(Center.X, Center.Y) end)
+        for _, Object in ipairs(Ok and List or { }) do
+            local Screen = Object:FindFirstAncestorWhichIsA("LayerCollector")
+            local Name = Screen and Screen.Name or ""
+            local Blocks = Object.Visible and (Object.Active or Object:IsA("GuiButton"))
+            if Screen and Blocks and not Seen[Screen] and Screen.Enabled and not Button:IsDescendantOf(Screen)
+                and not (Name:find("^Roblox") or Name:find("App$") or Name:find("Overlay") or Name:find("Prompt")) then
+                Seen[Screen] = true
+                if pcall(function() Screen.Enabled = false end) then table.insert(Hidden, Screen) end
+            end
+        end
+    end
+    return Hidden
+end
+
+function Items.Restore(Hidden)
+    for _, Screen in ipairs(Hidden) do pcall(function() Screen.Enabled = true end) end
+end
+
+function Items.ClickAccept(Gui, Button)
+    local Accept = Button or (Gui and Gui:FindFirstChild("Dialogue") and Gui.Dialogue:FindFirstChild("Accept"))
+    local Started = os.clock()
+    while Accept and Accept.Parent and not (Accept.Visible and Accept.AbsoluteSize.Y > 5) and os.clock() - Started < 15 do task.wait(0.2) end
+    if not (Accept and Accept.Parent and Accept.Visible) then return false end
+    -- ปุ่มกับกรอบบทพูดมี tween ขยาย/เลื่อน (0.1-0.4 วิ) = รอตำแหน่งนิ่ง 0.25 วิ ก่อนคลิก
+    local Last, StillSince, Waited = nil, os.clock(), os.clock()
+    while os.clock() - Waited < 2 do
+        local Now = Accept.AbsolutePosition + Accept.AbsoluteSize
+        if Now ~= Last then Last, StillSince = Now, os.clock() end
+        if os.clock() - StillSince >= 0.25 then break end
+        task.wait(0.05)
+    end
+    local Fired = false
+    local Connections = {
+        Accept.Activated:Connect(function() Fired = true end),
+        Accept.MouseButton1Click:Connect(function() Fired = true end),
+    }
+    local Menu = Library.MileniumWindow
+    local Shown = LibraryMilenium and LibraryMilenium["items"] and LibraryMilenium["items"].Enabled
+    if Shown and Menu then pcall(Menu.toggle_menu, false) task.wait(0.3) end
+    local Hidden = Items.Uncover(Accept)
+    if #Hidden > 0 then task.wait(0.1) end
+    local UIS = game:GetService("UserInputService")
+    local TouchFirst = UIS.TouchEnabled and not UIS.MouseEnabled
+    -- วัดสด 2026-12-03: จุดคลิก VIM = AbsolutePosition + GuiInset เสมอ (IgnoreGuiInset true/false ก็ตาม)
+    local Tries = { { TouchFirst, true }, { not TouchFirst, true }, { TouchFirst, false } }
+    for _, Try in ipairs(Tries) do
+        if Fired or not (Accept.Parent and Accept.Visible) then break end
+        pcall(Items.PressAt, Items.ButtonPoint(Accept, Try[2]), Try[1])
+        local Waited = os.clock()
+        while not Fired and os.clock() - Waited < 0.5 do task.wait(0.05) end
+    end
+    for _, Connection in ipairs(Connections) do Connection:Disconnect() end
+    Items.Restore(Hidden)
     if Shown and Menu then task.delay(0.5, function() pcall(Menu.toggle_menu, true) end) end
-    return true
+    return Fired
 end
 Sea.ClickAccept = Items.ClickAccept
 
@@ -6116,44 +6772,33 @@ function Items.TalkPart(Part, Accept, Every)
     return { Stand = Part.Position }
 end
 
--- ของ -> มอนที่ดรอป (ทะเลนี้ = มีเควสฆ่ามอนตัวนั้น) เรียงโอกาสดรอปมากก่อน
-function Items.Sources(Item)
-    local Configs = Game.Require(Chest:FindFirstChild("Assets") and Chest.Assets:FindFirstChild("Modules")
-        and Chest.Assets.Modules:FindFirstChild("EntityLoot") and Chest.Assets.Modules.EntityLoot:FindFirstChild("LootConfigs"))
-    if not Configs then return { } end
-    local Here = { }
-    for _, Quest in ipairs(Game.QuestList()) do Here[Quest.Mob] = Quest end
-    local List = { }
-    for Mob, Drops in pairs(Configs) do
-        if Here[Mob] and type(Drops) == "table" then
-            for _, Drop in pairs(Drops) do
-                if type(Drop) == "table" and Drop.ItemName == Item then
-                    table.insert(List, { Mob = Mob, Chance = tonumber(Drop.Chance) or 0, Npc = Here[Mob].Npc })
-                end
-            end
-        end
-    end
-    table.sort(List, function(A, B) return A.Chance > B.Chance end)
-    return List
-end
-
 -- ฟาร์มของจนครบ Need ชิ้น (Log = ตัดต้นไม้) / ทะเลนี้ไม่มีแหล่ง = nil
 function Items.Gather(Item, Material, Need)
     local Have = Boss.MaterialCount(Material)
+    Items.Need(Item, Material, Have, Need)
     if Have >= Need then return nil end
     if Material == "Log" then
         Items.Say(Item, ("Chopping trees: Log %d/%d"):format(Have, Need))
         return Sea.ChopPlan()
     end
-    local Sources = Items.Sources(Material)
-    if #Sources == 0 then
-        Items.Say(Item, ("Need %s %d/%d (no source in this sea)"):format(Material, Have, Need))
-        return nil
+    -- every source (quest mobs of the best island, bosses up now, chests, crafting); no sea travel here: the item's
+    -- own Check keeps it in its sea (travelling for one material would bounce between seas)
+    return Items.Obtain(Item, Material, ("%s %d/%d"):format(Material, Have, Need), false)
+end
+
+-- farming the summon item / walking to the altar is not the quest kill: the quest's weapon (Electro V2 = Melee,
+-- ATK V2 = Sword) only for the boss itself (user 2026-12-06: Elite Skeleton for Dragon's Orb doesn't need Electro)
+function Items.ForSummon(Plan)
+    if type(Plan) == "table" then Plan.ForSummon = true end
+    return Plan
+end
+-- Finish = hit with the usual (stronger) weapon and swap to Weapon only for the last FinishAt of the boss's HP
+-- (user 2026-12-06: Electro V2 needn't use Electro the whole fight, swap when it is nearly dead)
+function Items.BossWeapon(Plan, Weapon, Finish)
+    if type(Plan) == "table" and not Plan.ForSummon then
+        if Finish then Plan.FinishWeapon = Weapon else Plan.Weapon = Weapon end
     end
-    local Set = { }
-    for _, Source in ipairs(Sources) do Set[Source.Mob] = true end
-    Items.Say(Item, ("Farming %s %d/%d"):format(Material, Have, Need))
-    return { Mobs = Set, Npc = Sources[1].Npc }
+    return Plan
 end
 
 -- ฆ่าบอส/มอนตามชื่อ (รอที่จุดเกิด) / บอสเรียก (Boss.Summons) = เรียกเองถ้ามีไอเทม ไม่มี = ฟาร์มไอเทมเรียก
@@ -6173,7 +6818,7 @@ function Items.Kill(Item, Name, Label)
     end
     local Info = Boss.Summons[Name]
     if Info then
-        if Boss.MaterialCount(Info.Material) < 1 then return Items.Gather(Item, Info.Material, 1) end
+        if Boss.MaterialCount(Info.Material) < 1 then return Items.ForSummon(Items.Gather(Item, Info.Material, 1)) end
         local Npc = Game.NpcPosition(Info.Npc)
         local Data = Game.QuestData(Info.Quest)
         if Npc and Data and os.clock() - (Boss.SummonAt[Name] or -1e9) > 60 then
@@ -6210,6 +6855,19 @@ function Items.Kill(Item, Name, Label)
             return { Mobs = { [Name] = true }, Wait = true }
         end
     end
+    -- any summonable boss (Boss.SummonFor: Dragon's Orb, Twilight's Orb, Candy < 200, Heart of Sea...) = farm + summon
+    -- instead of waiting for a natural spawn (user 2026-12-06: Electro V2 sat on "Waiting for Dragon")
+    if Boss.SummonFor and not Items.Summoning
+        and os.clock() >= (Boss.SummonSkip[Name] or 0) then
+        Items.Summoning = true
+        local Ok, Plan = pcall(Boss.SummonFor, Name)
+        Items.Summoning = nil
+        if not Ok then warn("[ValkyrieHub] Item summon: " .. tostring(Plan)) end
+        if Ok and Plan then
+            Items.Say(Item, (Label or Boss.Display(Name)) .. ": " .. tostring(Items.Said[Boss.SummonItem.Key] or "summoning"))
+            return Items.ForSummon(Plan)
+        end
+    end
     if Items.RareClockOf(Name) then Items.WantRare[Name] = os.clock() end
     local In = Items.BossIn(Name)
     Items.Say(Item, ("Waiting for %s%s"):format(Label or Boss.Display(Name), In and (" - spawns in " .. Items.TimeText(In)) or ""))
@@ -6217,11 +6875,13 @@ function Items.Kill(Item, Name, Label)
 end
 
 function Items.NeedBeli(Item, Amount)
+    Items.Need(Item, "Beli", Items.Stat("beli"), Amount)
     if Items.Stat("beli") >= Amount then return true end
     Items.Say(Item, ("Need $%s (have $%s)"):format(Game.Format(Amount), Game.Format(Items.Stat("beli"))))
     return false
 end
 function Items.NeedGem(Item, Amount)
+    Items.Need(Item, "Gems", Items.Stat("Gem"), Amount)
     if Items.Stat("Gem") >= Amount then return true end
     Items.Say(Item, ("Need %d Gems (have %d)"):format(Amount, Items.Stat("Gem")))
     return false
@@ -6276,9 +6936,13 @@ function Items.Step()
                         return nil
                     end
                 elseif Pass == 1 or Item.Finder then
+                    Item.Rows = { }
                     local Plan = Item.Step(Item, Pass == 2)
+                    -- swap style only when this item acts now (a waiting item must not flip styles with the next pick)
+                    if Plan and not Plan.Wait and Item.Style then Plan = Items.EquipStyle(Item, Item.Style) or Plan end
                     if Plan and not Plan.Wait then
                         Items.Announce(Item)
+                        Items.Current = Item
                         Items.WaitSince = nil
                         return Plan
                     end
@@ -6288,11 +6952,13 @@ function Items.Step()
         end
         if Waiting then
             Items.Announce(WaitItem)
+            Items.Current = WaitItem
             Items.WaitSince = Items.WaitSince or os.clock()
             return Waiting
         end
     end
     Items.Announce(First)
+    Items.Current = First
     -- ไม่มีแผนเลยแต่มีแหล่งในทะเลนี้ที่ยังไม่เกิด (Hydra / Sea King ยังไม่โผล่) = นับว่ารอ
     if Items.WaitAt and os.clock() - Items.WaitAt < 2 then
         Items.WaitSince = Items.WaitSince or os.clock()
@@ -6505,12 +7171,13 @@ for _, Each in ipairs({ { "DarkLeg", "Dark Leg" }, { "Cyborg", "Cyborg" }, { "Dr
     })
 end
 Items.Add({
-    Key = "DragonClawV2", Name = "Dragon Claw V2", Group = "Melee",
+    Key = "DragonClawV2", Name = "Dragon Claw V2", Group = "Melee", Style = "DragonClaw",
     Desc = "30 Dragon Scale -> beat Pondere 25 times -> $25M. Needs Human V2 and Dragon Claw equipped",
     Owned = function() return Items.Awake("DragonClaw") or (Items.Progress("DragonClawV2") or 0) >= 28 end,
     Check = function()
         if not Items.Awake("HumanV2") then return "Need Human V2 first" end
-        if Game.Stat("FightingStyle") ~= "DragonClaw" then return "Equip Dragon Claw first" end
+        local Equip = Items.Equipped("Melee", "DragonClaw")
+        if Equip then return Equip end
         return Items.InSea(2)
     end,
     Step = function(Item)
@@ -6534,6 +7201,8 @@ Items.Add({
 
 -- คุยจนกว่าสถานะจะเปลี่ยน (ใช้ซ้ำทุกสาย): ต้องมีของครบก่อนค่อยคุย
 function Items.Deliver(Item, Npc, Needs, Beli, Label)
+    for _, Need in ipairs(Needs or { }) do Items.Need(Item, Need[1], Boss.MaterialCount(Need[1]), Need[2]) end
+    if Beli then Items.Need(Item, "Beli", Items.Stat("beli"), Beli) end
     for _, Need in ipairs(Needs or { }) do
         local Plan = Items.Gather(Item, Need[1], Need[2])
         if Plan then return Plan end
@@ -6548,7 +7217,24 @@ Items.Display = { ["Phoenix Blade"] = "AethyaI Blade", DarkLeg = "Dark Leg", Dra
 function Items.Equipped(Kind, Name)
     local Stat = Kind == "Sword" and "SwordName" or "FightingStyle"
     if Game.Stat(Stat) == Name then return nil end
+    -- an owned style is equipped for free at its shop (ElectroShop Accept = $0, measured 2026-12-07): Items.Step
+    -- talks to it first (Items.EquipStyle). No shop in this sea (Cyborg in Third Sea) = every shop is in Second Sea
+    if Kind == "Melee" and Items.G("CheckBoughtClient", Name) then
+        local AllNPC = workspace:FindFirstChild("AllNPC")
+        if AllNPC and AllNPC:FindFirstChild(Name .. "Shop") then return nil end
+        local Away = Items.InSea(2)
+        if Away then return Away end
+    end
     return "Equip " .. (Items.Display[Name] or Name) .. " first"
+end
+
+-- Item.Style set + another style on = walk to that style's shop and Accept (re-equip, free) before the item's Step
+function Items.EquipStyle(Item, Style)
+    if Game.Stat("FightingStyle") == Style or not Items.G("CheckBoughtClient", Style) then return nil end
+    local AllNPC = workspace:FindFirstChild("AllNPC")
+    if not (AllNPC and AllNPC:FindFirstChild(Style .. "Shop")) then return nil end
+    Items.Say(Item, "Equipping " .. (Items.Display[Style] or Style) .. " at its shop")
+    return Items.Talk(Style .. "Shop", true, 6)
 end
 
 -- primary sword -> Name (EtcFunction EquipWeapon, same call as the Blacksmith upgrade); at most every 3s, no wait
@@ -6827,9 +7513,7 @@ Items.Add({
         local Stage = Items.Progress("ATKV2") or 0
         if Stage == 0 then return Items.Deliver(Item, "ATK Progression 1", nil, nil, "Starting at ATK Progression 1") end
         if Stage == 1 then
-            local Plan = Items.Kill(Item, "Prince Aria [Lv. 3700]", "Fiore boss with the sword")
-            if Plan then Plan.Weapon = "Sword" end
-            return Plan
+            return Items.BossWeapon(Items.Kill(Item, "Prince Aria [Lv. 3700]", "Fiore boss with the sword"), "Sword")
         end
         if Stage == 10 then
             return Items.Deliver(Item, "ATK Progression 5", { { "Hydra's Tail", 1 }, { "Sea King's Fin", 3 } }, 30000000, "Awakening at ATK Progression 5")
@@ -6841,7 +7525,7 @@ Items.Add({
 
 ---- Haki / Melee V2 ----
 Items.Add({
-    Key = "DarkLegV2", Name = "Dark Leg V2", Group = "Melee",
+    Key = "DarkLegV2", Name = "Dark Leg V2", Group = "Melee", Style = "DarkLeg",
     Desc = "Master Of Dark Leg teaches V2 for $30M. Needs Dark Leg equipped and LeePung beaten (Observation V2 chain)",
     Owned = function() return Items.Awake("DarkLeg") end,
     Check = function()
@@ -6851,7 +7535,7 @@ Items.Add({
     Step = function(Item) return Items.Deliver(Item, "Master Of Dark Leg", nil, 30000000, "Learning at Master Of Dark Leg") end,
 })
 Items.Add({
-    Key = "CyborgV2", Name = "Cyborg V2", Group = "Melee",
+    Key = "CyborgV2", Name = "Cyborg V2", Group = "Melee", Style = "Cyborg",
     Desc = "Larua (Iron Ingot 1500, Rusted Scrap 1500) -> Ferrum: beat Dragon -> Oculus (Iron Ingot 3000, Hydra's Tail 2, Lost Ruby 10, Sea King's Fin 3)",
     Owned = function() return (Items.Progress("CyborgV2") or 0) >= 4 end,
     Check = function()
@@ -6873,7 +7557,7 @@ Items.Add({
     end,
 })
 Items.Add({
-    Key = "WaterStyleV2", Name = "Water Style V2", Group = "Melee",
+    Key = "WaterStyleV2", Name = "Water Style V2", Group = "Melee", Style = "WaterStyle",
     Desc = "Salmorn (Fresh Fish 1500, Hydra's Tail 2) -> Sukioka: beat Ravthus -> Karamba $30M. Fish race with Fish V2",
     Owned = function() return (Items.Progress("WaterStyleV2") or 0) >= 4 end,
     Check = function()
@@ -6893,9 +7577,12 @@ Items.Add({
         return Items.Deliver(Item, "Karamba", nil, 30000000, "Unleashing at Karamba")
     end,
 })
+-- Electro V2 (guide itemlevel.net + user 2026-12-06): after the Carrots, beat Duke, Bean, Meji, Petra, Joey in that order
+-- with Electro (Electro level 5), then Dragon until level 10 (hub used to wait for Dragon from stage 1)
+Items.ElectroBosses = { "Duke [Lv. 2550]", "Bean [Lv. 2800]", "Meji [Lv. 2850]", "Petra [Lv. 2900]", "Joey [Lv. 3000]" }
 Items.Add({
-    Key = "ElectroV2", Name = "Electro V2", Group = "Melee",
-    Desc = "Carrot 300 -> beat Dragons -> Erast $25M. Needs Mink V2 and Electro equipped",
+    Key = "ElectroV2", Name = "Electro V2", Group = "Melee", Style = "Electro",
+    Desc = "Carrot 300 -> Duke, Bean, Meji, Petra, Joey with Electro -> Dragons -> Erast $25M. Needs Mink V2 and Electro equipped",
     Owned = function() return (Items.Progress("ElectroV2") or 0) >= 13 end,
     Check = function()
         if not Items.Awake("MinkV2") then return "Need Mink V2 first" end
@@ -6905,10 +7592,12 @@ Items.Add({
         local Stage = Items.Progress("ElectroV2")
         if not Stage then
             return Items.Deliver(Item, "Electro Progression 1", { { "Carrot", 300 } }, nil, "Starting at Electro Progression 1")
+        elseif Stage <= #Items.ElectroBosses then
+            local Name = Items.ElectroBosses[Stage]
+            return Items.BossWeapon(Items.Kill(Item, Name, ("%s with Electro %d/%d"):format(Boss.Display(Name), Stage,
+                #Items.ElectroBosses)), "Melee", true)
         elseif Stage < 11 then
-            local Plan = Items.Kill(Item, "Dragon [Lv. 5000]", ("Dragon %d/10"):format(Stage))
-            if Plan then Plan.Weapon = "Melee" end
-            return Plan
+            return Items.BossWeapon(Items.Kill(Item, "Dragon [Lv. 5000]", ("Dragon %d/10"):format(Stage)), "Melee", true)
         elseif Stage == 11 then
             return Items.Deliver(Item, "Electro Progression 1", nil, nil, "Talking to Electro Progression 1")
         end
@@ -6978,24 +7667,78 @@ Items.Add({
 -- ขั้น Kill = ล่าบอส / Collect M1_Hit / Skill_Hit / Damage = ฟาร์มด้วยหมัดนี้ / ที่เหลือ (Training, Lava, Trial ...) ทำเอง
 Items.V3Boss = { ["Depth King"] = "Depth King", ["Eldritch Crab"] = "ThirdSeaEldritch Crab", ["Dragon"] = "Dragon [Lv. 5000]",
     ["Abyssal Tyrant"] = "SeaDragon", ["Sea King"] = "SeaKing" }
+-- unlock cost = materials named in the step's Request text ("75 Shark's Fins <Img=..> and 5 Void Cores <Img=..>"):
+-- the real table is a server-only local in Unlock. Plural -> MaterialList key (Fins / Cores / Rubies)
+function Items.V3Cost(Step)
+    if Step.CostList then return Step.CostList end
+    local List, Materials = { }, Game.Module("MaterialList") or { }
+    local Request = Step.Dialogue and Step.Dialogue.Request
+    for _, Line in ipairs(type(Request) == "table" and Request or { }) do
+        for Count, Text in tostring(Line.Chat or ""):gmatch("([%d,]+) ([^<]-) <Img") do
+            Text = Text:gsub("^%s+", ""):gsub("%s+$", "")
+            local Key
+            for _, Try in ipairs({ Text, (Text:gsub("s$", "")), (Text:gsub("ies$", "y")), (Text:gsub("es$", "")) }) do
+                if Materials[Try] then Key = Try break end
+            end
+            if Key then table.insert(List, { Key, tonumber((Count:gsub(",", ""))) or 1 }) end
+        end
+    end
+    Step.CostList = List
+    return List
+end
+
 function Items.V3Step(Item, Chain, Style)
     local Etc = Game.Remote("Functions", "EtcFunction")
     local Chains = Game.Require(Chest.Assets.Modules:FindFirstChild("QuestChains"))
     if not (Etc and Chains and Chains[Chain]) then return nil end
     if os.clock() - (Item.AskedAt or -1e9) > 5 then
         Item.AskedAt = os.clock()
-        local Ok, Index = pcall(Etc.InvokeServer, Etc, "GetQuestDialogue", Chain)
+        local Ok, Index, Phase = pcall(Etc.InvokeServer, Etc, "GetQuestDialogue", Chain)
         Item.Index = Ok and tonumber(Index) or Item.Index
+        if Ok then Item.Phase = Phase end
     end
     local Step = Item.Index and Chains[Chain][Item.Index]
     if not Step then
         Items.Say(Item, "Talk to the " .. Style .. " V3 master once first")
         return nil
     end
-    if Step.Unlock then
+    Item.StepText = ("%d/%d"):format(Item.Index, #Chains[Chain])
+    if Step.Unlock and Item.Phase == "Request" then
+        for _, Cost in ipairs(Items.V3Cost(Step)) do Items.Need(Item, Cost[1], Items.Count(Cost[1]), Cost[2]) end
+    end
+    -- "Request" = step offered but not accepted: hits / kills don't count until its Accept (NextQuest, works from
+    -- anywhere). Measured 2026-12-06: Electro V3 step 2 farmed 1000 M1 in "Request" for nothing
+    if Step.Unlock and Item.Phase == "Request" then
+        -- materials first (Electro V3 step 3 kept "Unlocking" with 67/75 Shark's Fin, user 2026-12-06)
+        local Short
+        -- already in the dungeon for one of them = finish that run before farming anything else
+        if Items.InDungeon and Items.InDungeon() then
+            for _, Cost in ipairs(Items.V3Cost(Step)) do
+                local Have = Items.Count(Cost[1])
+                if Items.DungeonSea[Cost[1]] and Have < Cost[2] then
+                    local Plan = Items.DungeonPlan(Item, Cost[1], ("Step %d: %s %d/%d"):format(Item.Index, Cost[1], Have, Cost[2]))
+                    if Plan then return Plan end
+                end
+            end
+        end
+        for _, Cost in ipairs(Items.V3Cost(Step)) do
+            local Have = Items.Count(Cost[1])
+            if Have < Cost[2] then
+                local Plan = Items.Obtain(Item, Cost[1], ("Step %d: %s %d/%d"):format(Item.Index, Cost[1], Have, Cost[2]), true)
+                if Plan then return Plan end
+                Short = Short or ("Step %d: need %s %d/%d (%s)"):format(Item.Index, Cost[1], Have, Cost[2],
+                    tostring(Items.Said[Item.Key] or "not farmable here"))
+            end
+        end
+        if Short then
+            Items.Say(Item, Short)
+            return nil
+        end
+    end
+    if Step.Unlock or Item.Phase == "Request" then
         if os.clock() - (Item.PaidAt or -1e9) > 10 then
             Item.PaidAt, Item.AskedAt = os.clock(), nil
-            Items.Say(Item, ("Unlocking step %d"):format(Item.Index))
+            Items.Say(Item, ((Step.Unlock and "Unlocking step %d") or "Accepting step %d"):format(Item.Index))
             task.spawn(pcall, Etc.InvokeServer, Etc, "NextQuest", Chain)
         end
         return nil
@@ -7006,23 +7749,196 @@ function Items.V3Step(Item, Chain, Style)
             if Model then
                 local Plan = (Model == "SeaKing" or Model == "SeaDragon") and Items.HuntSea(Item, { [Model] = true }, "Beat " .. Name, "Melee")
                     or Items.Kill(Item, Model, Name)
-                if Plan then Plan.Weapon = "Melee" end
-                return Plan
+                return Items.BossWeapon(Plan, "Melee")
             end
         end
     end
     if Step.Collect and (Step.Collect.M1_Hit or Step.Collect.Skill_Hit or Step.Collect.Damage) then
         Items.Say(Item, ("Step %d: farming with %s"):format(Item.Index, Style))
         Game.WeaponKind, Game.WeaponKindUntil = "Melee", os.clock() + 3
+        -- user 2026-12-06: Electro V3 sat on "Step 2: farming with Electro" doing nothing (no plan = nobody farmed):
+        -- hit the mobs of our level (Auto Farm Level's pick) with the style
+        local _, Root = Game.Character()
+        local Want = Root and Farm.CurrentEntry(Root.Position)
+        if Want and type(Want.Mob) == "string" then
+            return { Mobs = { [Want.Mob] = true }, Npc = Want.Npc, Weapon = "Melee" }
+        end
         return nil
     end
-    Items.Say(Item, ("Step %d needs to be done by hand"):format(Item.Index))
+    -- "Defeat 5 different Rumble users" = bounty-style hunt in the First Sea, hop until enough (user 2026-12-07)
+    if Step.Collect and Step.Collect.Defeat then
+        local Plan = Items.V3Defeat(Item, Chain, Step)
+        if Plan ~= false then return Plan end
+    end
+    if Step.Collect and Step.Collect.LightningStrike then return Items.LegacyLightning(Item, Step) end
+    -- by hand (PvP, training, lava...): say what the game asks (its Progress / Request line) for the web
+    Items.Say(Item, ("Step %d by hand: %s"):format(Item.Index, Items.V3Task(Step, Item.Phase) or "see the V3 master"))
     return nil
+end
+
+-- Electro V3 "struck by lightning 10 times at Legacy Island" (only strikes on that island count, "don't dodge"):
+-- Legacy Island is an event island in workspace.Island ("Legacy IslandN") -> stand on its ground until the step moves on
+function Items.LegacyIsland()
+    local Folder = workspace:FindFirstChild("Island")
+    for _, Each in ipairs(Folder and Folder:GetChildren() or { }) do
+        if Each.Name:find("^Legacy Island") and Each:IsA("Model") then return Each end
+    end
+    return nil
+end
+function Items.LegacyLightning(Item, Step)
+    local Island = Items.LegacyIsland()
+    if not Island then
+        Items.Say(Item, ("Step %d: waiting for Legacy Island (lightning 10x)"):format(Item.Index))
+        return { Wait = true }
+    end
+    if not (Item.Ground and Item.GroundOf == Island) then
+        local Centre, Size = Island:GetBoundingBox()
+        local Params = RaycastParams.new()
+        Params.FilterType = Enum.RaycastFilterType.Include
+        Params.FilterDescendantsInstances = { Island }
+        local Top = Centre.Position + Vector3.new(0, Size.Y / 2 + 20, 0)
+        local Hit = workspace:Raycast(Top, Vector3.new(0, -Size.Y - 60, 0), Params)
+        Item.Ground, Item.GroundOf = Hit and Hit.Position or Centre.Position, Island
+    end
+    Items.Say(Item, ("Step %d: standing on Legacy Island for the lightning"):format(Item.Index))
+    return { Stand = Item.Ground, NoCombat = true }
+end
+
+-- the step's own task line from QuestChains Dialogue (Progress while doing it, else the last Request line), no rich text
+function Items.V3Task(Step, Phase)
+    local Dialogue = type(Step.Dialogue) == "table" and Step.Dialogue
+    if not Dialogue then return nil end
+    local Lines = Dialogue[Phase == "Request" and "Request" or "Progress"] or Dialogue.Progress or Dialogue.Request
+    if type(Lines) ~= "table" then return nil end
+    local Line = Lines[1] and (Phase == "Request" and Lines[#Lines] or Lines[1])
+    local Text = type(Line) == "table" and Line.Chat or Line
+    if type(Text) ~= "string" then return nil end
+    Text = Text:gsub("<[^>]->", ""):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    return Text ~= "" and Text or nil
+end
+-- players beaten for a "Defeat N different <fruit> users" step, kept across hops: Valkyrie Hub/KL_V3Defeat.json
+-- (the game sends no count to the client, so this is our own tally of kills we saw)
+Items.DefeatFile = "Valkyrie Hub/KL_V3Defeat.json"
+function Items.DefeatLog()
+    if Items.Defeats then return Items.Defeats end
+    Items.Defeats = { }
+    pcall(function()
+        if isfile and isfile(Items.DefeatFile) then
+            local Data = HttpService:JSONDecode(readfile(Items.DefeatFile))
+            if type(Data) == "table" then Items.Defeats = Data end
+        end
+    end)
+    return Items.Defeats
+end
+function Items.DefeatSave()
+    pcall(function() writefile(Items.DefeatFile, HttpService:JSONEncode(Items.DefeatLog())) end)
+end
+
+-- a fresh server = player data still streaming in (user 2026-12-07: hopped every ~11s before anything loaded):
+-- no hop verdict before 15s in the server and every player's PlayerStats.DFName / PVP there (gives up waiting at 40s)
+Items.LoadedAt = os.clock()
+function Items.PlayersPending()
+    local Age = os.clock() - Items.LoadedAt
+    if Age < 15 then return ("loading players %ds"):format(math.ceil(15 - Age)) end
+    if Age > 40 then return nil end
+    for _, Player in ipairs(Players:GetPlayers()) do
+        local Stats = Player ~= LocalPlayer and Player:FindFirstChild("PlayerStats")
+        if Player ~= LocalPlayer and not (Stats and Stats:FindFirstChild("DFName") and Stats:FindFirstChild("PVP")) then
+            return "waiting for " .. Player.Name .. "'s data"
+        end
+    end
+    return nil
+end
+
+-- First Sea, PvP on, hit players whose PlayerStats.DFName is the fruit (Rumble = "RumbleRumble"), never the same one twice;
+-- nobody left = hop (after combat ends). false = not a fruit-user step
+function Items.V3Defeat(Item, Chain, Step)
+    local Fruit = tostring(Items.V3Task(Step, "Progress") or ""):match("[Dd]efeat %d+ different (%a+) users")
+    if not Fruit then return false end
+    local Key, Need = Chain .. ":" .. Item.Index, tonumber(Step.Collect.Defeat) or 5
+    local Log = Items.DefeatLog()
+    Log[Key] = type(Log[Key]) == "table" and Log[Key] or { }
+    local Done = Log[Key]
+    Boss.ForceQueueAt = os.clock()
+    Items.Need(Item, Fruit .. " users", #Done, Need)
+    local Head = ("Step %d: %s users %d/%d"):format(Item.Index, Fruit, #Done, Need)
+    if #Done >= Need then
+        Items.Say(Item, Head .. " - waiting for the game to count it")
+        return nil
+    end
+    if Sea.Current() ~= 1 then
+        Item.Chase = nil
+        Items.Say(Item, Head .. " - traveling to First Sea")
+        Sea.Go(1, 60)
+        return { }
+    end
+    local _, Root = Game.Character()
+    if not Root then return { } end
+    Pvp.EnsureOn()
+    if Game.Stat("PVP") ~= true then
+        Items.Say(Item, Head .. " - turning PvP on")
+        return { }
+    end
+    local Want = Fruit .. Fruit
+    local Chase = Item.Chase
+    local Current = Chase and Chase.Player.Parent and Pvp.Info(Chase.Player, Root.Position)
+    if Chase and not Current then
+        Item.Chase = nil
+    elseif Current and (not Current.Alive or Current.Health <= 0) and Chase.Hit and Chase.Was then
+        if not table.find(Done, Current.Name) then table.insert(Done, Current.Name) end
+        Items.DefeatSave()
+        Library:Notify("Valkyrie Hub", ("%s V3: defeated %s (%d/%d)"):format(Item.Name, Current.Name, #Done, Need), 5)
+        Item.Chase = nil
+        return { }
+    elseif Current and (not Current.Alive or Current.Health <= 0 or not Current.Pvp or Current.InDungeon) then
+        Item.Chase = nil
+    elseif Current and os.clock() - Chase.Since > (tonumber(Config().BountyGiveUp) or 60) then
+        Pvp.Skip[Current.Name] = os.clock() + 900
+        Item.Chase = nil
+    end
+    if not Item.Chase then
+        local Me, C = Pvp.Me(), Pvp.Config()
+        C.MinLevel, C.LevelGap, C.MinBounty = 0, nil, 0
+        local List = { }
+        for _, Info in ipairs(Pvp.Others(Root.Position)) do
+            local Stats = Info.Player:FindFirstChild("PlayerStats")
+            local Df = Stats and Stats:FindFirstChild("DFName")
+            local Skipped = Pvp.Skip[Info.Name] and os.clock() < Pvp.Skip[Info.Name]
+            if Df and Df.Value == Want and Info.Health > 0 and not table.find(Done, Info.Name) and not Skipped and Pvp.Eligible(Info, Me, C) then
+                table.insert(List, Info)
+            end
+        end
+        local Pick = Pvp.Sort(List, "Nearest")[1]
+        if Pick then Item.Chase = { Player = Pick.Player, Since = os.clock() } end
+    end
+    if not Item.Chase then
+        local Pending = Items.PlayersPending()
+        if Pending then
+            Items.Say(Item, ("%s - %s"):format(Head, Pending))
+            return { }
+        end
+        local Combat = Pvp.CombatLeft()
+        if Combat > 0 then
+            Items.Say(Item, ("%s - no %s user here, hop after combat (%ds)"):format(Head, Fruit, math.ceil(Combat)))
+            return { }
+        end
+        Items.Say(Item, ("%s - no %s user with PvP here, hopping"):format(Head, Fruit))
+        if Boss.HopReady() then pcall(Boss.Hop, "No " .. Fruit .. " user here - hopping server", { Now = not Boss.AnyHopOn() }) end
+        return { }
+    end
+    local Info = Pvp.Info(Item.Chase.Player, Root.Position)
+    -- counts only a kill seen near us: alive with health when we got close, then dead (already-dead pick != kill)
+    if Info.Distance < 60 then
+        Item.Chase.Hit = true
+        if Info.Health > 0 then Item.Chase.Was = true end
+    end
+    Items.Say(Item, ("%s - hitting %s [Lv. %d] %d%%"):format(Head, Info.Name, Info.Level, math.floor(Info.Health * 100)))
+    return { Target = Info.Character, Weapon = "Melee" }
 end
 for _, Each in ipairs({ { "DarkLeg", "Dark Leg", "DarkLeg" }, { "Electro", "Electro", "Electro" }, { "Cyborg", "Cyborg", "Cyborg" }, { "DragonClaw", "Dragon Claw", "DragonClaw" } }) do
     local Chain, Name, Style = Each[1] .. "V3", Each[2], Each[3]
     Items.Add({
-        Key = Chain, Name = Name .. " V3", Group = "Melee",
+        Key = Chain, Name = Name .. " V3", Group = "Melee", Style = Style,
         Desc = "Pays each V3 step and does the boss / hit steps with " .. Name .. " (Third Sea masters). Training, lava and trial steps by hand",
         Owned = function() return Items.Awake(Style .. " V3") end,
         Check = function()
@@ -7179,16 +8095,31 @@ Items.Add({
     end,
 })
 
+-- first living mob whose name starts with Prefix ("Windclaw" -> "Windclaw [Lv. N]"), for mobs we have no level for
+function Items.FindLike(Prefix)
+    for _, Each in ipairs(workspace:FindFirstChild("Monster") and workspace.Monster:GetDescendants() or { }) do
+        if Each:IsA("Model") and Each.Name:sub(1, #Prefix) == Prefix then
+            local Humanoid = Each:FindFirstChildOfClass("Humanoid")
+            if Humanoid and Humanoid.Health > 0 then return Each.Name end
+        end
+    end
+    return nil
+end
+Items.StrikerBosses = { "Fugitive [Lv. 4050]", "The deep one [Lv. 4200]", "Fishman King's Guard [Lv. 4250]", "Lord of Saber [Lv. 8500]" }
 Items.Add({
     Key = "Striker", Name = "Striker", Group = "Melee", Source = "Quest",
-    Desc = "Tiki Taka: Bomb Fruit, fish (Pebblefish 10, Lunafin 10, Solray 5, Longtooth 2, Sapphire Razer 1), then $20,202,020 + 20 gems",
+    Desc = "Tiki Taka: beat Fugitive, The deep one, Fishman King's Guard, Lord of Saber, then Bomb Fruit, fish (Pebblefish 10, Lunafin 10, Solray 5, Longtooth 2, Sapphire Razer 1), then $20,202,020 + 20 gems",
     Owned = function() return Items.Awake("Striker") or (Items.Progress("Striker") or 0) >= 8 end,
     Check = function() return Items.InSea(3) end,
     Step = function(Item)
         local Progress = Items.Progress("Striker")
         if not Progress or Progress == 0 then return Items.QuestTalk(Item, "Tiki Taka", "Striker", 1, "Starting Striker") end
+        -- progress 1-4 = the guideline's bosses in order (SwordList.Striker.Guideline, read live 2026-12-08), not the fruit
         if Progress < 5 then
-            -- ขั้น 2-4 = หาผลระเบิด: เอา Bomb Fruit ออกจากคลังแล้วถือไปให้
+            local Name = Items.StrikerBosses[Progress]
+            return Items.Kill(Item, Name, ("%s (Striker %d/4)"):format(Boss.Display(Name), Progress))
+        end
+        if Progress == 5 then
             if not (LocalPlayer.Backpack:FindFirstChild("BombFruit") or (LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("BombFruit"))) then
                 local Ok, Store = pcall(function() return HttpService:JSONDecode(Game.Stat("FruitStore")) end)
                 if not (Ok and (tonumber(Store.BombFruit) or 0) > 0) then Items.Say(Item, "Need a Bomb Fruit in your fruit storage") return nil end
@@ -7201,12 +8132,15 @@ Items.Add({
         end
         if Progress == 6 then
             local Needs = { { "Pebblefish", 10 }, { "Lunafin", 10 }, { "Solray", 5 }, { "Longtooth", 2 }, { "Sapphire Razer", 1 } }
+            for _, Need in ipairs(Needs) do Items.Need(Item, Need[1], Items.Count(Need[1]), Need[2]) end
             for _, Need in ipairs(Needs) do
                 if Items.Count(Need[1]) < Need[2] then
-                    Items.Say(Item, ("Fishing for %s %d/%d (turn on Auto Fishing)"):format(Need[1], Items.Count(Need[1]), Need[2]))
-                    return nil
+                    local Plan = Items.FishStep and Items.FishStep(Item)
+                    Items.Say(Item, ("Fishing for %s %d/%d - %s"):format(Need[1], Items.Count(Need[1]), Need[2], tostring(Items.Said[Item.Key] or "")))
+                    return Plan
                 end
             end
+            if Items.FishDone then Items.FishDone() end
             if not Items.QuestPay(Item, 0, 0, NeedTable(Needs)) then return nil end
             return Items.QuestTalk(Item, "Tiki Taka", "Striker", 6, "Handing in the fish")
         end
@@ -7228,8 +8162,23 @@ Items.Add({
     end,
     Step = function(Item)
         local Progress = Items.Progress("Gale Fist Quest")
+        -- Gale Island is not in every server ("sail through the open sea") = wait, Item Hop moves on
+        local AllNPC = workspace:FindFirstChild("AllNPC")
+        local Thalric = AllNPC and AllNPC:FindFirstChild("Thalric")
+        if not Thalric then
+            Items.Say(Item, "Gale Island is not in this server (turn on Item Hop)")
+            return { Wait = true }
+        end
         if not Progress or Progress == 0 then return Items.QuestTalk(Item, "Thalric", "Gale Fist Quest", 1, "Starting the Trial of the Wind") end
-        if Progress < 80 then Items.Say(Item, ("Trial of the Wind %d%% - finish it on Gale Island"):format(math.floor(Progress / 80 * 100))) return nil end
+        -- Trial of the Wind (SwordList Guideline): Windclaw to 37.5 % (30/80), Gravestorm to 75 % (60), Vaelyric Edge to 100 %
+        if Progress < 80 then
+            local Prefix = Progress < 30 and "Windclaw" or Progress < 60 and "Gravestorm" or "Vaelyric Edge"
+            local Label = ("Trial of the Wind %d%%: %s"):format(math.floor(Progress / 80 * 100), Prefix)
+            local Name = Items.FindLike(Prefix)
+            if Name then return Items.Kill(Item, Name, Label) end
+            Items.Say(Item, Label .. " (waiting for it on Gale Island)")
+            return { Stand = Thalric.Position + Vector3.new(0, 0, 5) }
+        end
         if not Items.QuestPay(Item, 48500000, 250) then return nil end
         return Items.QuestTalk(Item, "Thalric", "Gale Fist Quest", 81, "Buying Gale Fist")
     end,
@@ -7237,7 +8186,7 @@ Items.Add({
 
 Items.Add({
     Key = "JusticeFist", Name = "Justice Fist", Group = "Melee", Source = "Quest",
-    Desc = "JusticeFistNPC: beat the Abyssal Tyrant 3 times, 5 Orbs of Justice (Easy dungeon guardians), the trial, then $49,000,000",
+    Desc = "JusticeFistNPC: beat the Abyssal Tyrant 3 times, 5 Orbs of Justice (runs the Easy dungeon), the Fragment of Juste, then $49,000,000",
     Owned = function() return Items.Awake("Justice Fist") end,
     Check = function() return Items.InSea(3) end,
     Step = function(Item)
@@ -7246,9 +8195,21 @@ Items.Add({
             return Items.HuntSea(Item, { SeaDragon = true }, ("Beat the Abyssal Tyrant (%d/3)"):format(Progress))
         end
         if Progress == 3 then return Items.QuestTalk(Item, "JusticeFistNPC", "Justice Fist", 3, "Taking the Orbs of Justice task") end
-        if Progress < 9 then Items.Say(Item, ("Orbs of Justice %d/5 - Easy dungeon final floor guardians"):format(Progress - 4)) return nil end
+        -- orbs drop from the Easy dungeon's Magma / Dark Warden (SwordList Guideline tip) -> run it
+        if Progress < 9 then return Items.DungeonRun(Item, 3, "Easy", ("Orbs of Justice %d/5"):format(Progress - 4)) end
         if Progress == 9 then return Items.QuestTalk(Item, "JusticeFistNPC", "Justice Fist", 9, "Starting the final trial") end
-        if Progress == 10 then Items.Say(Item, "Beat the fragment of Juste (final trial)") return nil end
+        if Progress == 10 then
+            local Plan = Items.Kill(Item, "Fragment of Juste [Lv. 10000]", "Fragment of Juste (final trial)")
+            if Plan and not Plan.Wait then return Plan end
+            -- workspace.Island["Fragment of Juste [Lv. 10000]"] = the part it spawns on (measured 2026-12-08)
+            local Island = workspace:FindFirstChild("Island")
+            local Spot = Island and Island:FindFirstChild("Fragment of Juste [Lv. 10000]")
+            if Spot and Spot:IsA("BasePart") then
+                Items.Say(Item, "Waiting for the Fragment of Juste at its spot")
+                return { Stand = Spot.Position + Vector3.new(0, 6, 0) }
+            end
+            return Plan
+        end
         if not Items.QuestPay(Item, 49000000) then return nil end
         return Items.QuestTalk(Item, "JusticeFistNPC", "Justice Fist", 11, "Buying Justice Fist")
     end,
@@ -7327,7 +8288,7 @@ Items.RaceV3 = {
 Items.Add({
     Key = "RaceV3", Name = "Race V3", Group = "Race", Source = "Quest",
     Desc = "Thalric on Gale Island (Lv. 4500, race V2 first): starts your race's V3 and claims it at the end",
-    Owned = function() return Items.G("IsRaceV3Client") and true or false end,
+    Owned = function() return Items.Flag("IsRaceV3Client") and true or false end,
     Check = function()
         if Game.Level() < 4500 then return "Need Lv. 4500" end
         if not Items.RaceV3[Items.Race() or ""] then return "No V3 for this race" end
@@ -7397,7 +8358,8 @@ Items.Add({
 Items.SourceSea = {
     ["King Samurai [Lv. 3500]"] = 2, ["Expert Swordman [Lv. 3000]"] = 2, ["Ms. Mother [Lv. 7500]"] = 2, ["Dragon [Lv. 5000]"] = 2,
     ["Serpent_FirstSea"] = 1, ["Serpent_SecondSea"] = 2, ["Serpent_ThirdSea"] = 3,
-    ["SeaDragon"] = 2, ["FuryTentacle"] = 2, ["Sea King"] = 2, ["Skull King_SecondSea"] = 2,
+    -- Abyssal Tyrant / Chaos Kraken = Third Sea events (ThirdSeaMonsterSpawnText, wiki), not Second Sea
+    ["SeaDragon"] = 3, ["FuryTentacle"] = 3, ["Sea King"] = 2, ["Skull King_SecondSea"] = 2,
     ["Monster [Lv. 2500]"] = 1,
     ["ThirdSeaDragon"] = 3, ["Eldritch Crab"] = 3,
     -- Third Sea (วัดสด 2026-11-15): บอสโลก + หีบ Depth King ระดับ T1..T5 (True Muramasa 1/2/3/7.5/15%)
@@ -7550,31 +8512,93 @@ function Items.Travel(Item, Index)
 end
 
 -- ของ 1 ชิ้นจากดรอป: แหล่งในทะเลนี้ก่อน / Travel = ไม่มีในทะเลนี้ย้ายไปทะเลที่มี (คืน Far = ทะเลที่ต้องไป)
-function Items.Obtain(Item, Name, Label, Travel)
-    local Here, Far, Waiting, Local = Sea.Current(), nil, nil, nil
-    local Sources = Items.AllSources(Name)
+-- every quest mob of this sea that drops the item, grouped by quest NPC (= one island); best = highest total chance.
+-- user 2026-12-07 "check every source, don't farm one spot": Shark's Fin used to farm Ripcurrent Raider alone while
+-- Ocean Gladiator / Tidal Warrior on the same island drop it at 20% too
+function Items.MobGroup(Sources)
+    local ByMob, Groups, Best = { }, { }, nil
+    for _, Quest in ipairs(Game.QuestList()) do
+        if type(Quest.Mob) == "string" then ByMob[Quest.Mob] = Quest end
+    end
     for _, Source in ipairs(Sources) do
+        local Quest = ByMob[Source.Mob]
+        if Quest then
+            local Key = Quest.Npc or Source.Mob
+            local Group = Groups[Key]
+            if not Group then
+                Group = { Mobs = { }, Names = { }, Npc = Quest.Npc, Total = 0 }
+                Groups[Key] = Group
+            end
+            if not Group.Mobs[Source.Mob] then
+                Group.Mobs[Source.Mob] = true
+                Group.Total = Group.Total + Source.Chance
+                table.insert(Group.Names, ("%s %s%%"):format(Items.SourceLabel(Source.Mob), tostring(Source.Chance)))
+            end
+        end
+    end
+    for _, Group in pairs(Groups) do
+        if not Best or Group.Total > Best.Total then Best = Group end
+    end
+    return Best
+end
+
+function Items.Obtain(Item, Name, Label, Travel)
+    local Here, Far, Waiting, Local, Ahead, Roam = Sea.Current(), nil, nil, nil, nil, nil
+    local Sources = Items.AllSources(Name)
+    local Group = Items.MobGroup(Sources)
+    for _, Source in ipairs(Sources) do
+        -- quest mobs here = all droppers of the best island at once (first one reached in chance order stands for them)
+        if Group and Group.Mobs[Source.Mob] then
+            Items.Say(Item, ("%s: %s"):format(Label, table.concat(Group.Names, ", ")))
+            return { Mobs = Group.Mobs, Npc = Group.Npc }
+        end
         -- บอสที่อยู่ในเซิร์ฟนี้ตอนนี้ = ตีได้เลย แม้ตารางทะเลจะบอกทะเลอื่น (Chaos Kraken / Abyssal Tyrant มีทั้งทะเล 2 และ 3)
         if Source.Sea == Here or Items.Present(Source.Mob) then
             local Text = ("%s: %s (%s%%)"):format(Label, Items.SourceLabel(Source.Mob), tostring(Source.Chance))
             local Plan = Items.FromSource(Item, Source, Text)
             if Plan and not Plan.Wait then return Plan end
             Waiting, Local = Waiting or Plan, Local or Source
+            if Plan then
+                Ahead = Ahead or { }
+                table.insert(Ahead, ("%s %s%%"):format(Items.SourceLabel(Source.Mob), tostring(Source.Chance)))
+                if Plan.Mobs and not (Plan.Stand or Plan.Target or Plan.Find) then
+                    Roam = Roam or { }
+                    for Mob in pairs(Plan.Mobs) do Roam[Mob] = true end
+                end
+            end
         elseif Source.Sea and not Far then
             Far = Source.Sea
         end
     end
-    if Waiting then return Waiting end
-    if #Sources == 0 then
-        local Data = (Game.Module("MaterialList") or { })[Name]
-        local Recipe = type(Data) == "table" and Data.CraftList
-        if type(Recipe) == "table" and Recipe.CraftWith and Name ~= Items.Crafting then
-            Items.Crafting = Name
-            local Ok, Plan = pcall(Items.Craft, Item, Name, Recipe, "Material", Travel)
-            Items.Crafting = nil
-            if Ok and Plan then return Plan end
-            if Ok then Items.Say(Item, ("%s: craft at %s (not in this sea)"):format(Label, Recipe.CraftWith)) return nil end
+    -- no drop source can be farmed right now (boss not up / other sea) = try crafting it before waiting or travelling
+    local Data = (Game.Module("MaterialList") or { })[Name]
+    local Recipe = type(Data) == "table" and Data.CraftList
+    if type(Recipe) == "table" and Recipe.CraftWith and Name ~= Items.Crafting then
+        Items.Crafting = Name
+        local Ok, Plan = pcall(Items.Craft, Item, Name, Recipe, "Material", Travel and #Sources == 0)
+        Items.Crafting = nil
+        if Ok and Plan then return Plan end
+        if Ok and #Sources == 0 then Items.Say(Item, ("%s: craft at %s (not in this sea)"):format(Label, Recipe.CraftWith)) return nil end
+    end
+    if Waiting then
+        -- every source we wait on here, not only the first (whichever spawns first gets fought)
+        if Ahead and #Ahead > 1 then Items.Say(Item, ("%s: waiting for %s"):format(Label, table.concat(Ahead, ", "))) end
+        -- user 2026-12-07: several bosses drop it = after a kill, warp round all their spawns (Game.Spawns, the same
+        -- points Auto Farm uses) instead of parking at the first one; bosses only spawn near a player, and
+        -- Farm.Chase -> Farm.RotateSpot visits each spawn for Farm.SpotWait seconds, longest-unseen first
+        if Roam and next(Roam, next(Roam)) and Waiting.Mobs and not (Waiting.Stand or Waiting.Target or Waiting.Find) then
+            local Merged = { }
+            for Key, Value in pairs(Waiting) do Merged[Key] = Value end
+            Merged.Mobs = Roam
+            return Merged
         end
+        return Waiting
+    end
+    -- dungeon-only materials (Fragment / Obsidian / Void Core) = run that sea's dungeon (user 2026-12-06)
+    local DungeonSea = #Sources == 0 and Items.DungeonSea[Name]
+    if DungeonSea and Items.DungeonPlan and (Travel or DungeonSea == Here) then
+        local Plan = Items.DungeonPlan(Item, Name, Label)
+        if Plan then return Plan end
     end
     if Travel and Far then return Items.Travel(Item, Far) end
     if Local then
@@ -7589,6 +8613,9 @@ function Items.Obtain(Item, Name, Label, Travel)
     end
     return nil
 end
+
+-- MaterialList InfoTH: Fragment = ดันเจี้ยนโลกหนึ่ง / Obsidian = โลกสอง / Void Core = โลกสาม
+Items.DungeonSea = { Fragment = 1, Obsidian = 2, ["Void Core"] = 3 }
 
 function Items.Count(Name)
     local Count = Boss.MaterialCount(Name)
@@ -7609,6 +8636,7 @@ function Items.Craft(Item, Name, Recipe, Kind, Travel)
     local Materials = { }
     for Material in pairs(Recipe.MaterialNeed or { }) do table.insert(Materials, Material) end
     table.sort(Materials)
+    for _, Material in ipairs(Materials) do Items.Need(Item, Material, Items.Count(Material), Recipe.MaterialNeed[Material]) end
     local Missing = false
     for _, Material in ipairs(Materials) do
         local Need = Recipe.MaterialNeed[Material]
@@ -7779,21 +8807,39 @@ end
 -- จำนวนเคลียร์ต่อทะเล = MainGui ProfilePage 1stDungeon/2ndDungeon/3rdDungeon.DataText (ข้อมูลเกม)
 -- Race V3 = SkillAction:InvokeServer("RC") (MobileMove.LocalScript ActivateRaceV3, คูลดาวน์ 60 วิ, มีเมื่อ _G.IsRaceV3Client)
 local Dungeon = {
-    Clears = 0, Runs = 0, Deaths = 0, Retreats = 0, RestHp = 0.9, RestMax = 150, RestMinLeft = 300, SafeMax = 180,
+    Clears = 0, Runs = 0, Deaths = 0, Retreats = 0, RestMax = 40, HitWindow = 45, LowMin = 0.15, LowMax = 0.45, HurryPerFloor = 150, RestMinLeft = 300, SafeMax = 180,
     Names = { "Forgotten Prison", "Lavahold Prison", "The Warden's Domain" },
     Difficulties = { "Easy", "Normal", "Hard" },
     Rooms = { Easy = "The Warden's Domain", Normal = "Thunder Ruins", Hard = "Crustacean Cataclysm" },
     ProfileRows = { "1stDungeon", "2ndDungeon", "3rdDungeon" },
-    BusyHopLeft = 120, RaceCooldown = 60,
+    BusyHopLeft = 120, RaceCooldown = 60, KiteRadius = 300, KiteHeight = 0, AboveMob = 20, AboveBoss = 35, SpinMob = { Radius = 20, Speed = 4, TiltRate = 0.37, TiltMax = math.rad(75) }, SpinBoss = { Radius = 32, Speed = 3, TiltRate = 0.37, TiltMax = math.rad(75) }, SideDistance = 30, KenEngage = 3, BigHit = 0.04, TradeMinDealt = 0.05, FinishMargin = 0.05,
+    DodgeFor = 3, DodgeQuiet = 1.5, FightMin = 3, CriticalHp = 0.2, CriticalResume = 0.35,
 }
 
+-- user 2026-12-07: no Safe Mode sliders, thresholds are automatic. Measured with the old fixed 65% / 90%: 43 retreats
+-- and up to 150 s rests per run, floor 4 alone took 394 s, the 15 min timer ran out on floor 5.
+-- Low = twice the biggest single hit of the last 45 s (one more such hit must not kill us), 15-45%; the time left
+-- per remaining floor under HurryPerFloor = fight harder (only one big hit of margin).
+function Dungeon.BiggestHit()
+    local Best, Now = 0, os.clock()
+    for _, Hit in ipairs(Dungeon.HitLog or { }) do
+        if Now - Hit[1] <= Dungeon.HitWindow then Best = math.max(Best, Hit[2]) end
+    end
+    return Best
+end
+function Dungeon.Hurry()
+    local Left = Dungeon.TimeLeft()
+    local Floor = math.clamp(tonumber(ReplicatedStorage:GetAttribute("DungeonFloor")) or 1, 1, 5)
+    return Left ~= nil and Left / (6 - Floor) < Dungeon.HurryPerFloor
+end
 function Dungeon.LowHp()
-    return math.clamp(tonumber(Config().DungeonLowHp) or 65, 5, 95) / 100
+    local Hit = Dungeon.BiggestHit()
+    if Hit <= 0 then return Dungeon.LowMin end
+    if Dungeon.Hurry() then return math.clamp(Hit * 1.2, 0.08, Dungeon.LowMax) end
+    return math.clamp(Hit * 2 + 0.05, Dungeon.LowMin, Dungeon.LowMax)
 end
 function Dungeon.ResumeHp()
-    local Low = Dungeon.LowHp()
-    if Config().DungeonResumeOn == false then return math.min(Low + 0.05, 1) end
-    return math.max(math.clamp(tonumber(Config().DungeonResume) or 90, 10, 100) / 100, Low + 0.01)
+    return math.min(Dungeon.LowHp() + 0.3, 0.75)
 end
 
 -- จำนวนเคลียร์ของบัญชีต่อทะเล (หน้าโปรไฟล์ของเกม)
@@ -7889,11 +8935,34 @@ function Dungeon.TimeLeft()
 end
 
 function Dungeon.Ready(Character, Humanoid)
-    if Humanoid.Health / math.max(Humanoid.MaxHealth, 1) < Dungeon.RestHp then return false end
-    return true
+    if Dungeon.Hurry() then return true end
+    return Humanoid.Health / math.max(Humanoid.MaxHealth, 1) >= Dungeon.ResumeHp()
 end
 
 -- Plan.Find ของ Farm (ทุก 0.2 วิ): nil = ค้างตำแหน่ง (พัก / ห้องว่าง)
+-- trade on the current boss while fighting: boss HP fraction dealt per own HP fraction lost (Dungeon.Trade)
+function Dungeon.TrackTrade(Target, Humanoid)
+    local Mob = Target and Target:FindFirstChildOfClass("Humanoid")
+    local T = Dungeon.Trade
+    if not (Mob and Humanoid and Target:GetAttribute("Boss") ~= nil) then return end
+    if not T or T.Model ~= Target then
+        T = { Model = Target, Dealt = 0, Lost = 0 }
+        Dungeon.Trade = T
+    end
+    local BossNow, MeNow = Mob.Health / math.max(Mob.MaxHealth, 1), Humanoid.Health / math.max(Humanoid.MaxHealth, 1)
+    if not Dungeon.Safing and T.Boss and T.Me then
+        T.Dealt = T.Dealt + math.max(T.Boss - BossNow, 0)
+        T.Lost = T.Lost + math.max(T.Me - MeNow, 0)
+    end
+    T.Boss, T.Me = BossNow, MeNow
+end
+function Dungeon.CanFinish(Target, Ratio)
+    local T = Dungeon.Trade
+    if not (T and T.Model == Target and T.Boss and T.Dealt >= Dungeon.TradeMinDealt) then return false end
+    local Need = T.Boss * math.max(T.Lost, 0.01) / T.Dealt
+    return Need <= Ratio - Dungeon.FinishMargin
+end
+
 function Dungeon.Find(From)
     local Target, Count = Dungeon.Target(From)
     local Floor = ReplicatedStorage:GetAttribute("DungeonFloor")
@@ -7903,54 +8972,63 @@ function Dungeon.Find(From)
     end
     local Character = LocalPlayer.Character
     local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+    pcall(Dungeon.TrackTrade, Target, Humanoid)
     if Config().DungeonSafeMode and Humanoid and Humanoid.Health > 0 then
         local Ratio = Humanoid.Health / math.max(Humanoid.MaxHealth, 1)
         if Dungeon.SafeFloor ~= Floor then Dungeon.SafeFloor, Dungeon.SafeBlockedUntil = Floor, nil end
-        -- ถอยแล้วยังโดนตีต่อ (วัดสด 2026-11-16: floor 5 Pirate Gunner ยิงถึง 9.3k studs / floor 4 Firelord หยุดตี)
-        -- = ถอยไร้ผล ยืนเฉยรอตาย -> กลับไปตีต่อ (Auto Dodge เปิด Ken ตอนเลือดต่ำ) ไม่ถอยซ้ำ 45 วิ / จนขึ้นชั้นใหม่
-        local HitsAway = 0
-        for _, At in ipairs(Dungeon.Safing and Dungeon.HitTimes or { }) do
-            if At > Dungeon.SafeSince + 3 then HitsAway = HitsAway + 1 end
-        end
-        if Dungeon.Safing and HitsAway >= 3 then
-            Dungeon.Safing, Dungeon.SafeSince, Dungeon.SafePosition = false, nil, nil
-            if Farm.Plan then Farm.Plan.SafePosition = nil end
-            Farm.HoldAt = nil
-            Dungeon.SafeBlockedUntil = os.clock() + 45
-        end
         -- ถอยอยู่ + เลือดถึงเกณฑ์กลับ = กลับไปสู้ (เดิมเช็คแค่ตอนไม่ได้ถอย = ไม่เคยกลับ ค้างจนครบ SafeMax)
-        if Dungeon.Safing and Ratio >= Dungeon.ResumeHp() then
-            Dungeon.Safing, Dungeon.SafeSince, Dungeon.SafePosition = false, nil, nil
-            if Farm.Plan then Farm.Plan.SafePosition = nil end
-            Farm.HoldAt = nil
+        -- user 2026-12-06: don't dodge the whole time, hit whenever possible = short dodge (DodgeFor) then back to the
+        -- fight once nothing hit us for DodgeQuiet s; only under CriticalHp wait for CriticalResume. Measured before:
+        -- 60 s regen to 90% per 6 s of fighting = boss 3%/cycle, dungeon timer ran out
+        local Now = os.clock()
+        local Quiet = Now - (Dungeon.BigHitAt or -1e9) >= Dungeon.DodgeQuiet
+        local Critical = Ratio < Dungeon.CriticalHp or (Dungeon.Critical and Ratio < Dungeon.CriticalResume)
+        if Dungeon.Safing then Dungeon.Critical = Critical end
+        -- quick return into a boss only with Ken charges to soak its big hits (Dungeon.KenEngage)
+        local KenOpen, Charges = Dodge.KenState()
+        local IsBoss = Target and Target:GetAttribute("Boss") ~= nil
+        local KenReady = not IsBoss or (Charges or 8) >= Dungeon.KenEngage
+        local Commit = Dungeon.CanFinish(Target, Ratio)
+        if Dungeon.Safing and (Ratio >= Dungeon.ResumeHp() or Commit
+            or (not Critical and Quiet and KenReady and Now - (Dungeon.SafeSince or Now) >= Dungeon.DodgeFor)) then
+            -- open Ken BEFORE going back in (died 2026-12-06: 8 charges saved, Ken still closed, 19% hit on arrival)
+            if IsBoss and KenOpen == false and (Charges or 0) > 0 and Now - (Dungeon.KenWaitSince or Now) < 2 then
+                Dungeon.KenWaitSince = Dungeon.KenWaitSince or Now
+                Dodge.KenWarn(3)
+                pcall(Dodge.KenStep)
+            else
+                Dungeon.Safing, Dungeon.SafeSince, Dungeon.SafePosition, Dungeon.Critical = false, nil, nil, nil
+                Dungeon.FightSince, Dungeon.KenWaitSince = Now, nil
+                if Farm.Plan then Farm.Plan.SafePosition = nil end
+                Farm.HoldAt = nil
+            end
         end
-        -- เลือดต่ำ: Race V3 พร้อม = ปลุกแล้วสู้ต่อ / ไม่มี = ถอย
-        local Low = not Dungeon.Safing and Ratio <= Dungeon.LowHp() and os.clock() >= (Dungeon.SafeBlockedUntil or 0)
+        -- เลือดต่ำ + เพิ่งโดนตี (หลังตีไปแล้วอย่างน้อย FightMin วิ): Race V3 พร้อม = ปลุกแล้วสู้ต่อ / ไม่มี = หลบสั้นๆ
+        local Low = not Dungeon.Safing and Ratio <= Dungeon.LowHp() and Now >= (Dungeon.SafeBlockedUntil or 0)
+            and (Ratio < Dungeon.CriticalHp or (Now - (Dungeon.FightSince or -1e9) >= Dungeon.FightMin
+                and Now - (Dungeon.HitAt or -1e9) < 0.6))
         if Low and Dungeon.UseRaceV3() then Low = false end
+        -- enough HP left to finish this boss at the trade measured so far = no retreat (healing barely works vs
+        -- Magma Warden: 149 s on the ring = +0.1%/s net)
+        if Low and Commit then Low = false end
         if Dungeon.Safing or Low then
             local StartingSafe = not Dungeon.Safing
             if StartingSafe then Dungeon.Retreats = Dungeon.Retreats + 1 end
             Dungeon.Safing = true
             Dungeon.SafeSince = Dungeon.SafeSince or os.clock()
             local _, Root = Game.Character()
-            if StartingSafe and Root then
-                local Direction = Target and Game.MobRoot(Target)
-                -- Dungeon bosses can hit from 2,700+ studs; retreat well above their range.
-                local Offset = Vector3.new(0, 4800, 0)
-                if Direction then
-                    local Delta = Root.Position - Direction.Position
-                    Delta = Vector3.new(Delta.X, 0, Delta.Z)
-                    if Delta.Magnitude <= 1 then
-                        local Right = Direction.CFrame.RightVector
-                        Delta = Vector3.new(Right.X, 0, Right.Z)
-                    end
-                    if Delta.Magnitude <= 1 then Delta = Vector3.new(1, 0, 0) end
-                    Offset += Delta.Unit * 8000
-                end
-                Dungeon.SafePosition = Root.Position + Offset
+            -- user 2026-12-06: running far is useless (Bomb Warden / Gunner still hit at 9k studs, died twice on floor 2
+            -- Third Sea) = keep moving around the fight instead: Farm.Move circles SafePosition (Plan.Kite) every frame
+            -- ring centre follows the mob we fight (Spectrum: ring ~300 around the mobs, level with them)
+            local Around = Target and Game.MobRoot(Target)
+            if Around then
+                Dungeon.SafePosition = Around.Position + Vector3.new(0, Dungeon.KiteHeight, 0)
+            elseif StartingSafe and Root then
+                Dungeon.SafePosition = Root.Position
             end
-            if Farm.Plan then Farm.Plan.SafePosition = Dungeon.SafePosition end
+            if Farm.Plan then Farm.Plan.SafePosition, Farm.Plan.Kite = Dungeon.SafePosition, Dungeon.KiteRadius end
             Dungeon.Resting = false
+            Dodge.Ken.Save = Dungeon.KenWaitSince == nil
             if os.clock() - Dungeon.SafeSince >= Dungeon.SafeMax then
                 local Set = Library.SetFlags and Library.SetFlags["KLAutoDungeon"]
                 if Set then pcall(Set, false) end
@@ -7972,10 +9050,20 @@ function Dungeon.Find(From)
         else
             Dungeon.RestSince = Dungeon.RestSince or os.clock()
             Dungeon.Resting = true
+            Dodge.Ken.Save = true
             return nil
         end
     end
     Dungeon.Resting = false
+    Dodge.Ken.Save = false
+    -- fight from straight above (Spectrum-style). Measured 2026-12-06 on Dummy Regen: M1 reaches ~40 (35 = 15k/s,
+    -- 42+ = 0) and Skill.InReach stops at 60 -> bosses at 35, not Spectrum's 60 (there the hub dealt ~nothing)
+    if Target then
+        local IsBoss = Target:GetAttribute("Boss") ~= nil
+        Farm.Above = IsBoss and Dungeon.AboveBoss or Dungeon.AboveMob
+        Farm.Spin = IsBoss and Dungeon.SpinBoss or Dungeon.SpinMob
+        if Farm.Plan then Farm.Plan.Above, Farm.Plan.Spin = Farm.Above, Farm.Spin end
+    end
     return Target
 end
 
@@ -8002,6 +9090,11 @@ function Dungeon.WatchHits(Humanoid)
     TrackConnection(Humanoid.HealthChanged:Connect(function(Value)
         if Value < Last - 50 then
             Dungeon.HitAt = os.clock()
+            -- chip hits that reach the heal ring anyway (Gravity / Magma Warden 0.6-1%) must not keep us healing forever
+            if Last - Value >= Humanoid.MaxHealth * Dungeon.BigHit then Dungeon.BigHitAt = Dungeon.HitAt end
+            Dungeon.HitLog = Dungeon.HitLog or { }
+            table.insert(Dungeon.HitLog, { Dungeon.HitAt, (Last - Value) / math.max(Humanoid.MaxHealth, 1) })
+            if #Dungeon.HitLog > 40 then table.remove(Dungeon.HitLog, 1) end
             Dungeon.HitTimes = Dungeon.HitTimes or { }
             table.insert(Dungeon.HitTimes, Dungeon.HitAt)
             if #Dungeon.HitTimes > 20 then table.remove(Dungeon.HitTimes, 1) end
@@ -8014,7 +9107,9 @@ end
 function Dungeon.WatchClear()
     if Dungeon.ClearConnection then return end
     Dungeon.ClearConnection = TrackConnection(LocalPlayer.PlayerGui.ChildAdded:Connect(function(Gui)
-        if Gui.Name ~= "DungeonClearUI" or not Config().AutoDungeon then return end
+        if Gui.Name ~= "DungeonClearUI" then return end
+        Dungeon.WonAt = os.clock()
+        if not Config().AutoDungeon then return end
         task.wait(1)
         local Time = Gui:FindFirstChild("TimeLabel", true)
         Dungeon.Clears = Dungeon.Clears + 1
@@ -8036,8 +9131,13 @@ function Dungeon.SelectedSea()
     return table.find(Sea.Names, Config().DungeonSea) or 2 -- migrate previous sea-name setting
 end
 
+-- Items asked for a dungeon material (Items.DungeonPlan) = run that sea's dungeon even with Auto Dungeon off
+function Dungeon.Forced()
+    return Dungeon.ForceSea and os.clock() - (Dungeon.ForcedAt or -1e9) < 5 and Dungeon.ForceSea or nil
+end
+
 function Dungeon.Travel()
-    local Wanted = Dungeon.SelectedSea()
+    local Wanted = Dungeon.Forced() or Dungeon.SelectedSea()
     if Sea.Current() == Wanted then return false end
     Sea.Say("Auto Dungeon: traveling to " .. Sea.Names[Wanted])
     if os.clock() - (Dungeon.TravelAt or -1e9) >= 30 then
@@ -8053,8 +9153,9 @@ function Dungeon.Fight(Character, Humanoid)
     Sea.Say(Dungeon.Safing and ("Auto Dungeon: floor %d/5 - safe retreat, healing"):format(math.clamp(Floor, 1, 5))
         or Dungeon.Resting and ("Auto Dungeon: floor %d/5 - healing before the next wave"):format(math.clamp(Floor, 1, 5))
         or ("Auto Dungeon: floor %d/5"):format(math.clamp(Floor, 1, 5)))
-    -- user 2026-11-29: stand like Auto Farm (Attack Position + Distance), not a fixed 20 above = swing in, dodge out
-    return { Find = Dungeon.Find, Hold = true, SafePosition = Dungeon.SafePosition }
+    -- user 2026-12-06 (showed Spectrum): stand straight above (Dungeon.Find sets Farm.Above), heal on a 300 ring
+    return { Find = Dungeon.Find, Hold = true, SafePosition = Dungeon.SafePosition, Kite = Dungeon.KiteRadius,
+        SideDistance = Dungeon.SideDistance }
 end
 
 -- โหวตความยาก (วัดสด 2026-11-17): นับถอยหลังแท่นจบ -> server ใส่ ScreenGui "ChooseMap" (DUNGEON SELECTION 10 วิ,
@@ -8063,9 +9164,9 @@ end
 function Dungeon.WatchVote()
     if Dungeon.VoteConnection then return end
     Dungeon.VoteConnection = TrackConnection(LocalPlayer.PlayerGui.ChildAdded:Connect(function(Gui)
-        if Gui.Name ~= "ChooseMap" or not Config().AutoDungeon then return end
+        if Gui.Name ~= "ChooseMap" or not (Config().AutoDungeon or Dungeon.Forced()) then return end
         task.spawn(function()
-            local Want = Config().DungeonDifficulty or "Easy"
+            local Want = (Dungeon.Forced() and Dungeon.ForceDifficulty) or Config().DungeonDifficulty or "Easy"
             local Frame = Gui:WaitForChild("ChooseMapFrame", 3)
             local Maps = Frame and Frame:WaitForChild("MapFrame", 3)
             task.wait(0.4)
@@ -8112,9 +9213,13 @@ function Dungeon.Join()
     local Text, Time = Dungeon.PadText()
     local Left = Dungeon.BusyLeft()
     if Left then
-        if Config().DungeonHopBusy and Left > Dungeon.BusyHopLeft then
+        -- Items run (Void Core...) = never sit 30 min at a busy pad (user 2026-12-06 "ไปเล่น dungeon หา Void Core เอง")
+        -- just out of a run (floor change / death, measured 2026-12-06: hopped at floor 2) = the busy pad is our own run
+        local Recent = os.clock() - (Dungeon.InsideAt or -1e9) < 60
+        if (Config().DungeonHopBusy or Dungeon.Forced()) and Left > Dungeon.BusyHopLeft and not Recent then
             Sea.Say(("Auto Dungeon: run in progress (%s left) - hopping server"):format(Time:match("%d+:%d+") or "?"))
-            pcall(Boss.Hop, "Dungeon in use - hopping server")
+            -- forced (Items) = no countdown prompt: it cancels itself while no hop toggle is on (Boss.AnyHopOn)
+            pcall(Boss.Hop, "Dungeon in use - hopping server", { Now = Dungeon.Forced() ~= nil })
         else
             Sea.Say(("Auto Dungeon: another run is in progress (%s) - waiting at the pad"):format(Time:match("%d+:%d+") or "?"))
         end
@@ -8140,8 +9245,11 @@ function Dungeon.BossOut(From)
 end
 
 -- คืน false = ปล่อยให้ Farm ตีบอส (ไม่ตั้งแผนอื่น)
-function Dungeon.Step()
-    if not Config().AutoDungeon then return nil end
+function Dungeon.Step(Force)
+    if not (Config().AutoDungeon or Force) then
+        pcall(Dungeon.GearRestore)
+        return nil
+    end
     pcall(Dungeon.WatchClear)
     pcall(Dungeon.WatchVote)
     local Character, Root = Game.Character()
@@ -8152,8 +9260,26 @@ function Dungeon.Step()
     if Inside and not Dungeon.WasInside then
         Dungeon.Runs = Dungeon.Runs + 1
         Dungeon.RunStart = os.clock()
+        Dungeon.ResetPending = false
+    end
+    -- user 2026-12-07: won run (DungeonClearUI, then sent back beside the pad) = reset the character for full health
+    -- right away instead of starting the next run hurt / waiting on regen. A lost run already respawns full.
+    if Dungeon.WasInside and not Inside and os.clock() - (Dungeon.WonAt or -1e9) < 120 then
+        Dungeon.ResetPending = true
     end
     Dungeon.WasInside = Inside
+    if Dungeon.ResetPending and not Inside then
+        Dungeon.ResetPending = false
+        if Humanoid.Health < Humanoid.MaxHealth * 0.99 then
+            Sea.Say("Auto Dungeon: run won - resetting character for full health")
+            Humanoid.Health = 0
+            return { }
+        end
+    end
+    if Inside then
+        Dungeon.InsideAt = os.clock()
+        pcall(Dungeon.GearStep)
+    end
 
     local Out = Dungeon.BossOut(Root.Position)
     if Out then
@@ -8165,6 +9291,20 @@ function Dungeon.Step()
     end
     if Dungeon.Travel() then return { } end
     return Dungeon.Join()
+end
+
+function Items.InDungeon() return Dungeon.Inside() end
+function Items.DungeonPlan(Item, Name, Label)
+    local Index = Items.DungeonSea[Name]
+    if not Index then return nil end
+    return Items.DungeonRun(Item, Index, nil, Label)
+end
+-- run a sea's dungeon for an item (Auto Dungeon off is fine); Difficulty = the Third Sea room to vote for
+function Items.DungeonRun(Item, Index, Difficulty, Label)
+    Dungeon.ForceSea, Dungeon.ForcedAt, Dungeon.ForceDifficulty = Index, os.clock(), Difficulty
+    local Plan = Dungeon.Step(true)
+    Items.Say(Item, ("%s: %s dungeon - %s"):format(Label, Sea.Names[Index], tostring(Sea.Said or "joining")))
+    return Plan or nil
 end
 
 -- ลูปเดียวตั้งแผนให้ Farm: Auto Dungeon -> Auto Sea 2/3 -> Items
@@ -8353,6 +9493,7 @@ for _, Each in ipairs({
     { "Leave Dungeon For Bosses", "DungeonLeaveForBoss", "When a picked Jack o lantern, sea event, sea boss, galleon or rare boss spawns: fight it, then come back" },
     { "Hop When Dungeon Busy", "DungeonHopBusy", "Another run is in progress with more than 2 minutes left: hop to a quieter server" },
     { "Stop On Death", "DungeonStopOnDeath", "Turn Auto Dungeon off after dying in the dungeon (off = count the death and enter again)" },
+    { "Smart Dodge", "DungeonSmartDodge", "Learns which mob attacks hurt you and when they land, teleports out right before the hit and back after; attacks a dodge cannot escape open Observation Haki instead" },
 }) do
     DungeonSection:Toggle({
         Name = Each[1],
@@ -8390,9 +9531,86 @@ DungeonSection:Button({
 
 local DungeonHealthSection = DungeonPage:Section({ Name = "Dungeon Health", Icon = "heart", Side = 2 })
 
+-- Dungeon accessory (measured 2026-12-06): Functions.AccessoryEq:InvokeServer(name) swaps even inside a run;
+-- Depth King Armor = -38% damage from all sources +7,500 HP (54.6k -> 62.1k) vs the Sea-King-only Sea King Skull
+Dungeon.GearAuto, Dungeon.GearOff = "Auto (Most Defense)", "Off"
+function Dungeon.AccessoryScore(Name)
+    local Data = (Game.Module("AccessoriesList") or { })[Name]
+    -- stats live per upgrade level: Data.Upgrade[0..3].Buff (base = 0)
+    local Level = type(Data) == "table" and type(Data.Upgrade) == "table" and (Data.Upgrade[0] or Data.Upgrade[1])
+    local Buff = type(Data) == "table" and (Data.Buff or (type(Level) == "table" and Level.Buff))
+    if type(Buff) ~= "table" then return 0 end
+    local Score = 0
+    if type(Buff.Defense) == "table" and Buff.Defense[2] == "All" then Score = Score + (tonumber(Buff.Defense[1]) or 0) * 100 end
+    if type(Buff.Health) == "table" then
+        local Amount = tonumber(Buff.Health[1]) or 0
+        Score = Score + (Buff.Health[2] == "Extra" and Amount * 20 or Amount / 1000)
+    end
+    return Score
+end
+function Dungeon.OwnedAccessories()
+    local Folder = LocalPlayer:FindFirstChild("Accessories")
+    local Names = { }
+    for _, Each in ipairs(Folder and Folder:GetChildren() or { }) do table.insert(Names, Each.Name) end
+    table.sort(Names)
+    return Names
+end
+function Dungeon.WantedAccessory()
+    local Want = Config().DungeonAccessory or Dungeon.GearAuto
+    if Want == Dungeon.GearOff then return nil end
+    if Want ~= Dungeon.GearAuto then return Items.Owns("Accessory", Want) and Want or nil end
+    local Best, BestScore = nil, 0
+    for _, Name in ipairs(Dungeon.OwnedAccessories()) do
+        local Score = Dungeon.AccessoryScore(Name)
+        if Score > BestScore then Best, BestScore = Name, Score end
+    end
+    return Best
+end
+function Dungeon.WearAccessory(Name)
+    if not Name or Game.Stat("Accessory") == Name or os.clock() < (Dungeon.GearAt or 0) then return end
+    local Remote = Game.Remote("Functions", "AccessoryEq")
+    if not Remote then return end
+    Dungeon.GearAt = os.clock() + 5
+    task.spawn(pcall, Remote.InvokeServer, Remote, Name)
+end
+function Dungeon.GearStep()
+    local Want = Dungeon.WantedAccessory()
+    local Now = Game.Stat("Accessory")
+    if not Want or Now == Want then return end
+    if Dungeon.GearBefore == nil then Dungeon.GearBefore = Now or false end
+    Dungeon.WearAccessory(Want)
+end
+-- back to what the player wore once Auto Dungeon (and any forced run) is off
+function Dungeon.GearRestore()
+    local Before = Dungeon.GearBefore
+    if Before == nil or Dungeon.Forced() then return end
+    if not Before or Game.Stat("Accessory") == Before then
+        Dungeon.GearBefore = nil
+        return
+    end
+    Dungeon.WearAccessory(Before)
+end
+
+DungeonHealthSection:Dropdown({
+    Name = "Dungeon Accessory",
+    Description = "Worn inside the dungeon, swapped back after. Auto = the owned one with the most damage reduction (e.g. Depth King Armor -38%)",
+    Flag = "KLDungeonAccessory",
+    Items = (function()
+        local List = { Dungeon.GearAuto, Dungeon.GearOff }
+        for _, Name in ipairs(Dungeon.OwnedAccessories()) do table.insert(List, Name) end
+        return List
+    end)(),
+    KeepOrder = true,
+    Default = Config().DungeonAccessory or Dungeon.GearAuto,
+    Callback = function(Value)
+        Config().DungeonAccessory = Value
+        SaveConfiguration()
+    end
+})
+
 DungeonHealthSection:Toggle({
     Name = "Dungeon Safe Mode",
-    Description = "Below Low Health: awaken Race V3 if ready, otherwise retreat until Resume Health (off = never retreat, fight on)",
+    Description = "Low health is set automatically from the biggest hit you took and the time left: awaken Race V3 if ready, otherwise dodge briefly and go back in (off = never retreat, fight on)",
     Flag = "KLDungeonSafeMode",
     Default = Config().DungeonSafeMode,
     Seperator = true,
@@ -8403,46 +9621,6 @@ DungeonHealthSection:Toggle({
             if Farm.Plan then Farm.Plan.SafePosition = nil end
             Farm.HoldAt = nil
         end
-        SaveConfiguration()
-    end
-})
-
-DungeonHealthSection:Slider({
-    Name = "Low Health",
-    Description = "Health % that triggers Race V3 or the retreat",
-    Flag = "KLDungeonLowHp",
-    Min = 5,
-    Max = 95,
-    Default = Config().DungeonLowHp,
-    Suffix = "%",
-    Callback = function(Value)
-        Config().DungeonLowHp = Value
-        SaveConfiguration()
-    end
-})
-
-DungeonHealthSection:Toggle({
-    Name = "Use Resume Health",
-    Description = "Off = go back to fighting as soon as health is 5% above Low Health",
-    Flag = "KLDungeonResumeOn",
-    Default = Config().DungeonResumeOn,
-    Seperator = false,
-    Callback = function(Value)
-        Config().DungeonResumeOn = Value
-        SaveConfiguration()
-    end
-})
-
-DungeonHealthSection:Slider({
-    Name = "Resume Health",
-    Description = "After retreating, go back to fighting at this health %",
-    Flag = "KLDungeonResume",
-    Min = 10,
-    Max = 100,
-    Default = Config().DungeonResume,
-    Suffix = "%",
-    Callback = function(Value)
-        Config().DungeonResume = Value
         SaveConfiguration()
     end
 })
@@ -8968,6 +10146,8 @@ BossUi.Hop = Loop("BossHop", "BossHop", 0.5, function()
     if not (Boss.AnyOn() and Root and Boss.HopReady()) or Boss.Pick(Root.Position) then return end
     if Farm.Chest or Boss.ChestTarget() or Boss.ChestHoldPoint() then return end
     if Boss.AnySummoned() then return end
+    -- Boss Not Up = Farm & Summon: farming a summon item / summoning here = stay
+    if Boss.SummonBusy and Boss.SummonBusy() then return end
     -- Sea Boss on in the Third Sea: a picked one counting down within Spawn Within = stay, else hop by its first spawn
     local SeaKeys, Minutes = { }, Config().SeaEventHopMinutes
     local SeaKind = Boss.ByKey.SeaBoss
@@ -10400,6 +11580,7 @@ local function BossToggle(Section, Name, Key, Description, Seperator)
             SaveConfiguration()
             Farm.Refresh()
             if Value and BossUi.After[Key] then BossUi.After[Key]() end
+            if Value and Config().BossNotUp == "Farm & Summon" then pcall(Sea.Start) end
         end
     })
 end
@@ -10423,6 +11604,22 @@ BossSection:Toggle({
         Config().AutoKaido = Value
         SaveConfiguration()
         if Value then Sea.Start() end
+    end
+})
+BossSection:Dropdown({
+    Name = "When Boss Not Up",
+    Description = "A picked boss that can be summoned is not up: hop server, or farm its summon item here, summon it and fight it",
+    Flag = "KLBossNotUp",
+    Items = { "Hop Server", "Farm & Summon" },
+    KeepOrder = true,
+    Default = Config().BossNotUp == "Farm & Summon" and "Farm & Summon" or "Hop Server",
+    Callback = function(Value)
+        if Config().BossNotUp ~= Value then
+            Config().BossNotUp = Value
+            SaveConfiguration()
+        end
+        if Value == "Farm & Summon" and Boss.AnyOn() then pcall(Sea.Start) end
+        pcall(Farm.Refresh)
     end
 })
 BossSection:Button({
@@ -11288,7 +12485,9 @@ function Pvp.Info(Player, From)
         Level = tonumber(Stat("lvl")) or 0, Bounty = tonumber(Bounty and Bounty.Value) or 0,
         Pvp = Stat("PVP") == true, Crew = tostring(Stat("Crew") or ""), Friend = Friend,
         Alive = Root ~= nil, InDungeon = Character and Character:GetAttribute("InDungeon") == true or false,
-        Health = Humanoid and Humanoid.Health / math.max(Humanoid.MaxHealth, 1) or 0,
+        -- other players' characters can come with no Humanoid on our client (Rumble hunt 2026-12-07 read every target
+        -- as 0%): no Humanoid = health unknown, count it as full while the character is there
+        Health = Humanoid and Humanoid.Health / math.max(Humanoid.MaxHealth, 1) or (Root and 1 or 0),
         Distance = (Root and From) and (Root.Position - From).Magnitude or math.huge,
     }
 end
@@ -11365,6 +12564,7 @@ function Pvp.Step()
         return nil
     end
     local _, Root = Game.Character()
+    Boss.ForceQueueAt = os.clock()
     if not Root then return { } end
     Pvp.EnsureOn()
     if Game.Stat("PVP") ~= true then
@@ -11457,7 +12657,7 @@ function Pvp.StaffCheck(Player)
         end
         Library:Notify("Valkyrie Hub", ("Staff joined (%s, rank %d) - farms off, hopping server"):format(Player.Name, Rank), 8)
         Boss.HopAgainAt = 0
-        pcall(Boss.Hop, "Staff in server - hopping")
+        pcall(Boss.Hop, "Staff in server - hopping", { Now = true })
     end)
 end
 
@@ -12677,35 +13877,9 @@ function Look.TitleColors()
     return Look.ColorsFor(Game.Require(Titles and Titles:FindFirstChild("TitleColorModule")), Count)
 end
 
--- กดปุ่มที่ server รอคลิก: GuiService.SelectedObject + Return (เหมือน Items.ClickAccept) / ไม่ติด = คลิกเมาส์ตรงปุ่ม
+-- กดปุ่มที่ server รอคลิก = VirtualInputManager ตรงปุ่ม (Items.ClickAccept, มือถือใช้ touch)
 function Look.Click(Button)
-    local Started = os.clock()
-    while Button.Parent and not (Button.Visible and Button.AbsoluteSize.Y > 5) and os.clock() - Started < 10 do task.wait(0.2) end
-    if not (Button.Parent and Button.Visible) then return false end
-    local VIM, GuiService = game:GetService("VirtualInputManager"), game:GetService("GuiService")
-    local Fired = false
-    local Connection = Button.Activated:Connect(function() Fired = true end)
-    local Previous = GuiService.SelectedObject
-    pcall(function()
-        Button.Selectable = true
-        GuiService.SelectedObject = Button
-        task.wait(0.1)
-        VIM:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
-        task.wait(0.05)
-        VIM:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
-    end)
-    local Waited = os.clock()
-    while not Fired and os.clock() - Waited < 0.6 do task.wait(0.05) end
-    pcall(function() if GuiService.SelectedObject == Button then GuiService.SelectedObject = Previous end end)
-    Connection:Disconnect()
-    if Fired then return true end
-    local Point = Button.AbsolutePosition + Button.AbsoluteSize / 2 + GuiService:GetGuiInset()
-    pcall(function()
-        VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, true, game, 0)
-        task.wait(0.05)
-        VIM:SendMouseButtonEvent(Point.X, Point.Y, 0, false, game, 0)
-    end)
-    return true
+    return Items.ClickAccept(nil, Button)
 end
 
 -- NPC ฝั่ง server ที่ต้องคลิกปุ่มจริง (Accept / Gem): คุย -> รอหน้าต่าง -> กดปุ่มชื่อนี้
@@ -12760,7 +13934,8 @@ function Visual.Save()
     local L = game:GetService("Lighting")
     Visual.Saved = { Brightness = L.Brightness, ClockTime = L.ClockTime, FogEnd = L.FogEnd, FogStart = L.FogStart,
         GlobalShadows = L.GlobalShadows, Ambient = L.Ambient, OutdoorAmbient = L.OutdoorAmbient,
-        Fov = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70, Zoom = LocalPlayer.CameraMaxZoomDistance }
+        Fov = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70,
+        Zoom = LocalPlayer.CameraMaxZoomDistance }
 end
 
 function Visual.Restore()
@@ -12990,8 +14165,9 @@ function Server.Join(JobId)
 end
 
 -- Mode = nil (any) / "Players" (smallest) / "Ping" / "Age" + Keep
-function Server.Hop(Mode, Keep)
-    Boss.Hop("Hopping server", { Mode = Mode, Keep = Keep })
+-- Now = the Hop buttons (the player asked for it: no Hop Delay popup)
+function Server.Hop(Mode, Keep, Now)
+    Boss.Hop("Hopping server", { Mode = Mode, Keep = Keep, Now = Now })
 end
 
 function Server.Rejoin()
@@ -13271,14 +14447,22 @@ Library:AddLanguage("th", {
     ["Join failed - trying another"] = "เข้าไม่ได้ - ลองอันอื่น",
     ["Waiting for a server you haven't been to"] = "รอเซิร์ฟที่ยังไม่เคยไป",
     ["Goes straight to a server of that age"] = "ย้ายตรงไปเซิร์ฟที่อายุตรง",
+    ["Turn Off Hop"] = "ปิดย้ายเซิร์ฟ",
+    ["Hop Now"] = "ย้ายเลย",
+    ["Hopping server in %ds"] = "จะย้ายเซิร์ฟใน %d วิ",
+    ["Server hop turned off"] = "ปิดย้ายเซิร์ฟแล้ว",
+    ["Hop Delay"] = "เวลารอก่อนย้ายเซิร์ฟ",
+    ["Every automatic hop waits Hop Delay with a popup at the bottom right: Turn Off Hop stops it, Hop Now skips the wait. 0 = hop at once"] = "ย้ายเซิร์ฟอัตโนมัติทุกครั้งจะรอตามเวลารอก่อนย้าย พร้อมป็อปอัพมุมขวาล่าง: ปิดย้ายเซิร์ฟ = หยุดย้าย, ย้ายเลย = ไม่ต้องรอ / 0 = ย้ายทันที",
+    ["Join Retry Delay"] = "เวลารอก่อนลองเข้าเซิร์ฟใหม่",
+    ["Join Retry Delay: wait between join tries when a server is full or the join fails (joining full servers back to back jams Roblox's error screen)"] = "เวลารอก่อนลองเข้าเซิร์ฟใหม่: เว้นระยะเมื่อเซิร์ฟเต็มหรือเข้าไม่ได้ (เข้าเซิร์ฟเต็มรัวๆ ทำให้หน้าจอ error ของ Roblox ค้าง)",
 })
 
 local ServerPage = Window:Page({ Name = "Server", Icon = "server", Columns = 2 })
 local ServerSection = ServerPage:Section({ Name = "Server", Icon = "server", Side = 1 })
 ServerSection:Button({ Name = "Rejoin", Callback = Server.Rejoin })
-ServerSection:Button({ Name = "Hop Server", Callback = function() task.spawn(Server.Hop) end })
-ServerSection:Button({ Name = "Hop To Smallest Server", Callback = function() task.spawn(Server.Hop, "Players") end })
-ServerSection:Button({ Name = "Hop To Lowest Ping", Callback = function() task.spawn(Server.Hop, "Ping") end })
+ServerSection:Button({ Name = "Hop Server", Callback = function() task.spawn(Server.Hop, nil, nil, true) end })
+ServerSection:Button({ Name = "Hop To Smallest Server", Callback = function() task.spawn(Server.Hop, "Players", nil, true) end })
+ServerSection:Button({ Name = "Hop To Lowest Ping", Callback = function() task.spawn(Server.Hop, "Ping", nil, true) end })
 ServerSection:Toggle({ Name = "Auto Hop", Description = "Hop to another server on a timer", Flag = "KLAutoHopTimer", Default = Config().AutoHopTimer,
     Callback = function(Value)
         Config().AutoHopTimer = Value
@@ -13286,7 +14470,13 @@ ServerSection:Toggle({ Name = "Auto Hop", Description = "Hop to another server o
         if Value then Server.Start() end
     end })
 ServerSection:Slider({ Name = "Auto Hop Every", Flag = "KLAutoHopMinutes", Min = 5, Max = 180, Default = Config().AutoHopMinutes, Suffix = "m",
-    Seperator = false, Callback = Setting("AutoHopMinutes") })
+    Callback = Setting("AutoHopMinutes") })
+ServerSection:Slider({ Name = "Hop Delay", Flag = "KLHopDelay", Min = 0, Max = 60, Default = Config().HopDelay, Suffix = "s",
+    Callback = Setting("HopDelay") })
+ServerSection:Slider({ Name = "Join Retry Delay", Flag = "KLHopRetryDelay", Min = 1, Max = 15, Default = Config().HopRetryDelay, Suffix = "s",
+    Seperator = false, Callback = Setting("HopRetryDelay") })
+ServerSection:Label("Every automatic hop waits Hop Delay with a popup at the bottom right: Turn Off Hop stops it, Hop Now skips the wait. 0 = hop at once", true)
+ServerSection:Label("Join Retry Delay: wait between join tries when a server is full or the join fails (joining full servers back to back jams Roblox's error screen)", true)
 
 local JobSection = ServerPage:Section({ Name = "Job ID", Icon = "server", Side = 2 })
 JobSection:Button({ Name = "Copy Job ID", Callback = function()
@@ -13407,7 +14597,42 @@ Library:AddLanguage("th", {
 
 local Upgrade, Shop
 local Fish = { Item = { Key = "Fishing", Name = "Fishing" } }
-Systems.Fish = { Stop = function() Fish.Unhook() Fish.RestoreSecondary() end }
+function Items.FishStep(Item)
+    local Plan = Fish.Step(true)
+    if Item then Items.Said[Item.Key] = Items.Said[Fish.Item.Key] end
+    return Plan
+end
+-- island ground near a point (ring search like WaterPoint): where to put the body before it is let go over the sea
+function Fish.LandPoint(From)
+    local Island = workspace:FindFirstChild("Island")
+    if not Island then return nil end
+    local Params = RaycastParams.new()
+    Params.FilterType = Enum.RaycastFilterType.Include
+    Params.FilterDescendantsInstances = { Island }
+    for _, Radius in ipairs({ 0, 25, 50, 90, 150, 250, 400, 600, 900, 1300 }) do
+        for Step = 0, Radius == 0 and 0 or 15 do
+            local Angle = Step / 16 * math.pi * 2
+            local Point = Vector3.new(From.X + math.cos(Angle) * Radius, 0, From.Z + math.sin(Angle) * Radius)
+            local Hit = workspace:Raycast(Point + Vector3.new(0, 400, 0), Vector3.new(0, -400, 0), Params)
+            if Hit and Hit.Position.Y > 0 then return Hit.Position end
+        end
+    end
+    return nil
+end
+-- let go of a body hanging over the sea = it drops in and a fruit user drowns: put it on land first
+function Fish.Land()
+    local _, Root = Game.Character()
+    if not (Root and Root.Anchored) then return end
+    local Land = Fish.LandPoint(Root.Position)
+    if Land then Root.CFrame = CFrame.new(Land + Vector3.new(0, 4, 0)) end
+    Root.Anchored = false
+    Root.AssemblyLinearVelocity = Vector3.zero
+end
+Systems.Fish = { Stop = function() Fish.Land() Fish.Unhook() Fish.RestoreSecondary() end }
+Farm.LandHook = Fish.Land
+function Items.FishDone()
+    if Fish.Forced and not Config().AutoFish then Fish.Active, Fish.Anchor, Fish.Water = false, nil, nil Systems.Fish.Stop() end
+end
 
 function Fish.Rods()
     local Out = { }
@@ -13497,6 +14722,13 @@ end
 
 -- อาวุธรองเดิมจำไว้ใน config (inject ใหม่ / รีจอยกลางทางก็คืนได้)
 function Fish.RestoreSecondary()
+    local Stats = LocalPlayer:FindFirstChild("PlayerStats")
+    local Held = Stats and Stats:FindFirstChild("SwordName")
+    if Held and tostring(Held.Value):match("Rod$") then
+        local Remote = Game.Remote("Functions", "EtcFunction")
+        if Remote then task.spawn(pcall, Remote.InvokeServer, Remote, "SwapWeapon") end
+    end
+    Fish.Forced = nil
     local Old = Config().FishOldSecondary
     if type(Old) == "string" and Old ~= "" and Fish.Secondary() ~= Old then task.spawn(Fish.EquipSecondary, Old) end
     Config().FishOldSecondary = ""
@@ -13543,9 +14775,10 @@ function Fish.MissingFor(Need, Material)
     return nil
 end
 
-function Fish.Step()
+-- Force = an item needs fish (Striker's list): fish without Auto Fishing on and never sell what we catch
+function Fish.Step(Force)
     local C = Config()
-    if not C.AutoFish then Fish.Active = false return nil end
+    if not (C.AutoFish or Force) then Fish.Active = false return nil end
     local Character, Root = Game.Character()
     if not Character then return nil end
     local Swords = Game.Module("SwordList") or { }
@@ -13555,7 +14788,7 @@ function Fish.Step()
         if not Recipe then Items.Say(Fish.Item, "No rod and no recipe") return nil end
         return Items.Craft(Fish.Item, "Basic Rod", Recipe, "Sword", true)
     end
-    local Sell = C.AutoSellFish and Fish.SellStep(false)
+    local Sell = C.AutoSellFish and not Force and Fish.SellStep(false)
     if Sell then Fish.Active = false return Sell end
 
     -- เบ็ดไว้ช่องอาวุธรอง (ไม่แตะดาบหลักที่ใช้ฟาร์ม) แล้วถือไว้
@@ -13569,6 +14802,13 @@ function Fish.Step()
                 SaveConfiguration()
             end
             task.spawn(Fish.EquipSecondary, Rod)
+        end
+        -- only one sword slot is a Tool at a time: SwapWeapon brings the secondary (rod) out
+        local Bag = LocalPlayer:FindFirstChild("Backpack")
+        if Fish.Secondary() == Rod and not (Bag and Bag:FindFirstChild(Rod)) and os.clock() - (Fish.SwapAt or -1e9) > 4 then
+            Fish.SwapAt = os.clock()
+            local Remote = Game.Remote("Functions", "EtcFunction")
+            if Remote then task.spawn(pcall, Remote.InvokeServer, Remote, "SwapWeapon") end
         end
         Game.Equip(Rod)
     end
@@ -13584,12 +14824,14 @@ function Fish.Step()
     else
         -- จุดที่บันทึก = ยืนตรงนั้น ตกลงน้ำใกล้สุด / ไม่มี = หาน้ำใกล้ตัวที่สุด (สูงสุด 3000 studs: เกาะ The Shallow กว้าง ~2000) แล้วลอยเหนือน้ำ
         -- (เหมือนโหมดน้ำวน: เหวี่ยงจากกลางอากาศได้)
-        local Spot = C.FishUseSpot and type(C.FishSpot) == "table" and tonumber(C.FishSpot[1]) and Vector3.new(C.FishSpot[1], C.FishSpot[2], C.FishSpot[3])
+        local Spot = not Force and C.FishUseSpot and type(C.FishSpot) == "table" and tonumber(C.FishSpot[1]) and Vector3.new(C.FishSpot[1], C.FishSpot[2], C.FishSpot[3])
         if Spot then
             if Fish.Anchor ~= Spot then Fish.Anchor, Fish.Water = Spot, nil end
             Fish.Water = Fish.Water or Fish.WaterPoint(Spot)
             Stand = Spot
         else
+            if Force and Fish.Anchor and not Fish.Forced then Fish.Anchor, Fish.Water = nil, nil end
+            Fish.Forced = Force
             if not Fish.Water then Fish.Water = Fish.WaterPoint(Root.Position) end
             Fish.Anchor = Fish.Anchor or Root.Position
             -- ลอยห่างจุดเหวี่ยง 12 studs (วัดสด: ลอยตรงเหนือจุดเหวี่ยง 23 studs = เบ็ดไม่ถึงน้ำ หมดเวลา 10 วิ /
@@ -13858,7 +15100,7 @@ Extra = { Providers = { } }
 function Extra.AnyOn()
     local C = Config()
     return C.AutoFish or C.AutoUpgradeSword or C.AutoUpgradeAccessory or C.AutoBuyAbilities or C.AutoBuySwords or C.AutoBuyStyles
-        or (Extra.More and Extra.More()) or false
+        or (Extra.More and Extra.More()) or (C.BossNotUp == "Farm & Summon" and Boss.AnyOn()) or false
 end
 function Extra.Step()
     for _, Provider in ipairs(Extra.Providers) do
@@ -14093,7 +15335,7 @@ function Fruit.Display(Name)
 end
 -- Auto Store Fruit (user 2026-12-01 "อันที่มีก็โยนทิ้ง อันที่ไม่มีก็เก็บ", ที่มีแล้ว = คลังชนิดนั้นเต็ม):
 -- ถือผล (Tool attr LegacyFruit) แล้วคลิก = server เปิด ScreenGui "EatFruitBecky" ปุ่ม Accept (กิน) / Drop / Collect / Decline
--- (Script EatFruitManage ฝั่ง server = ต้องกดจริง: SelectedObject + Return แบบ Items.ClickAccept) วัดสด 2026-12-01:
+-- (Script EatFruitManage ฝั่ง server = ต้องกดจริง: VIM คลิกตรงปุ่มแบบ Items.ClickAccept) วัดสด 2026-12-01:
 -- Collect = เข้าคลัง (SmokeFruit 1 -> 2, Tool หาย) / คลังเต็ม = "Your slots are full." / ผลที่ดึงจากคลังทิ้งไม่ได้
 -- ("You cannot drop fruit that comes from the fruit bag") / ห้ามกด Accept = กินผล
 function Fruit.Key(Name)
@@ -14224,6 +15466,10 @@ function Kaido.Step()
         if Sea.Go(2, 60) then Kaido.Say("traveling to the Second Sea") end
         return nil
     end
+    return Kaido.Plan()
+end
+-- farm orb -> summon -> fight, in the Second Sea (also Boss Not Up = Farm & Summon for a picked Dragon)
+function Kaido.Plan()
     if Kaido.Model() then
         Kaido.SummonAt = nil
         Kaido.Say("fighting Kaido")
@@ -14246,6 +15492,117 @@ function Kaido.Step()
     Sea.Say("Kaido: " .. tostring(Items.Said.Kaido or "farming Dragon's Orb"))
     return Plan
 end
+
+---- Boss Not Up (user 2026-12-06): a picked boss of an enabled category is not up but can be summoned ----
+-- "Farm & Summon" = farm its summon item here, summon it, fight it / "Hop Server" = the old way (Hop When No Boss moves on)
+-- Summonable: Summon Boss (Ice King / Crimson Demon / Dark Beard / Lucidus - their crystal or totem, Second Sea),
+-- Rare Dragon = Kaido (Dragon's Orb, Second Sea), Rare Orc Lord = Monster [Lv. 2500] (Twilight's Orb, First Sea),
+-- Halloween Skull King (200 Candy, Second Sea). Only in the sea that has the altar / NPC; nothing doable here = hop as before
+Boss.SummonItem = { Key = "BossSummon", Name = "Boss Summon" }
+Boss.SummonModes = { "Hop Server", "Farm & Summon" }
+Boss.SummonSkip, Boss.SummonTry = { }, { }
+Boss.SummonGiveUp = 60
+function Boss.FarmSummonOn() return Config().BossNotUp == "Farm & Summon" end
+
+local function Usable(Plan) return Plan and not Plan.Wait and Plan or nil end
+
+-- talked to the altar with the item and still no boss after SummonGiveUp = skip it for 5 min (level too low, server refused)
+local function SummonTalk(Name, Npc, Label)
+    Boss.SummonTry[Name] = Boss.SummonTry[Name] or os.clock()
+    if os.clock() - Boss.SummonTry[Name] > Boss.SummonGiveUp then
+        Boss.SummonTry[Name], Boss.SummonSkip[Name] = nil, os.clock() + 300
+        return nil
+    end
+    Items.Say(Boss.SummonItem, "Summoning " .. Label)
+    return Items.Talk(Npc, true, 30)
+end
+
+function Boss.SummonFor(Name)
+    local Item, Label = Boss.SummonItem, Boss.Display(Name)
+    local Info = Boss.Summons[Name]
+    if Info then
+        local Data, Npc = Game.QuestData(Info.Quest), Game.NpcPosition(Info.Npc)
+        if not (Data and Npc) or Game.Level() < (tonumber(Data.Level) or 0) then return nil end
+        if Boss.Summoned(Name) then
+            Items.Say(Item, "Waiting for the summoned " .. Label)
+            return { Stand = Npc }
+        end
+        if Boss.MaterialCount(Info.Material) < 1 then
+            return Usable(Items.Obtain(Item, Info.Material, Label .. " - " .. Info.Material))
+        end
+        return Usable(Items.Kill(Item, Name, Label))
+    end
+    if Name == "Skull King" then
+        if not Game.NpcPosition("SummonSkullKing") then return nil end
+        local Candy = tonumber(Game.Stat("Candy")) or 0
+        if Candy < Boss.SkullCandy and not Boss.Summoned(Name) then
+            return Usable(Items.Obtain(Item, "Candy", ("Skull King - Candy %d/%d"):format(Candy, Boss.SkullCandy)))
+        end
+        return Usable(Items.Kill(Item, Name, Label))
+    end
+    if Name == Kaido.Name then
+        if Sea.Current() ~= 2 then return nil end
+        local Plan = Usable(Kaido.Plan())
+        if Plan then Items.Said[Item.Key] = Items.Said.Kaido end
+        return Plan
+    end
+    if Name == "Monster [Lv. 2500]" then
+        if not Game.NpcPosition("SummonOrcLord") then return nil end
+        if Items.Count("Twilight's Orb") < 1 then
+            Boss.SummonTry[Name] = nil
+            return Usable(Items.Obtain(Item, "Twilight's Orb", "Orc Lord - Twilight's Orb"))
+        end
+        return SummonTalk(Name, "SummonOrcLord", "Orc Lord")
+    end
+    -- Kraken Tentacle = Heart of Sea at "Summon Tentacle" (Second Sea), only the summoner can hit it, the Heart is used
+    -- up at once -> remember that moment and wait at the altar instead of crafting the next Heart right away
+    if Name == "Tentacle" then
+        local Altar = Game.NpcPosition("Summon Tentacle")
+        if Sea.Current() ~= 2 or not Altar then return nil end
+        local Fight = Sea.TentaclePlan()
+        if Fight then
+            Boss.SummonTry[Name] = nil
+            Items.Say(Item, "Fighting Kraken Tentacle")
+            return Fight
+        end
+        local Hearts, _, Root = Boss.MaterialCount("Heart of Sea"), Game.Character()
+        if Boss.TentacleHearts and Hearts < Boss.TentacleHearts and Root and (Root.Position - Altar).Magnitude < 60 then
+            Boss.TentacleAt = os.clock()
+        end
+        Boss.TentacleHearts = Hearts
+        if os.clock() - (Boss.TentacleAt or -1e9) < 45 then
+            Boss.SummonTry[Name] = nil
+            Items.Say(Item, "Waiting for the summoned Kraken Tentacle")
+            return { Stand = Altar }
+        end
+        if Hearts < 1 then
+            Boss.SummonTry[Name] = nil
+            return Usable(Items.Obtain(Item, "Heart of Sea", "Kraken Tentacle - Heart of Sea"))
+        end
+        return SummonTalk(Name, "Summon Tentacle", "Kraken Tentacle")
+    end
+    return nil
+end
+
+-- plan for one category whose picked bosses are all down (nothing picked = every boss of it)
+function Boss.SummonPlan(Kind)
+    if not (Boss.FarmSummonOn() and Config()[Kind.Toggle]) or not Kind.Names then return nil end
+    local List = Config()[Kind.List] or { }
+    for _, Name in ipairs(#List > 0 and List or Kind.Names) do
+        if Boss.Exists(Name) then Boss.SummonTry[Name] = nil end
+        if os.clock() >= (Boss.SummonSkip[Name] or 0) then
+            local Ok, Plan = pcall(Boss.SummonFor, Name)
+            if not Ok then warn("[ValkyrieHub] Boss summon: " .. tostring(Plan)) end
+            if Ok and Plan then
+                Boss.SummonBusyAt = os.clock()
+                Sea.Say("Boss: " .. tostring(Items.Said[Boss.SummonItem.Key] or ("summoning " .. Boss.Display(Name))))
+                return Plan
+            end
+        end
+    end
+    return nil
+end
+function Boss.SummonBusy() return Boss.FarmSummonOn() and os.clock() - (Boss.SummonBusyAt or -1e9) < 5 end
 
 ---- อายุเซิร์ฟ: ReplicatedStorage attr ServerCreatedAt (= CreatedAt ใน Server Browser)
 -- not workspace.DistributedGameTime: on the client it is not the server's age (measured 84 min on a 42 hour server)
@@ -14611,6 +15968,11 @@ do
         for _, Unit in ipairs(P.Order()) do
             if Unit.Boss then
                 if Config()[Unit.Boss.Toggle] and Boss.PickKind(Unit.Boss, From) then return nil end
+                local Summon = Boss.SummonPlan(Unit.Boss)
+                if Summon then
+                    P.PlanKey = Unit.Key
+                    return Summon
+                end
                 -- Sea King is UNLEASHED but only spawns near a player: let Farm.Step fly to its zone (SeaPoint) before
                 -- any plan ranked below (Auto Summon Kaido kept farming and the Sea King never came, 2026-12-01)
                 if Unit.Boss.Key == "SeaEvent" and Config().AutoSeaEvent then
@@ -14834,7 +16196,7 @@ if getgenv().ValkyrieDev then
         Server = Server, Esp = Esp, Pvp = Pvp, Items = Items, Boss = Boss, Farm = Farm, Game = Game, Sea = Sea, Library = Library,
         Fish = Fish, Shop = Shop, Upgrade = Upgrade, Extra = Extra, Daily = Daily, Config = Config, Pity = Pity, Aura = Aura, MaterialFarm = MaterialFarm, Fruit = Fruit,
             ServerAge = ServerAge, Webhook = Webhook, Systems = Systems, Godly = Godly, RaceRoll = RaceRoll,
-            PassiveRoll = PassiveRoll, Dodge = Dodge, Skill = Skill }
+            PassiveRoll = PassiveRoll, Dodge = Dodge, Skill = Skill, Dungeon = Dungeon, QueueLoader = QueueLoader }
 end
 
 ---- ============ Quests / Fruits / Webhook Tabs ============ ----
@@ -15527,6 +16889,43 @@ do
 end
 
 ---- what the hub does right now ----
+-- Auto Get Items on the web (user 2026-12-07): the item itself (not "Auto Get Items"), its line, what it still lacks
+-- (parts have/need from Items.Need, quest step x/y, items it needs first) and the other picks waiting behind it
+function Site.ItemNow()
+    local Item = Items.Current
+    if not (Item and Config().ItemAuto and Items.On(Item)) then return nil end
+    local Rows = { }
+    for Index, Row in ipairs(Item.Rows or { }) do
+        if Index > 12 then break end
+        table.insert(Rows, { name = Row.name, have = Row.have, need = Row.need })
+    end
+    local Status = Items.Said[Item.Key]
+    -- steps that only say "Name 3/10" in their text (no Items.Need call) still get a row
+    if #Rows == 0 and type(Status) == "string" then
+        for Name, Have, Need in Status:gmatch("([%a][%w%s'%.%-]-)%s+(%d+)/(%d+)") do
+            if #Rows < 12 then table.insert(Rows, { name = (Name:gsub("^.*: ", "")), have = tonumber(Have), need = tonumber(Need) }) end
+        end
+    end
+    local Missing = { }
+    local Ok, List = pcall(Items.Missing, Item)
+    for _, Each in ipairs(Ok and List or { }) do
+        if #Missing < 8 then table.insert(Missing, { name = tostring(Each.Name), auto = Each.Item ~= nil }) end
+    end
+    local Next = { }
+    for _, Key in ipairs(Items.Picks()) do
+        local Other = Items.ByKey[Key]
+        if Other and Other ~= Item and #Next < 8 then table.insert(Next, Other.Name) end
+    end
+    local Out = {
+        name = Item.Name, group = Item.Group, status = Status, step = Item.StepText,
+        needs = Rows, missing = Missing, next = Next,
+    }
+    if Item.Finder and (Item.Kind == "Sword" or Item.Kind == "Accessory") then
+        Out.art = { cat = Item.Kind, id = Item.Key:match("^%a+:(.+)$") }
+    end
+    return Out
+end
+
 function Site.Now()
     local P = Systems.Priority
     local Key = P and P.NowKey and P.NowKey()
@@ -15536,6 +16935,15 @@ function Site.Now()
         name = Key == "Chest" and "Opening chest" or (Unit and Unit.Name) or (Farm.Running and "Waiting" or "Nothing on"),
         info = Unit and Unit.Info or nil, page = Unit and Unit.Page or nil,
     }
+    if Key == "Items" or (Key == nil and Items.AnyOn()) then
+        local Ok, Item = pcall(Site.ItemNow)
+        if Ok and Item then
+            Item.idle = Key == nil or nil
+            Out.item, Out.name, Out.info = Item, Item.name, nil
+        elseif not Ok then
+            warn("[ValkyrieHub] Site item: " .. tostring(Item))
+        end
+    end
     local Target = Farm.Target
     if typeof(Target) == "Instance" and Target.Parent then
         Out.target = Boss.Display(Target.Name)
@@ -15571,7 +16979,7 @@ function Site.Player(Stats, Eaten)
     end
     return {
         level = Stats.Level, exp = Stats.Exp, need = Stats.Need, sea = Sea.Current(), seaName = Sea.Names[Sea.Current()],
-        race = Race.Race and tostring(Race.Race) or nil, fruit = Eaten and Fruit.Display(Eaten) or nil, fruitId = Eaten,
+        race = Race.Race and (tostring(Race.Race) .. (Items.Flag("IsRaceV3Client") and " V3" or Items.Flag("IsRaceV2Client") and " V2" or " V1")) or nil, fruit = Eaten and Fruit.Display(Eaten) or nil, fruitId = Eaten,
         style = tostring(Game.Stat("FightingStyle") or ""), sword = tostring(Game.Stat("SwordName") or ""),
         accessory = tostring(Game.Stat("Accessory") or ""), title = tostring(Game.Stat("Title") or ""),
         crew = Config().Incognito and "" or tostring(Game.Stat("Crew") or ""),
@@ -16279,6 +17687,46 @@ InterfaceSection:Keybind({
         end
     end
 })
+
+---- ============ Reset Settings ============ ----
+-- user 2026-12-03: every setting back to the defaults, saved, then the hub reloads so the UI shows them
+-- (press twice within 5 s - one press only warns)
+do
+    local ResetSection = ConfigPage:Section({
+        Name = "Reset",
+        Description = "Back to default settings",
+        Icon = "refresh-cw",
+        Side = 1
+    })
+    local ArmedAt = nil
+    ResetSection:Button({
+        Name = "Reset Settings",
+        Callback = function()
+            if not ArmedAt or os.clock() - ArmedAt > 5 then
+                ArmedAt = os.clock()
+                Library:Notify("Reset Settings", "Press again within 5 seconds to reset every setting to default", 5)
+                return
+            end
+            ArmedAt = nil
+            -- stop what runs now: toggles that are on and default off (their callbacks stop the systems)
+            for Flag, Value in pairs(Library.Flags) do
+                local Set = Library.SetFlags[Flag]
+                if Value == true and Set and DefaultConfiguration[Flag:sub(3)] ~= true then pcall(Set, false) end
+            end
+            getgenv().ConfigurationTable = MergeConfiguration({ }, DefaultConfiguration)
+            SaveConfiguration()
+            Library:Notify("Reset Settings", "Settings reset to default - reloading the hub", 5)
+            task.delay(1, function()
+                local Reloading = ReloadHub()
+                if Reloading then task.wait(20) end
+                if Alive() then
+                    Library:Notify("Reset Settings", "Saved - execute the script again to see the default settings", 8)
+                end
+            end)
+        end
+    })
+    ResetSection:Label("Turns every option off and back to its default value", false)
+end
 
 ---- ============ FPS ============ ----
 
