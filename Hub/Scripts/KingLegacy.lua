@@ -3409,7 +3409,7 @@ end
 -- no model for a moment, and a live king leaves Monster.Boss for ~18s mid-fight while the board stays at 05:00 (measured
 -- 2026-11-29), so "round over" only counts once that has lasted M.DepthStillFor seconds (user 2026-11-29
 -- "เกิดแล้วย้ายทำไม มันต้องรอสักพักก่อน").
-M.DepthStillFor, M.DepthStillAt = 90, nil
+M.DepthStillFor, M.DepthStillAt, M.DepthNear = 90, nil, 1500
 function M.DepthDead()
     local Island = workspace:FindFirstChild("Island")
     for _, Each in ipairs(Island and Island:GetChildren() or {}) do
@@ -3422,7 +3422,13 @@ function M.DepthDead()
             local Label = Board and Board:FindFirstChildWhichIsA("TextLabel", true)
             local Monster = workspace:FindFirstChild("Monster")
             local Boss = Monster and Monster:FindFirstChild("Boss")
-            if Label and Label.Text == "05:00" and not (Boss and Boss:FindFirstChild("Depth King")) then
+            -- far from the cave his model never streams in (measured 2026-12-08: king up, we were 17.9k studs away,
+            -- read as dead after 90s and hopped away) = "no model" only counts within M.DepthNear of his marker
+            local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
+            local Char = Players.LocalPlayer.Character
+            local Root = Char and Char:FindFirstChild("HumanoidRootPart")
+            local Near = Area and Root and (Root.Position - Area.Position).Magnitude <= M.DepthNear
+            if Label and Label.Text == "05:00" and Near and not (Boss and Boss:FindFirstChild("Depth King")) then
                 M.DepthStillAt = M.DepthStillAt or os.clock()
                 return os.clock() - M.DepthStillAt >= M.DepthStillFor
             end
@@ -7813,12 +7819,19 @@ end
 function Items.LegacyIsland()
     local Folder = workspace:FindFirstChild("Island")
     for _, Each in ipairs(Folder and Folder:GetChildren() or { }) do
-        if Each.Name:find("^Legacy Island") and Each:IsA("Model") then return Each end
+        -- user 2026-12-08: Legacy Island = Depth King's island (workspace.Island "Gate of Behemoth" = his cave)
+        if (Each.Name:find("^Legacy Island") or Each.Name:find("^Gate of Behemoth")) and Each:IsA("Model") then return Each end
     end
     return nil
 end
 function Items.LegacyLightning(Item, Step)
     local Island = Items.LegacyIsland()
+    -- his island loaded but the king dead / not due = no lightning: never park there (Item Hop moves on)
+    if Island then
+        local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
+        local Left = Area and Boss.TimerSeconds(Area:GetAttribute("Text"))
+        if Items.DepthDead() or (Left and Left > 120) then Island = nil end
+    end
     if not Island then
         -- user 2026-12-08: Legacy Island = Depth King's island -> follow his timer (Items.WantDepth = Item Hop looks
         -- for a server where he spawns soon), wait at his spot; never hit him (the island goes with him)
