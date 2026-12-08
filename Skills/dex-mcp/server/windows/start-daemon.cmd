@@ -1,10 +1,4 @@
 @echo off
-REM Dex_Mcp daemon - keeps the bridge listener alive across Claude sessions.
-REM Claude connects to it over http://127.0.0.1:8790/mcp instead of spawning it as a child,
-REM so closing a session no longer drops DexBridge inside Roblox.
-REM
-REM Run once per boot. To start it automatically: press Win+R, type  shell:startup ,
-REM and drop a shortcut to this file in the folder that opens.
 
 cd /d "%~dp0.."
 

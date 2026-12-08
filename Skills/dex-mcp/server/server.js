@@ -1,52 +1,30 @@
 #!/usr/bin/env node
-/**
- * Dex_Mcp - MCP server bridging Claude to a running Dex++ instance.
- *
- * Two faces:
- *   1. MCP stdio (JSON-RPC, newline delimited)  <- Claude talks here
- *   2. Local HTTP listener on 127.0.0.1:PORT    <- DexBridge.lua talks here
- *
- * Zero npm dependencies. Node 18+.
- *
- * IMPORTANT: stdout is the JSON-RPC channel. All logging goes to stderr.
- */
 
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const nodePath = path; // the HTTP handler shadows `path` with the request path
+const nodePath = path;
 
 const PORT = Number(process.env.DEX_MCP_PORT || 8790);
 const HOLD_MS = Number(process.env.DEX_MCP_HOLD_MS || 1000);
 const TIMEOUT_MS = Number(process.env.DEX_MCP_TIMEOUT_MS || 20000);
-// A rejoin, a teleport or an executor re-inject takes the in-game half away for a few
-// seconds. TIMEOUT_MS is the budget for a bridge that is present and not answering; this is
-// the separate, much longer budget for one that is between sessions and expected back.
 const OFFLINE_GRACE_MS = Number(process.env.DEX_MCP_OFFLINE_GRACE_MS || 120000);
 const TOKEN = process.env.DEX_MCP_TOKEN || "";
 
-// where a relative `file` argument to dex_inject is resolved from
 const ROOT = path.resolve(process.env.DEX_MCP_ROOT || process.cwd());
-// a source bigger than this is almost certainly a mistake (out.lua itself is ~1 MB)
 const MAX_INJECT_BYTES = Number(process.env.DEX_MCP_MAX_INJECT || 4 * 1024 * 1024);
-// Daemon mode: the process is started once, by hand or at login, and outlives every Claude
-// session. Claude then reaches it over POST /mcp instead of owning it as a child.
 const DAEMON = process.argv.includes("--daemon") || process.env.DEX_MCP_DAEMON === "1";
 const SERVER_NAME = "dex-mcp";
 const SERVER_VERSION = "1.0.0";
 
 const log = (...a) => console.error("[dex-mcp]", ...a);
 
-// ---------------------------------------------------------------------------
-// Command queue shared between the MCP side and the HTTP bridge side
-// ---------------------------------------------------------------------------
-
 let nextCmdId = 1;
-const queue = []; // commands not yet handed to the bridge
-const pending = new Map(); // id -> { resolve, reject, timer }
-const waiters = []; // long-poll GET /cmd requests parked here
-let lastSeen = 0; // last time the bridge touched us
-let bridgeSession = null; // ?s= id of the bridge Lua state currently polling
+const queue = [];
+const pending = new Map();
+const waiters = [];
+let lastSeen = 0;
+let bridgeSession = null;
 
 const isConnected = () => Date.now() - lastSeen < 5000;
 
@@ -67,9 +45,6 @@ function dispatch(op, args) {
   return new Promise((resolve, reject) => {
     const id = nextCmdId++;
     const startedAt = Date.now();
-    // Only time spent with the bridge actually connected counts against TIMEOUT_MS, so a
-    // command issued in the middle of a rejoin waits for the new session instead of failing
-    // against the old one. The wall-clock cap stops it waiting forever.
     let activeMs = 0;
 
     const timer = setInterval(() => {
@@ -105,10 +80,6 @@ function dispatch(op, args) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// HTTP bridge
-// ---------------------------------------------------------------------------
-
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -127,7 +98,6 @@ function readBody(req) {
   });
 }
 
-// One JSON-RPC message in, one response out. Notifications get no response, matching stdio.
 function handleHttpRpc(msg) {
   return new Promise((resolve) => {
     let answered = false;
@@ -154,8 +124,6 @@ const httpServer = http.createServer(async (req, res) => {
   const path = (req.url || "").split("?")[0];
   const isMcp = path === "/mcp";
 
-  // The bridge authenticates with X-Dex-Token; an MCP client has no such header and sends
-  // Authorization: Bearer instead, so both spellings are accepted.
   if (TOKEN) {
     const bearer = String(req.headers["authorization"] || "").replace(/^Bearer /i, "");
     if (req.headers["x-dex-token"] !== TOKEN && bearer !== TOKEN) {
@@ -166,8 +134,6 @@ const httpServer = http.createServer(async (req, res) => {
   }
 
   if (isMcp) {
-    // Claude talking is not evidence the game-side bridge is alive, so /mcp must not touch
-    // lastSeen -- doing so would make every command look connected and time out short.
     if (req.method === "POST") {
       let body;
       try {
@@ -196,15 +162,11 @@ const httpServer = http.createServer(async (req, res) => {
       return;
     }
 
-    // No server-initiated stream and no session state to tear down.
     res.writeHead(req.method === "DELETE" ? 200 : 405, { "Content-Type": "text/plain" });
     res.end(req.method === "DELETE" ? "ok" : "method not allowed");
     return;
   }
 
-  // autoexec / queue_on_teleport fetch the bridge from here, so the executor always runs the
-  // repo copy -- nothing to keep in sync inside the executor workspace. Read fresh every time.
-  // Served before lastSeen: fetching the file is not proof the bridge is polling yet.
   if (req.method === "GET" && path === "/bridge.lua") {
     fs.readFile(nodePath.join(__dirname, "DexBridge.lua"), "utf8", (err, src) => {
       if (err) {
@@ -221,8 +183,6 @@ const httpServer = http.createServer(async (req, res) => {
   lastSeen = Date.now();
 
   if (req.method === "GET" && path === "/cmd") {
-    // A new bridge session (rejoin, teleport, another place) has new scripts, so the
-    // decompile cache from the old one is dropped. Bridges without ?s= never clear it.
     const session = new URLSearchParams((req.url || "").split("?")[1] || "").get("s");
     if (session && session !== bridgeSession) {
       if (bridgeSession) clearSourceCache();
@@ -297,10 +257,6 @@ httpServer.on("error", (e) => {
 httpServer.listen(PORT, "127.0.0.1", () => {
   log(`bridge listening on http://127.0.0.1:${PORT} (hold=${HOLD_MS}ms, timeout=${TIMEOUT_MS}ms)`);
 });
-
-// ---------------------------------------------------------------------------
-// Tool definitions
-// ---------------------------------------------------------------------------
 
 const TOOLS = [
   {
@@ -510,11 +466,6 @@ const TOOL_OPS = {
   dex_console: "console",
 };
 
-// ---------------------------------------------------------------------------
-// Output shaping: every result is capped, and tree / decompile / grep are turned
-// into plain text here so the model reads lines, not nested JSON.
-// ---------------------------------------------------------------------------
-
 const DEFAULT_MAX_CHARS = 6000;
 const HARD_MAX_CHARS = 32000;
 
@@ -552,8 +503,6 @@ function capText(text, maxChars, hint) {
 
 const clipLine = (s, n = 240) => (s.length > n ? `${s.slice(0, n)}…(+${s.length - n})` : s);
 
-// ---- dex_tree -------------------------------------------------------------
-
 function formatTree(data, maxChildren) {
   const head = [`${data.Path} depth=${data.Depth}`];
   if (data.Filter) head.push(`class_filter=${data.Filter}`);
@@ -564,7 +513,6 @@ function formatTree(data, maxChildren) {
     const pad = "  ".repeat(indent);
     let kids = node.Children;
     let more = node.More || 0;
-    // a bridge older than max_children sends every child: trim here instead
     if (kids && data.MaxChildren === undefined && kids.length > maxChildren) {
       more += kids.length - maxChildren;
       kids = kids.slice(0, maxChildren);
@@ -586,10 +534,8 @@ async function runTree(args) {
   return text;
 }
 
-// ---- decompile cache --------------------------------------------------------
-
 const SOURCE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
-const sourceCache = new Map(); // key -> { path, cls, source }, oldest first
+const sourceCache = new Map();
 let sourceCacheBytes = 0;
 
 function clearSourceCache() {
@@ -633,8 +579,6 @@ async function getSource(parts, refresh) {
 
 const splitLines = (source) => source.split(/\r?\n/);
 
-// ---- dex_decompile ----------------------------------------------------------
-
 async function runDecompile(args, maxChars) {
   const entry = await getSource(pathParts(args), args.refresh === true);
   const lines = splitLines(entry.source);
@@ -642,7 +586,7 @@ async function runDecompile(args, maxChars) {
   const start = clampInt(args.start_line, 1, 1, total);
   const wantEnd = args.end_line === undefined ? total : clampInt(args.end_line, total, start, total);
   const lineBudget = clampInt(args.max_lines, 300, 1, 3000);
-  const charBudget = maxChars - 200; // room for the header and footer
+  const charBudget = maxChars - 200;
 
   const body = [];
   let used = 0;
@@ -660,10 +604,6 @@ async function runDecompile(args, maxChars) {
   return `${head}\n${body.join("\n")}${foot}`;
 }
 
-// ---- dex_grep ---------------------------------------------------------------
-
-// Runs through the plain exec op, so it works with any bridge version. The list comes back
-// as <=3500-char string chunks because the bridge clamps strings at 4000 and tables at 200.
 function scriptListCode(parts) {
   const json = JSON.stringify(parts);
   let eq = "";
@@ -755,7 +695,6 @@ async function runGrep(args) {
   const rootParts = pathParts(args);
   const all = await listScripts(rootParts);
   const keyOf = (p) => p.join("\u0001");
-  // cached scripts first: a rerun after a time-budget stop picks up where it ended
   const ordered = all
     .map((p, i) => ({ p, i, cached: sourceCache.has(keyOf(p)) }))
     .sort((a, b) => (a.cached === b.cached ? a.i - b.i : a.cached ? -1 : 1))
@@ -836,11 +775,6 @@ const SHAPED_TOOLS = {
   dex_grep: runGrep,
 };
 
-// ---------------------------------------------------------------------------
-// dex_inject: the source is resolved here, on the Node side, so the game never
-// needs filesystem access to the repo and the bridge only ever sees plain text.
-// ---------------------------------------------------------------------------
-
 async function prepareInject(args) {
   const given = ["file", "url", "code"].filter((k) => typeof args[k] === "string" && args[k] !== "");
   if (given.length !== 1) {
@@ -885,17 +819,8 @@ async function prepareInject(args) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// MCP stdio (JSON-RPC 2.0, newline delimited)
-// ---------------------------------------------------------------------------
-
-// Two transports carry the same JSON-RPC: stdio (Claude spawns us as a child) and
-// POST /mcp (Claude connects to a server that was already running). The second one is the
-// reason this split exists -- a stdio child dies with the Claude session, taking the bridge
-// listener with it, so Dex reports Failed the moment the session closes.
 const stdioSend = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");
 
-// Compact JSON: indentation alone made results ~2.7x bigger.
 function toolText(obj) {
   const text = typeof obj === "string" ? obj : JSON.stringify(obj);
   return { content: [{ type: "text", text }] };
@@ -920,7 +845,7 @@ async function handleMessage(msg, send) {
 
     case "notifications/initialized":
     case "initialized":
-      return; // notification, no response
+      return;
 
     case "ping":
       if (!isNotification) reply(id, {});
@@ -972,8 +897,6 @@ async function handleMessage(msg, send) {
   }
 }
 
-// In daemon mode nobody speaks JSON-RPC on stdin, and stdin reaching EOF must not be read
-// as "the client hung up, exit".
 if (DAEMON) {
   log(`daemon mode: stdio JSON-RPC disabled, MCP served at http://127.0.0.1:${PORT}/mcp`);
 } else {

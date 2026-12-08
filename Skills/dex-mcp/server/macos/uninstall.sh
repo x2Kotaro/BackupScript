@@ -1,5 +1,4 @@
 #!/bin/bash
-# Dex_Mcp - remove the macOS auto-start LaunchAgent.
 set -euo pipefail
 
 LABEL="com.valkyrie.dexmcp"

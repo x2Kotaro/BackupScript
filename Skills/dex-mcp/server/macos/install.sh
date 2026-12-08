@@ -1,19 +1,4 @@
 #!/bin/bash
-# Dex_Mcp - macOS auto-start installer.
-#
-# Registers server.js as a launchd LaunchAgent so it:
-#   - starts on login
-#   - restarts on crash / if it exits (KeepAlive)
-#   - keeps running across Claude Code sessions
-#
-# Run once. After this you never touch the server again.
-#   bash Dex_Mcp/macos/install.sh
-#
-# Also copies autoexec_dexbridge.lua into every executor autoexec folder it finds
-# (Opiumware / Hydrogen / MacSploit), so the bridge reconnects by itself in-game.
-#
-# Uninstall:
-#   bash Dex_Mcp/macos/uninstall.sh
 
 set -euo pipefail
 
@@ -21,10 +6,7 @@ LABEL="com.valkyrie.dexmcp"
 PORT="${DEX_MCP_PORT:-8790}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEX_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-# Dex_Mcp lives at MCP/Dex_Mcp, so the repo root is two levels up, not one.
-# DEX_MCP_ROOT must be the repo root so a relative dex_inject path like
-# "Hub/Scripts/X.lua" resolves (server.js ROOT).
-REPO_ROOT="$(cd "$DEX_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "$DEX_DIR/../../.." && pwd)"
 SERVER_JS="$DEX_DIR/server.js"
 AUTOEXEC_SRC="$DEX_DIR/autoexec_dexbridge.lua"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -84,7 +66,6 @@ echo "wrote $PLIST"
 
 UID_NUM="$(id -u)"
 launchctl bootout "gui/$UID_NUM/$LABEL" 2>/dev/null || true
-# bootout returns before the old job is gone -> bootstrap right after fails with "5: Input/output error"
 for i in $(seq 1 10); do
   if launchctl bootstrap "gui/$UID_NUM" "$PLIST" 2>/dev/null; then break; fi
   if [ "$i" -eq 10 ]; then launchctl bootstrap "gui/$UID_NUM" "$PLIST"; fi
@@ -93,7 +74,6 @@ done
 launchctl enable "gui/$UID_NUM/$LABEL"
 launchctl kickstart -k "gui/$UID_NUM/$LABEL"
 
-# executor autoexec folders (only the ones that exist)
 AUTOEXEC_DIRS=(
   "$HOME/Opiumware/autoexec"
   "$HOME/Hydrogen/autoexec"

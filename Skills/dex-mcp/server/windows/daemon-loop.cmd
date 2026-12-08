@@ -1,7 +1,4 @@
 @echo off
-REM Dex_Mcp watchdog loop. Starts the daemon and restarts it if node ever exits.
-REM Never launches a second node while the port already answers, so running this
-REM twice is harmless. Launch it hidden via start-daemon-hidden.vbs.
 
 cd /d "%~dp0.."
 

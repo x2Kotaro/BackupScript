@@ -9,7 +9,7 @@ Claude สั่งอ่าน instance tree / properties / decompile script / 
 ## โครงสร้าง
 
 ```
-Dex_Mcp/
+Skills/dex-mcp/server/
   server.js               MCP server + HTTP listener 127.0.0.1:8790  (Node, zero dependency)
                           GET /bridge.lua = เสิร์ฟ DexBridge.lua ให้ autoexec / teleport โหลด
   DexBridge.lua           รันในโปรแกรม executor — โหลด Dex++ แล้วต่อกลับมาที่ server
@@ -52,10 +52,10 @@ server.js รันได้ 2 โหมด เลือกเอาอันเ
 
 **วิธี A — daemon (แนะนำ)**
 
-**Mac:** รันครั้งเดียว `bash Dex_Mcp/macos/install.sh` — launchd สตาร์ท daemon ตอน login + ก็อป autoexec ให้เลย
-(ถอด: `bash Dex_Mcp/macos/uninstall.sh` / log: `tail -f ~/Library/Logs/com.valkyrie.dexmcp.log`)
+**Mac:** รันครั้งเดียว `bash Skills/dex-mcp/server/macos/install.sh` — launchd สตาร์ท daemon ตอน login + ก็อป autoexec ให้เลย
+(ถอด: `bash Skills/dex-mcp/server/macos/uninstall.sh` / log: `tail -f ~/Library/Logs/com.valkyrie.dexmcp.log`)
 
-**Windows:** ดับเบิลคลิก `Dex_Mcp/windows/start-daemon.cmd` (หรือ `npm run daemon`) แล้วปล่อยค้างไว้ จากนั้นลงทะเบียนแบบ http:
+**Windows:** ดับเบิลคลิก `Skills/dex-mcp/server/windows/start-daemon.cmd` (หรือ `npm run daemon`) แล้วปล่อยค้างไว้ จากนั้นลงทะเบียนแบบ http:
 
 ```powershell
 claude mcp add dex --scope user --transport http http://127.0.0.1:8790/mcp
@@ -80,7 +80,7 @@ daemon อยู่ยาวข้าม session ของ Claude ทั้ง�
 **วิธี B — stdio (Claude spawn เอง)**
 
 ```powershell
-claude mcp add dex --scope user -- node d:/ProjectValkyrieHub/Dex_Mcp/server.js
+claude mcp add dex --scope user -- node d:/ProjectValkyrieHub/Skills/dex-mcp/server/server.js
 ```
 
 ง่ายกว่าแต่ `server.js` ตายพร้อม session ทุกครั้ง พอร์ต 8790 ปิด DexBridge ในเกมเลยขึ้น
@@ -292,7 +292,7 @@ claude mcp remove dex --scope user
 claude mcp add dex --scope user --transport http http://127.0.0.1:8790/mcp
 ```
 
-แล้วเปิด `windows/start-daemon.cmd` ค้างไว้ (หรือใส่ shortcut ของ `windows/start-daemon-hidden.vbs` ใน `shell:startup`) / Mac: `bash Dex_Mcp/macos/install.sh`
+แล้วเปิด `windows/start-daemon.cmd` ค้างไว้ (หรือใส่ shortcut ของ `windows/start-daemon-hidden.vbs` ใน `shell:startup`) / Mac: `bash Skills/dex-mcp/server/macos/install.sh`
 
 > ถ้าเปิด daemon แล้วเจอ `port 8790 already in use` แปลว่ายังมี `server.js` แบบ stdio
 > ค้างจาก session เก่าอยู่ — ปิด Claude Code ให้หมดก่อน แล้วค่อยเปิด daemon

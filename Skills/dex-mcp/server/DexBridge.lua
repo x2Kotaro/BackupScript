@@ -1,40 +1,16 @@
---[[
-	DexBridge.lua
-	Connects a running Dex++ (out.lua) instance to the local Dex_Mcp server,
-	so Claude can read the instance tree, properties, and decompiled scripts.
-
-	Run this inside your executor. It will:
-	  1. Load Dex++ (patched so its internals are reachable), or reuse one already loaded.
-	  2. Long-poll http://127.0.0.1:8790/cmd and execute whatever the MCP server sends.
-
-	Stop it later with:  getgenv().DexBridgeStop()
-]]
-
 local CONFIG = {
 	Host = "http://127.0.0.1:8790",
-	Token = "", -- must match DEX_MCP_TOKEN on the server; "" = disabled
-	Gap = 0.05, -- seconds between polls when idle
-	MaxNodes = 2000, -- hard cap on nodes returned by dex_tree
-	MaxDepth = 5, -- hard cap on dex_tree depth
-	MaxString = 4000, -- truncate long string values (decompile output is exempt)
-	AntiAFK = true, -- prevent 20-minute idle disconnects (set false to disable)
-
-	-- Where to get the Dex++ source when it is not already loaded.
-	-- Leave DexUrl empty to rely on getgenv().DexSource or a local out.lua file.
+	Token = "",
+	Gap = 0.05,
+	MaxNodes = 2000,
+	MaxDepth = 5,
+	MaxString = 4000,
+	AntiAFK = true,
 	DexUrl = "",
 	DexFile = "out.lua",
-
-	-- Where to get *this* file back from after a teleport. A teleport keeps the executor
-	-- injected but throws away every Lua state it holds, so the bridge has to hand itself
-	-- to queue_on_teleport to survive one. URL (served by server.js = always the repo copy)
-	-- is tried first, then a copy in the executor workspace.
 	BridgeUrl = "http://127.0.0.1:8790/bridge.lua",
 	BridgeFile = "DexBridge.lua",
 }
-
----------------------------------------------------------------------------
--- 1. Get Dex++ loaded with its internals exported
----------------------------------------------------------------------------
 
 local ANCHOR = "Main.AppControls.Lib.InitAfterMain(appTable)"
 local INJECT = "getgenv().DexMain = Main getgenv().DexApps = appTable "
@@ -118,10 +94,6 @@ if type(request) ~= "function" then
 	error("DexBridge: your executor exposes no HTTP request function. Cannot bridge.")
 end
 
----------------------------------------------------------------------------
--- 2. Serialization helpers (everything below must be JSON-safe)
----------------------------------------------------------------------------
-
 local function safePath(inst)
 	local ok, full = pcall(function()
 		return inst:GetFullName()
@@ -145,7 +117,6 @@ local function serialize(v)
 	elseif t == "string" then
 		return clampString(v)
 	elseif t == "number" then
-		-- JSON has no NaN / Infinity
 		if v ~= v or v == math.huge or v == -math.huge then
 			return tostring(v)
 		end
@@ -171,10 +142,6 @@ local function serialize(v)
 		return { __type = t, Value = clampString(tostring(v)) }
 	end
 end
-
----------------------------------------------------------------------------
--- 3. Path resolution
----------------------------------------------------------------------------
 
 local function resolve(args)
 	local parts = args.path_parts
@@ -210,10 +177,6 @@ local function resolve(args)
 
 	return current
 end
-
----------------------------------------------------------------------------
--- 4. Operation handlers
----------------------------------------------------------------------------
 
 local handlers = {}
 
@@ -255,7 +218,6 @@ function handlers.tree(args)
 		return string.find(string.lower(inst.ClassName), lowerFilter, 1, true) ~= nil
 	end
 
-	-- returns the node and whether it or anything kept below it matches class_filter
 	local function build(inst, d)
 		local children = inst:GetChildren()
 		local node = {
@@ -410,10 +372,6 @@ local MessageKind = {
 	[Enum.MessageType.MessageError] = "error",
 }
 
--- Injection. exec() runs a chunk inline and waits for it, which is fine for a one-liner and
--- useless for a real script: anything that builds a UI and then loops forever would hold the
--- bridge until the server's timeout. This runs the chunk on its own thread instead, and only
--- listens to the console for a moment to report back what came out of it.
 function handlers.inject(args)
 	local source = args.source
 	if type(source) ~= "string" or source == "" then
@@ -428,9 +386,6 @@ function handlers.inject(args)
 		error("compile error: " .. tostring(compileErr), 0)
 	end
 
-	-- the scripts in this repo park their teardown in getgenv() (ValkyrieCleanup); calling it
-	-- before the new copy runs is what keeps a re-inject from stacking two windows and two
-	-- sets of loops on the same character
 	local cleanupName = args.cleanup
 	local cleanupRan = false
 
@@ -476,8 +431,6 @@ function handlers.inject(args)
 
 	return {
 		Chunk = chunkName,
-		-- a script still running when the window closed is the normal result for anything
-		-- with a UI; "returned" means it ran to the end, "errored" is the one to read
 		Status = finished and (ok and "returned" or "errored") or "running",
 		Error = (finished and not ok) and clampString(tostring(err)) or nil,
 		CleanupCalled = cleanupRan and cleanupName or nil,
@@ -487,15 +440,6 @@ function handlers.inject(args)
 	}
 end
 
--- Remote spy.
---
--- Every FireServer / InvokeServer the client makes, from any script, with the script that
--- made the call. This exists because a kick can arrive while the injected script is doing
--- nothing at all, and the only way to tell "we sent something" from "one of the game's own
--- client scripts reported us" is to watch the wire rather than the hub.
---
--- The hook is installed once and left in place; start / stop only decide whether records
--- are kept, because unhooking a namecall metamethod is the part that goes wrong.
 local Spy = {
 	installed = false,
 	recording = false,
@@ -557,8 +501,6 @@ local function spyArgs(...)
 	return table.concat(parts, ", ")
 end
 
--- which script the call came from. A line naming one of the game's own scripts is the
--- interesting one: that is the game reporting, not us.
 local function spyCaller()
 	if not (debug and debug.info) then
 		return "?"
@@ -629,8 +571,6 @@ local function spyInstall()
 		table.insert(notes, "no namecall hook (executor lacks hookmetamethod/getnamecallmethod/newcclosure)")
 	end
 
-	-- remote.FireServer(remote, ...) never reaches __namecall, so the two functions are
-	-- hooked directly as well where the executor allows it
 	if hookfunction and newcclosure then
 		local okFire = pcall(function()
 			local proto = Instance.new("RemoteEvent").FireServer
@@ -664,16 +604,6 @@ local function spyInstall()
 	return table.concat(notes, "; ")
 end
 
--- Every RemoteEvent the client can reach, wherever it lives.
---
--- This used to look for one folder called "Remotes" and give up when there was none, which
--- meant it silently watched nothing in every game that names the folder something else --
--- Steal An Egg keeps its remotes in ReplicatedStorage.Network, and the spy reported zero
--- watched remotes there while the game was talking to the server the whole time.
---
--- So the services are swept whole, and DescendantAdded keeps up with remotes the game
--- creates later. The cap is there because a game with thousands of remotes would otherwise
--- cost thousands of live connections.
 local SPY_SERVICES = { "ReplicatedStorage", "ReplicatedFirst", "Workspace", "Lighting" }
 local SPY_WATCH_CAP = 600
 
@@ -731,7 +661,6 @@ local function spyWatchIncoming()
 				table.insert(places, string.format("%s=%d", name, added))
 			end
 
-			-- remotes the game parents in after the sweep are picked up as they appear
 			if not Spy.growers[name] then
 				local okGrow, grower = pcall(function()
 					return service.DescendantAdded:Connect(function(instance)
@@ -818,7 +747,6 @@ function handlers.spy(args)
 
 	local picked = {}
 
-	-- newest first while picking so the cap keeps the latest, then flipped back
 	for i = #Spy.records, 1, -1 do
 		local entry = Spy.records[i]
 		local pass = true
@@ -857,7 +785,6 @@ function handlers.spy(args)
 	}
 end
 
--- the console backlog, for the error that lands after inject stopped listening
 function handlers.console(args)
 	local count = math.clamp(tonumber(args.count) or 50, 1, 300)
 	local filter = (type(args.filter) == "string" and args.filter ~= "") and string.lower(args.filter) or nil
@@ -873,7 +800,6 @@ function handlers.console(args)
 
 	local picked = {}
 
-	-- newest first while picking, so the cap keeps the most recent lines, then flipped back
 	for i = #history, 1, -1 do
 		local entry = history[i]
 		local kind = MessageKind[entry.messageType] or tostring(entry.messageType)
@@ -894,10 +820,6 @@ function handlers.console(args)
 
 	return { Count = #picked, Total = #history, Lines = picked }
 end
-
----------------------------------------------------------------------------
--- 5. Bridge loop
----------------------------------------------------------------------------
 
 local function post(path, body)
 	local headers = { ["Content-Type"] = "application/json" }
@@ -987,25 +909,11 @@ getgenv().DexBridgeStop = function()
 	end
 	warn("[DexBridge] stopping")
 end
-getgenv().DexBridgeLoading = nil -- autoexec / teleport loader claim (see autoexec_dexbridge.lua)
-
----------------------------------------------------------------------------
--- Survive a teleport
---
--- Server hops, rejoins and the game's own TeleportService calls all end the Lua state the
--- bridge lives in, which is why the connection died on every session change. queue_on_teleport
--- hands the executor a chunk to run on the other side, so the bridge is back a second or two
--- after the new place loads without anyone re-pasting it.
---
--- This does not cover a crash or a fresh client launch - nothing survives those but an
--- autoexec entry, since the executor has to inject before any Lua of ours can run.
----------------------------------------------------------------------------
+getgenv().DexBridgeLoading = nil
 
 do
 	local queueTeleport = queue_on_teleport or (syn and syn.queue_on_teleport)
 
-	-- Same fetch as autoexec_dexbridge.lua: executor request() (HttpGet to 127.0.0.1 is blocked
-	-- on some executors), retried while the daemon is still starting, workspace file as fallback.
 	local function bridgeChunk()
 		if CONFIG.BridgeUrl == "" and CONFIG.BridgeFile == "" then
 			return nil
@@ -1015,7 +923,6 @@ do
 			[[
 task.spawn(function()
 	if not game:IsLoaded() then game.Loaded:Wait() end
-	-- autoexec and this queue can both fire in the same place: first one claims it
 	if getgenv().DexBridgeStop or getgenv().DexBridgeLoading then return end
 	getgenv().DexBridgeLoading = true
 	local Url, File = %q, %q
@@ -1052,7 +959,6 @@ end)]],
 		if not chunk then
 			warn("[DexBridge] neither CONFIG.BridgeFile nor CONFIG.BridgeUrl is set - the bridge will not survive a teleport")
 		else
-			-- OnTeleport fires more than once per teleport, and every fire queues another copy
 			getgenv().DexBridgeQueued = false
 
 			local Players = game:GetService("Players")
@@ -1075,7 +981,6 @@ end)]],
 	end
 end
 
--- one id per Lua state: the server drops its decompile cache when a new one starts polling
 local SessionId = HttpService:GenerateGUID(false)
 
 task.spawn(function()

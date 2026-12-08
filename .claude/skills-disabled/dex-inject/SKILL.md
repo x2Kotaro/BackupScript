@@ -20,7 +20,7 @@ edit → run → read-the-error loop; everything else here supports it.
 ## Before injecting
 
 1. `dex_status`. If it times out the bridge is not running. `autoexec_dexbridge.lua` (in the
-   executor autoexec folder, installed by `Dex_Mcp/macos/install.sh`) reloads it on every
+   executor autoexec folder, installed by `Skills/dex-mcp/server/macos/install.sh`) reloads it on every
    inject, and the bridge re-queues itself on teleport — after a teleport give it ~20s, then
    ask the user to re-inject the executor. Check `curl http://127.0.0.1:8790/ping` if the
    daemon itself may be down.
