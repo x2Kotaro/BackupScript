@@ -3789,11 +3789,11 @@ end
 function M.Run(Options)
     if M.Busy then return false end
     M.Busy = true
-    local Me, Failed, Moving = Players.LocalPlayer, nil, false
+    local Me, Failed, Moving, Why = Players.LocalPlayer, nil, false, nil
     local function Live() return not Options.Alive or Options.Alive() end
     local Connections = {
-        Teleport.TeleportInitFailed:Connect(function(Player, Result)
-            if Player == Me then Failed = Result and Result.Name or "Failure" end
+        Teleport.TeleportInitFailed:Connect(function(Player, Result, Message)
+            if Player == Me then Failed, Why = Result and Result.Name or "Failure", Message end
         end),
         Me.OnTeleport:Connect(function(State)
             if State == Enum.TeleportState.Failed then Failed = Failed or "Failure"
@@ -3801,12 +3801,32 @@ function M.Run(Options)
         end),
     }
     local Ok, Err = pcall(function()
-        local Tried = {}
+        local Tried, Bad = {}, 0
         M.Mark(game.JobId)
         for Try = 1, M.Tries do
+            -- measured 2026-12-08: every JobId join failed ("A Http error has occurred" / no answer) while a plain
+            -- Teleport to the place went through at once = after 2 such fails join any server instead
+            if Bad >= 2 then
+                if not Live() then return end
+                Failed, Moving, Why = nil, false, nil
+                M.Log("try " .. Try .. " random server (JobId joins failing)")
+                if Options.OnTry then pcall(Options.OnTry, Try, nil) end
+                M.TryAt = os.clock()
+                local Sent = pcall(function() Teleport:Teleport(game.PlaceId, Me) end)
+                local From = os.clock()
+                while Sent and Live() and not Failed and os.clock() - From < (Moving and M.MovingWait or M.Wait) do task.wait(0.1) end
+                M.Last = Failed or (Sent and "NoAnswer" or "Error")
+                if not Live() then return end
+                M.Log("fail " .. tostring(M.Last) .. (Why and (" " .. tostring(Why):sub(1, 60)) or ""))
+                M.ClearPrompt()
+                pcall(Teleport.TeleportCancel, Teleport)
+                Bad = 0
+                task.wait(math.max(1, tonumber(Options.RetryWait) or M.RetryWait))
+                continue
+            end
             local Pick = M.Next(Options, Tried)
             if not Live() then return end
-            Failed, Moving = nil, false
+            Failed, Moving, Why = nil, false, nil
             if Options.OnTry then pcall(Options.OnTry, Try, Pick) end
             M.Log(("try %d %s %s"):format(Try, tostring(Options.Mode), Pick and ("%s soon=%s %s/%s"):format(Pick.id:sub(1, 8),
                 tostring(Pick.soon), tostring(Pick.playing), tostring(Pick.maxPlayers)) or "none"))
@@ -3821,7 +3841,8 @@ function M.Run(Options)
                 M.Last = Failed or (Sent and "NoAnswer" or "Error")
                 if not Live() then return end
                 M.Mark(Pick.id, M.FailedFor)
-                M.Log("fail " .. tostring(M.Last))
+                M.Log("fail " .. tostring(M.Last) .. (Why and (" " .. tostring(Why):sub(1, 60)) or ""))
+                Bad = (M.Last == "NoAnswer" or M.Last == "Failure" or M.Last == "IsTeleporting") and Bad + 1 or 0
                 if Options.OnFail then pcall(Options.OnFail, Try, M.Last) end
                 M.ClearPrompt()
                 -- measured 2026-12-08: try 1 got no answer, then all 8 tries failed IsTeleporting (Roblox still holds the
