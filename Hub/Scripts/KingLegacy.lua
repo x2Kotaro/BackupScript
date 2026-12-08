@@ -187,7 +187,7 @@ local DefaultConfiguration = {
     ["HideGameUi"] = false,
     ["AutoHopTimer"] = false,
     ["AutoHopMinutes"] = 30,
-    ["HopDelay"] = 10,
+    ["HopDelay"] = 5,
     ["HopRetryDelay"] = 3,
     ["AutoFish"] = false,
     ["FishUseSpot"] = false,
@@ -3824,6 +3824,9 @@ function M.Run(Options)
                 M.Log("fail " .. tostring(M.Last))
                 if Options.OnFail then pcall(Options.OnFail, Try, M.Last) end
                 M.ClearPrompt()
+                -- measured 2026-12-08: try 1 got no answer, then all 8 tries failed IsTeleporting (Roblox still holds the
+                -- first request) = cancel it before the next try
+                if M.Last == "NoAnswer" or M.Last == "IsTeleporting" then pcall(Teleport.TeleportCancel, Teleport) end
                 -- Flooded = too many teleports / IsTeleporting = the last one is still running / else Join Retry Delay
                 -- (user 2026-12-03: joins back to back into full servers jam Roblox's prompt)
                 local Gap = math.max(1, tonumber(Options.RetryWait) or M.RetryWait)
@@ -3973,6 +3976,14 @@ function Boss.AnyHopOn()
         if Config()[Key] then return true end
     end
     return false
+end
+function Boss.SetHopDelay(Value, Other)
+    Value = tonumber(Value)
+    if not Value or Config().HopDelay == Value then return end
+    Config().HopDelay = Value
+    SaveConfiguration()
+    local Set = Library.SetFlags and Library.SetFlags[Other]
+    if Set then pcall(Set, Value) end
 end
 function Boss.HopOff()
     for _, Key in ipairs(Boss.HopKeys) do
@@ -7788,7 +7799,28 @@ end
 function Items.LegacyLightning(Item, Step)
     local Island = Items.LegacyIsland()
     if not Island then
-        Items.Say(Item, ("Step %d: waiting for Legacy Island (lightning 10x)"):format(Item.Index))
+        -- user 2026-12-08: Legacy Island = Depth King's island -> follow his timer (Items.WantDepth = Item Hop looks
+        -- for a server where he spawns soon), wait at his spot; never hit him (the island goes with him)
+        local Label = ("Step %d: Legacy Island lightning 10x"):format(Item.Index)
+        Items.WantDepth = os.clock()
+        for _, Folder in ipairs(Boss.Folders()) do
+            for _, Model in ipairs(Folder:GetChildren()) do
+                local Root = Model.Name:find(Items.DepthName, 1, true) and Game.MobRoot(Model)
+                if Root then
+                    Items.Say(Item, Label .. " - Depth King is up, going to his island")
+                    return { Stand = Root.Position + Vector3.new(0, 40, 0), NoCombat = true }
+                end
+            end
+        end
+        if Items.DepthDead() then
+            Items.Say(Item, Label .. " - Depth King is dead in this server")
+            return { Wait = true }
+        end
+        local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
+        local Text = Area and Area:GetAttribute("Text")
+        local Left = Boss.TimerSeconds(Text)
+        Items.Say(Item, ("%s - Depth King spawns in %s"):format(Label, tostring(Text or "?")))
+        if Area and (not Left or Left <= 120) then return { Stand = Area.Position + Vector3.new(0, 60, 0), NoCombat = true } end
         return { Wait = true }
     end
     if not (Item.Ground and Item.GroundOf == Island) then
@@ -12096,6 +12128,10 @@ ItemSection:Toggle({
         if Value then Items.Hop.Start() end
     end
 })
+-- user 2026-12-08: hop delay settable next to Hop Server too (same value as Server > Hop Delay, kept in sync)
+ItemSection:Slider({ Name = "Hop Delay", Description = "Seconds the hop popup waits before changing server. 0 = hop at once",
+    Flag = "KLItemHopDelay", Min = 0, Max = 60, Default = Config().HopDelay, Suffix = "s",
+    Callback = function(Value) Boss.SetHopDelay(Value, "KLHopDelay") end })
 ItemSection:Dropdown({
     Name = "Boss Spawn Within",
     Description = "Hop Server stays when the boss spawns within this time, else joins a server where it does (sea events, Depth King, Third Sea sea bosses, rare bosses, Bushido Ape). Separate from Sea Event",
@@ -14452,7 +14488,8 @@ Library:AddLanguage("th", {
     ["Hopping server in %ds"] = "จะย้ายเซิร์ฟใน %d วิ",
     ["Server hop turned off"] = "ปิดย้ายเซิร์ฟแล้ว",
     ["Hop Delay"] = "เวลารอก่อนย้ายเซิร์ฟ",
-    ["Every automatic hop waits Hop Delay with a popup at the bottom right: Turn Off Hop stops it, Hop Now skips the wait. 0 = hop at once"] = "ย้ายเซิร์ฟอัตโนมัติทุกครั้งจะรอตามเวลารอก่อนย้าย พร้อมป็อปอัพมุมขวาล่าง: ปิดย้ายเซิร์ฟ = หยุดย้าย, ย้ายเลย = ไม่ต้องรอ / 0 = ย้ายทันที",
+    ["Seconds the hop popup waits before changing server. 0 = hop at once"] = "จำนวนวินาทีที่ป็อปอัพรอก่อนย้ายเซิร์ฟ / 0 = ย้ายทันที",
+    ["Every automatic hop waits Hop Delay with a popup on the right edge: Turn Off Hop stops it, Hop Now skips the wait. 0 = hop at once"] = "ย้ายเซิร์ฟอัตโนมัติทุกครั้งจะรอตามเวลารอก่อนย้าย พร้อมป็อปอัพที่ขอบขวา: ปิดย้ายเซิร์ฟ = หยุดย้าย, ย้ายเลย = ไม่ต้องรอ / 0 = ย้ายทันที",
     ["Join Retry Delay"] = "เวลารอก่อนลองเข้าเซิร์ฟใหม่",
     ["Join Retry Delay: wait between join tries when a server is full or the join fails (joining full servers back to back jams Roblox's error screen)"] = "เวลารอก่อนลองเข้าเซิร์ฟใหม่: เว้นระยะเมื่อเซิร์ฟเต็มหรือเข้าไม่ได้ (เข้าเซิร์ฟเต็มรัวๆ ทำให้หน้าจอ error ของ Roblox ค้าง)",
 })
@@ -14472,10 +14509,10 @@ ServerSection:Toggle({ Name = "Auto Hop", Description = "Hop to another server o
 ServerSection:Slider({ Name = "Auto Hop Every", Flag = "KLAutoHopMinutes", Min = 5, Max = 180, Default = Config().AutoHopMinutes, Suffix = "m",
     Callback = Setting("AutoHopMinutes") })
 ServerSection:Slider({ Name = "Hop Delay", Flag = "KLHopDelay", Min = 0, Max = 60, Default = Config().HopDelay, Suffix = "s",
-    Callback = Setting("HopDelay") })
+    Callback = function(Value) Boss.SetHopDelay(Value, "KLItemHopDelay") end })
 ServerSection:Slider({ Name = "Join Retry Delay", Flag = "KLHopRetryDelay", Min = 1, Max = 15, Default = Config().HopRetryDelay, Suffix = "s",
     Seperator = false, Callback = Setting("HopRetryDelay") })
-ServerSection:Label("Every automatic hop waits Hop Delay with a popup at the bottom right: Turn Off Hop stops it, Hop Now skips the wait. 0 = hop at once", true)
+ServerSection:Label("Every automatic hop waits Hop Delay with a popup on the right edge: Turn Off Hop stops it, Hop Now skips the wait. 0 = hop at once", true)
 ServerSection:Label("Join Retry Delay: wait between join tries when a server is full or the join fails (joining full servers back to back jams Roblox's error screen)", true)
 
 local JobSection = ServerPage:Section({ Name = "Job ID", Icon = "server", Side = 2 })
