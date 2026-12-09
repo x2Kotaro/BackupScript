@@ -3553,6 +3553,32 @@ function M.Timers()
     return List
 end
 
+-- Second Sea: one shared timer for Sea King / Hydra (attr Hydra = this round is Hydra) + the Ghost Ship timer
+function M.SecondTimers()
+    local List = {}
+    local King, Ghost = Storage:GetAttribute("SeaMonsterSpawnText"), Storage:GetAttribute("GhostShipSpawnText")
+    if King ~= nil then
+        table.insert(List, { Key = Storage:GetAttribute("Hydra") == true and "HydraSeaKing" or "SeaKing", Left = M.Seconds(King), Shared = true })
+    end
+    if Ghost ~= nil then table.insert(List, { Key = "Ghost Ship", Left = M.Seconds(Ghost) }) end
+    -- marker timers here too (measured 2026-12-09: Areas.SerpentLocation counts in the Second Sea)
+    for _, Name in ipairs({ "Island", "Areas" }) do
+        local Folder = workspace:FindFirstChild(Name)
+        for _, Part in ipairs(Folder and Folder:GetChildren() or {}) do
+            local Key = M.Markers[Part.Name]
+            local Left = Key and Part:IsA("BasePart") and M.Seconds(Part:GetAttribute("Text"))
+            if Left then table.insert(List, { Key = Key, Left = Left, Part = Part }) end
+        end
+    end
+    return List
+end
+
+-- every boss timer of this sea, for the hop records (Timers() stays Third Sea only: the boss UI adds Sea 2 itself)
+function M.AllTimers()
+    if Storage:GetAttribute("ThirdSeaMonsterSpawnText") ~= nil then return M.Timers() end
+    return M.SecondTimers()
+end
+
 -- every timer of a wanted boss that is out or due within Minutes
 function M.Soon(Want, Minutes)
     local Out = {}
@@ -3578,13 +3604,17 @@ M.AgeSlack = 60 -- a target must beat this server's own timer by this much
 -- 2026-11-29, 5 of 5 servers aged 0:50-1:41 matched the 2:30 first spawn to the second, 10 of 10 aged 2:07-2:28 had
 -- it already (earliest at age 1:58) -> the first-spawn guess is only used up to this age
 M.TrustAge = { ["Depth King"] = 6600 }
+-- seconds after its due time a sea event is still worth joining for (out, players on it)
+M.OutGrace = { SeaKing = 90, HydraSeaKing = 120, ["Ghost Ship"] = 90 }
 -- user 2026-11-29 ("หาแบบนี้ซวย ... หา server ใกล้เคียงสุดได้เลย ถ้าไม่เจอกด ref"): no Spawn Within window any more -
 -- the server whose first spawn is the soonest (AgeLead or more away) is joined, nothing = ask the list again
 -- (what Refresh in the game's browser does), never a random server
+-- user 2026-12-09 "ทุกตัวที่มีเวลาเกิดให้หาแบบใกล้เคียง": every wanted boss is picked by the records (Known); only
+-- the ones with a measured first spawn (FirstAt) can also be guessed from a server's age
 function M.AgeFirsts(Want)
     local Firsts = {}
-    for Key, At in pairs(M.FirstAt) do
-        if Want[Key] then table.insert(Firsts, { Key = Key, At = At }) end
+    for Key, On in pairs(Want) do
+        if On then table.insert(Firsts, { Key = Key, At = M.FirstAt[Key] }) end
     end
     return Firsts
 end
@@ -3603,16 +3633,20 @@ function M.Known()
     return Out
 end
 
--- write down this server's timers of the wanted bosses (Key = os.time() it is due)
-function M.Learn(Want)
+-- write down every boss timer of this server (Key = os.time() it is due), wanted or not: any later hunt can use it.
+-- Sea King / Hydra share one timer = the round that is not coming is dropped
+M.Shared = { SeaKing = "HydraSeaKing", HydraSeaKing = "SeaKing" }
+function M.Learn()
     local Now, Rec, Changed = os.time(), nil, false
-    for _, Each in ipairs(M.Timers()) do
-        if Each.Key and Want[Each.Key] and Each.Left then
+    for _, Each in ipairs(M.AllTimers()) do
+        if Each.Key and Each.Left then
             local List = M.Known()
             Rec = Rec or List[game.JobId] or {}
             local Due = Now + Each.Left
             if math.abs((tonumber(Rec[Each.Key]) or 0) - Due) > 3 then Changed = true end
             Rec[Each.Key] = Due
+            local Other = Each.Shared and M.Shared[Each.Key]
+            if Other and Rec[Other] then Rec[Other], Changed = nil, true end
         end
     end
     if not (Rec and Changed) then return end
@@ -3631,7 +3665,9 @@ function M.AgeIn(Firsts, Each, Known, Now)
         local In
         if Rec and tonumber(Rec[First.Key]) then
             In = tonumber(Rec[First.Key]) - Now
-        elseif Born and (Now - Born) <= (M.TrustAge[First.Key] or math.huge) then
+            -- a sea event that came out moments ago is still being fought there = as good as due now
+            if In < M.AgeLead and In > -(M.OutGrace[First.Key] or 0) then In = M.AgeLead end
+        elseif Born and First.At and (Now - Born) <= (M.TrustAge[First.Key] or math.huge) then
             In = First.At - (Now - Born)
         end
         if In and In >= M.AgeLead and (not Best or In < Best) then Best = In end
@@ -3642,10 +3678,10 @@ end
 -- soonest timer of a wanted boss in this server / nil = none counting (also written down for later)
 function M.HereLeft(Want)
     local Here
-    for _, Each in ipairs(M.Timers()) do
+    for _, Each in ipairs(M.AllTimers()) do
         if Each.Key and Want[Each.Key] and Each.Left and (not Here or Each.Left < Here) then Here = Each.Left end
     end
-    if Here then pcall(M.Learn, Want) end
+    pcall(M.Learn)
     return Here
 end
 
@@ -10331,14 +10367,27 @@ BossUi.Hop = Loop("BossHop", "BossHop", 0.5, function()
     if Boss.AnySummoned() then return end
     -- Boss Not Up = Farm & Summon: farming a summon item / summoning here = stay
     if Boss.SummonBusy and Boss.SummonBusy() then return end
-    -- Sea Boss on in the Third Sea: a picked one counting down within Spawn Within = stay, else hop by its first spawn
+    -- picked bosses with a timer (Sea Boss / Sea Event / Galleon, user 2026-12-09 "ทุกตัวที่มีเวลาเกิด"): one counting
+    -- down within Spawn Within = stay, else hop to the server whose recorded timer (or Depth King / Serpent first
+    -- spawn) is soonest
     local SeaKeys, Minutes = { }, Config().SeaEventHopMinutes
-    local SeaKind = Boss.ByKey.SeaBoss
-    if Config()[SeaKind.Toggle] and ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText") ~= nil then
-        local List = Config()[SeaKind.List] or { }
-        for _, Name in ipairs(#List > 0 and List or SeaKind.Names) do SeaKeys[Name] = true end
-        for _, Each in ipairs(Boss.Hops.Soon(SeaKeys, tonumber(Minutes) or 5)) do
-            if Each.Left then return end
+    for _, Id in ipairs({ "SeaBoss", "SeaEvent", "Galleon" }) do
+        local Kind = Boss.ByKey[Id]
+        if Kind and Config()[Kind.Toggle] then
+            local List = Config()[Kind.List] or { }
+            for _, Name in ipairs(#List > 0 and List or Kind.Names or { }) do SeaKeys[Name] = true end
+        end
+    end
+    if next(SeaKeys) then
+        local Window = (tonumber(Minutes) or 5) * 60
+        if ReplicatedStorage:GetAttribute("ThirdSeaMonsterSpawnText") ~= nil then
+            for _, Each in ipairs(Boss.Hops.Soon(SeaKeys, tonumber(Minutes) or 5)) do
+                if Each.Left then return end
+            end
+        else
+            for _, Each in ipairs(Boss.Hops.AllTimers()) do
+                if SeaKeys[Each.Key] and Each.Left and Each.Left <= Window then return end
+            end
         end
         if Boss.HereBetter(SeaKeys) then return end
     end
@@ -10864,8 +10913,12 @@ function Boss.SeaEventHopStep(Minutes, Extra)
         Boss.SeaSoonAt = nil
     end
     if Boss.ChestTarget() or Boss.ChestHoldPoint() then return end
+    -- user 2026-12-09: like Depth King - a server whose recorded timer is due soonest (Hops.Learn writes every server's
+    -- timers down), else a server not seen yet; nothing better in the list = wait here
+    if Boss.HereBetter(Wanted, Minutes) then return end
     pcall(Boss.QueueSeaHop, Wanted, Minutes)
-    Boss.Hop("No sea event soon - hopping server", Extra)
+    local Age = Boss.MergeHop(Boss.Hops.AgeOptions(Wanted, Minutes), Extra)
+    Boss.Hop("No sea event soon - hopping server", Age)
 end
 BossUi.SeaHop = Loop("SeaEventHop", "SeaEventHop", 2, Boss.SeaEventHopStep)
 
