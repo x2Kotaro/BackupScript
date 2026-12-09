@@ -2899,6 +2899,19 @@ function Boss.Folders()
     return List
 end
 
+-- every mob model of Boss.Folders() in one list, shared for Boss.ModelsFor seconds: Boss.Alive runs several times a
+-- tick and each call made fresh GetChildren lists of every folder (measured 2026-12-09: ~1200 MobRoot calls a second)
+Boss.ModelsFor, Boss.ModelList, Boss.ModelsAt = 0.1, { }, -1e9
+function Boss.Models()
+    if os.clock() - Boss.ModelsAt < Boss.ModelsFor then return Boss.ModelList end
+    local List = { }
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do List[#List + 1] = Model end
+    end
+    Boss.ModelList, Boss.ModelsAt = List, os.clock()
+    return List
+end
+
 -- ชื่อที่ใช้เลือก/จัดลำดับ: ลูกเรือ Ghost Ship (GhostMonster) นับเป็น "Ghost Ship"
 function Boss.KeyOf(Model)
     if Model.Parent and Model.Parent.Name == "GhostMonster" then return "Ghost Ship" end
@@ -2952,16 +2965,14 @@ function Boss.Alive(Kind, IgnorePick)
     end
     local All = next(Wanted) == nil
     local List = { }
-    for _, Folder in ipairs(Boss.Folders()) do
-        for _, Model in ipairs(Folder:GetChildren()) do
-            if Boss.Match(Kind, Model) then
-                local Key = Boss.KeyOf(Model)
-                if All or Wanted[Key] then
-                    local Root, Humanoid = Game.MobRoot(Model)
-                    if Root then
-                        Game.MarkSpawn(Key, Root.Position)
-                        table.insert(List, { Model = Model, Root = Root, Humanoid = Humanoid, Key = Key })
-                    end
+    for _, Model in ipairs(Boss.Models()) do
+        if Boss.Match(Kind, Model) then
+            local Key = Boss.KeyOf(Model)
+            if All or Wanted[Key] then
+                local Root, Humanoid = Game.MobRoot(Model)
+                if Root then
+                    Game.MarkSpawn(Key, Root.Position)
+                    table.insert(List, { Model = Model, Root = Root, Humanoid = Humanoid, Key = Key })
                 end
             end
         end
@@ -8632,9 +8643,20 @@ function Items.Present(Mob)
     return Game.FindMob({ [Model] = true }) ~= nil or Boss.Exists(Model)
 end
 
+-- the game's loot tables never change while we play: one scan per item name (was 66 scans a second, up to 8ms each)
+Items.SourceCache = { }
 function Items.AllSources(Name)
+    local Loot = Items.Loot()
+    local Cached = Items.SourceCache[Name]
+    if Cached and Cached.Loot == Loot then return table.clone(Cached.List) end
+    local List = Items.AllSourcesScan(Name, Loot)
+    Items.SourceCache[Name] = { Loot = Loot, List = List }
+    return table.clone(List)
+end
+
+function Items.AllSourcesScan(Name, Loot)
     local List = { }
-    for Mob, Drops in pairs(Items.Loot()) do
+    for Mob, Drops in pairs(Loot or { }) do
         if type(Drops) == "table" then
             for _, Drop in pairs(Drops) do
                 if type(Drop) == "table" and Drop.ItemName == Name then
@@ -10569,14 +10591,12 @@ end
 Boss.HitLife, Boss.GoneAlive = setmetatable({ }, { __mode = "k" }), 0.25
 function Boss.CreditStep()
     local Now = os.clock()
-    for _, Folder in ipairs(Boss.Folders()) do
-        for _, Model in ipairs(Folder:GetChildren()) do
-            local Root, Humanoid = nil, nil
-            if Boss.DropsChest(Model) then Root, Humanoid = Game.MobRoot(Model) end
-            if Root and Boss.MyTag(Model) then
-                Boss.Hit[Model] = Root.Position
-                if Humanoid then Boss.HitLife[Model] = Humanoid.Health / math.max(Humanoid.MaxHealth, 1) end
-            end
+    for _, Model in ipairs(Boss.Models()) do
+        local Root, Humanoid = nil, nil
+        if Boss.DropsChest(Model) then Root, Humanoid = Game.MobRoot(Model) end
+        if Root and Boss.MyTag(Model) then
+            Boss.Hit[Model] = Root.Position
+            if Humanoid then Boss.HitLife[Model] = Humanoid.Health / math.max(Humanoid.MaxHealth, 1) end
         end
     end
     -- แคมป์ Minion: หีบโผล่เมื่อทั้งแคมป์ตาย -> บอสตายแล้วรอลูกน้อง tier เดียวกันหมดก่อนค่อยนับ (ระหว่างนี้ไม่ลอยรอหีบ)
@@ -13186,9 +13206,13 @@ function Esp.Step()
     local Camera = workspace.CurrentCamera
     local From = (Root and Root.Position) or (Camera and Camera.CFrame.Position)
     if not From or not Esp.Holder() then return end
-    local C, Used = Config(), { }
+    local C, Used, First = Config(), { }, true
     for _, Kind in ipairs(Esp.Kinds) do
         if C[Kind.Toggle] then
+            -- one kind per frame (Esp.Start runs this on its own thread): all kinds at once was a 1ms raw = 30ms+
+            -- obfuscated frame four times a second
+            if not First then task.wait() end
+            First = false
             for _, Each in ipairs(Esp.Gather(Kind.Key, From)) do
                 if Esp.Allowed(C, Kind, Each.Info.Distance) then
                     local Color = Each.Info.Friendly and Esp.Friendly or Kind.Color
@@ -14253,11 +14277,23 @@ function Visual.Watch()
     if Visual.Watching then return end
     Visual.Watching = true
     local L = game:GetService("Lighting")
-    for _, Property in ipairs({ "ClockTime", "FogEnd", "FogStart", "Brightness", "GlobalShadows" }) do
+    -- ClockTime changes every frame (day cycle): measured 2026-12-09 the full Visual.Step ran ~90 times a second.
+    -- Each signal now puts back only its own property, and only when a setting owns it
+    local Fix = {
+        ClockTime = function(C)
+            local Hour = tonumber(C.FreezeHour) or 12
+            if C.FreezeTime and L.ClockTime ~= Hour then L.ClockTime = Hour end
+        end,
+        FogEnd = function(C) if C.NoFog and L.FogEnd ~= 1e6 then L.FogEnd, L.FogStart = 1e6, 1e6 - 1 end end,
+        Brightness = function(C) if C.FullBright and L.Brightness ~= 2 then pcall(Visual.Step) end end,
+        GlobalShadows = function(C) if C.NoShadows and L.GlobalShadows then L.GlobalShadows = false end end,
+    }
+    Fix.FogStart = Fix.FogEnd
+    for Property, Put in pairs(Fix) do
         TrackConnection(L:GetPropertyChangedSignal(Property):Connect(function()
             if Visual.Running and not Visual.Setting then
                 Visual.Setting = true
-                pcall(Visual.Step)
+                pcall(Put, Config())
                 Visual.Setting = false
             end
         end))
@@ -16981,7 +17017,7 @@ local Site = {
     Http = request or http_request or (syn and syn.request) or (http and http.request),
     File = FolderSettings .. "/Web_" .. LocalPlayer.Name .. ".json",
     StartedAt = os.clock(), PostAt = 0, Quiet = 0, Text = "Waiting...",
-    Done = { }, Acks = { }, FastUntil = 0, PollAt = 0, FlagAt = { },
+    Done = { }, Acks = { }, FastUntil = 0, PollAt = 0, FlagAt = { }, StaticFor = 10,
 }
 
 function Site.Key()
@@ -17484,6 +17520,7 @@ end
 function Site.Windows()
     local Out = { }
     local function Add(Key, Title, Subtitle, Build)
+        task.wait() -- one window per frame (Site.Report runs on its own thread)
         local Ok, Tabs = pcall(Build)
         if not Ok then warn("[ValkyrieHub] web window " .. Key .. ": " .. tostring(Tabs)) return end
         local List = { }
@@ -17638,11 +17675,20 @@ function Site.Report(Force)
         Site.Text = "No license key found - run the hub through the loader"
         return
     end
+    -- user 2026-12-09 "หน่ง farm กระตุก": with the page open (live = a report every second) building every control and
+    -- window again took 10-17ms in the raw build = 100-400ms frames in the obfuscated one. They hardly change: rebuilt
+    -- every Site.StaticFor seconds or on a web command (Force), each step on its own frame
+    if Force or not Site.Static or Now - Site.Static.At >= Site.StaticFor then
+        task.wait()
+        local ControlsOk, ControlsJson = pcall(HttpService.JSONEncode, HttpService, Site.Controls())
+        task.wait()
+        local PopupsOk, PopupsJson = pcall(function() return HttpService:JSONEncode({ windows = Site.Windows() }) end)
+        task.wait()
+        Site.Static = { At = os.clock(), Controls = ControlsOk and ControlsJson or nil, Popups = PopupsOk and PopupsJson or nil }
+    end
     local Payload = Site.Payload()
-    local ControlsOk, ControlsJson = pcall(HttpService.JSONEncode, HttpService, Site.Controls())
-    Payload.state.ControlsJson = ControlsOk and ControlsJson or nil
-    local PopupsOk, PopupsJson = pcall(function() return HttpService:JSONEncode({ windows = Site.Windows() }) end)
-    Payload.state.PopupsJson = PopupsOk and PopupsJson or nil
+    Payload.state.ControlsJson = Site.Static.Controls
+    Payload.state.PopupsJson = Site.Static.Popups
     local Acks = Site.Acks
     Payload.acks = Acks
     -- the bag is hundreds of rows: one JSON string, nested keys pass the host's 1000-key limit (same as ControlsJson)
