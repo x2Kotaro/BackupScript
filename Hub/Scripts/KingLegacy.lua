@@ -1911,6 +1911,19 @@ function Game.Require(Module)
     if not Module then return nil end
     if Game.Cache[Module] ~= nil then return Game.Cache[Module] end
     local Ok, Result = pcall(require, Module)
+    -- measured 2026-12-09: QuestChains.Trials ran before Chest.Assets.Modules.Visuals replicated -> "Requested module
+    -- experienced an error while loading" for the rest of the server (Roblox caches the failure; Electro V3 sat idle,
+    -- no plan, no hop). A clone is a fresh module = loads now that its dependencies are there
+    Game.RequireRetry = Game.RequireRetry or { }
+    if not (Ok and type(Result) == "table") and Module:IsA("ModuleScript") and Module.Parent
+        and os.clock() - (Game.RequireRetry[Module] or -1e9) > 10 then
+        Game.RequireRetry[Module] = os.clock()
+        local Copy = Module:Clone()
+        Copy.Name = Module.Name .. "_vk"
+        Copy.Parent = Module.Parent
+        Ok, Result = pcall(require, Copy)
+        Copy:Destroy()
+    end
     if Ok and type(Result) == "table" then
         Game.Cache[Module] = Result
         return Result
@@ -7749,7 +7762,10 @@ end
 function Items.V3Step(Item, Chain, Style)
     local Etc = Game.Remote("Functions", "EtcFunction")
     local Chains = Game.Require(Chest.Assets.Modules:FindFirstChild("QuestChains"))
-    if not (Etc and Chains and Chains[Chain]) then return nil end
+    if not (Etc and Chains and Chains[Chain]) then
+        Items.Say(Item, "Waiting for the game's V3 quest data to load")
+        return nil
+    end
     if os.clock() - (Item.AskedAt or -1e9) > 5 then
         Item.AskedAt = os.clock()
         local Ok, Index, Phase = pcall(Etc.InvokeServer, Etc, "GetQuestDialogue", Chain)
@@ -7835,19 +7851,48 @@ function Items.V3Step(Item, Chain, Style)
     return nil
 end
 
--- user 2026-12-08: Legacy Island = Depth King's island. Measured 2026-12-08 (king up, 7 players on him): every ~5s a
--- Cloud MeshPart then an Impact Part (workspace Effects) lands at the king / the players on him; standing at the island's
--- centre (~640 studs off) got none -> stand next to him (NoCombat: never hit him), follow his timer otherwise
--- (Items.WantDepth = Item Hop looks for a server where he spawns soon)
-Items.StrikeNear = 30
-function Items.StrikeWatch(Item)
+-- user 2026-12-08: Legacy Island = Depth King's island ("Gate of Behemoth" in workspace.Island, a new spot every server)
+-- and the lightning is on the island, not at the king ("ไม่ต้องไปตี dept king สายฟ้ามันอยู่ในเกาะ"). Measured 2026-12-08
+-- with the king up: every ~5s a Cloud (workspace Effects) forms over a random spot of the island; a Cloud MeshPart then
+-- an Impact lands at the king / the players on him. Stand on the island and move under each new cloud over it
+-- (NoCombat: never hit him); follow his timer otherwise (Items.WantDepth = Item Hop looks for a server where he spawns soon)
+Items.StrikeNear, Items.StrikeHold = 30, 2.5
+function Items.BehemothIsland()
+    local Folder = workspace:FindFirstChild("Island")
+    for _, Each in ipairs(Folder and Folder:GetChildren() or { }) do
+        if Each.Name:find("^Gate of Behemoth") and Each:IsA("Model") then return Each end
+    end
+    return nil
+end
+
+function Items.GroundUnder(Island, Point)
+    local Params = RaycastParams.new()
+    Params.FilterType = Enum.RaycastFilterType.Include
+    Params.FilterDescendantsInstances = { Island, workspace.Terrain }
+    local Hit = workspace:Raycast(Vector3.new(Point.X, Point.Y + 400, Point.Z), Vector3.new(0, -1200, 0), Params)
+    return Hit and Hit.Position
+end
+
+function Items.StrikeWatch()
     if Items.StrikeConn then return end
     Items.StrikeConn = TrackConnection(workspace.DescendantAdded:Connect(function(Part)
-        if Part.Name ~= "Impact" or not Part:IsA("BasePart") then return end
+        if not Part:IsA("BasePart") or (Part.Name ~= "Cloud" and Part.Name ~= "Impact") then return end
         task.defer(function()
+            if not Part.Parent then return end
             local _, Root = Game.Character()
-            if Root and Part.Parent and (Root.Position - Part.Position).Magnitude <= Items.StrikeNear then
-                Items.Strikes = (Items.Strikes or 0) + 1
+            if Part.Name == "Impact" then
+                if Root and (Root.Position - Part.Position).Magnitude <= Items.StrikeNear then Items.Strikes = (Items.Strikes or 0) + 1 end
+                return
+            end
+            local Island = Items.BehemothIsland()
+            if not Island then return end
+            local Centre, Size = Island:GetBoundingBox()
+            local Off = Part.Position - Centre.Position
+            if math.abs(Off.X) > Size.X / 2 + 50 or math.abs(Off.Z) > Size.Z / 2 + 50 then return end
+            local Ground = Items.GroundUnder(Island, Part.Position)
+            if Ground then
+                Items.Clouds = (Items.Clouds or 0) + 1
+                Items.StrikeSpot = { Pos = Ground + Vector3.new(0, 3, 0), At = os.clock() }
             end
         end)
     end))
@@ -7856,13 +7901,32 @@ end
 function Items.LegacyLightning(Item, Step)
     local Label = ("Step %d: Legacy Island lightning 10x"):format(Item.Index)
     Items.WantDepth = os.clock()
+    local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
+    local Text = Area and Area:GetAttribute("Text")
+    local Left = Boss.TimerSeconds(Text)
+    local Island = Items.BehemothIsland()
+    if Island and not Items.DepthDead() and not (Left and Left > 120) then
+        Items.StrikeWatch()
+        local Note = ("%s - on the island (clouds %d, struck near us %d)"):format(Label, Items.Clouds or 0, Items.Strikes or 0)
+        local Spot = Items.StrikeSpot
+        if Spot and os.clock() - Spot.At < Items.StrikeHold then
+            Items.Say(Item, Note)
+            return { Stand = Spot.Pos, NoCombat = true }
+        end
+        if not (Item.Ground and Item.GroundOf == Island) then
+            local Centre = Island:GetBoundingBox()
+            Item.Ground, Item.GroundOf = Items.GroundUnder(Island, Centre.Position) or Centre.Position, Island
+        end
+        Items.Say(Item, Note)
+        return { Stand = Item.Ground + Vector3.new(0, 3, 0), NoCombat = true }
+    end
+    -- island not streamed in yet: his model / marker shows where it is
     for _, Folder in ipairs(Boss.Folders()) do
         for _, Model in ipairs(Folder:GetChildren()) do
             local Root = Model.Name:find(Items.DepthName, 1, true) and Game.MobRoot(Model)
             if Root then
-                Items.StrikeWatch(Item)
-                Items.Say(Item, ("%s - next to Depth King (struck near us: %d)"):format(Label, Items.Strikes or 0))
-                return { Stand = Root.Position + Vector3.new(12, 6, 0), NoCombat = true }
+                Items.Say(Item, Label .. " - Depth King is up, going to his island")
+                return { Stand = Root.Position + Vector3.new(0, 60, 0), NoCombat = true }
             end
         end
     end
@@ -7870,9 +7934,6 @@ function Items.LegacyLightning(Item, Step)
         Items.Say(Item, Label .. " - Depth King is dead in this server")
         return { Wait = true }
     end
-    local Area = workspace:FindFirstChild("Areas") and workspace.Areas:FindFirstChild("DepthKingLocation")
-    local Text = Area and Area:GetAttribute("Text")
-    local Left = Boss.TimerSeconds(Text)
     Items.Say(Item, ("%s - Depth King spawns in %s"):format(Label, tostring(Text or "?")))
     if Area and (not Left or Left <= 120) then return { Stand = Area.Position + Vector3.new(0, 60, 0), NoCombat = true } end
     return { Wait = true }
