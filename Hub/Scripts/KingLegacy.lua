@@ -8128,7 +8128,7 @@ function Items.V3Defeat(Item, Chain, Step)
     end
     if not Item.Chase then
         local Me, C = Pvp.Me(), Pvp.Config()
-        C.MinLevel, C.LevelGap, C.MinBounty = 0, nil, 0
+        C.MinLevel, C.LevelGap, C.MinBounty, C.NoRewardGap, C.Limited = 0, nil, 0, nil, nil
         local List = { }
         for _, Info in ipairs(Pvp.Others(Root.Position)) do
             local Stats = Info.Player:FindFirstChild("PlayerStats")
@@ -12697,6 +12697,10 @@ function Pvp.Eligible(Info, Me, C)
     if not Info.Alive then return false, "dead" end
     if not Info.Pvp then return false, "pvp off" end
     if Info.InDungeon then return false, "in dungeon" end
+    if Info.Safe then return false, Info.Safe end
+    if Info.Shield then return false, "spawn shield" end
+    if C.NoRewardGap and math.abs(Info.Level - Me.Level) >= C.NoRewardGap then return false, "no bounty reward" end
+    if C.Limited and C.Limited[Info.Name] then return false, "daily limit" end
     if C.SkipFriends ~= false and Info.Friend then return false, "friend" end
     if Info.Crew and Info.Crew ~= "" and Info.Crew == Me.Crew then return false, "crew" end
     if C.Ignore and C.Ignore[Info.Name] then return false, "ignored" end
@@ -12749,7 +12753,9 @@ function Pvp.Info(Player, From)
     local Stats = Player:FindFirstChild("PlayerStats")
     local Board = Player:FindFirstChild("leaderstats")
     local Character = Player.Character
-    local Root, Humanoid = Character and Game.MobRoot(Character)
+    -- "Character and Game.MobRoot(...)" kept only the Root: Humanoid was always nil, every player read 100% health
+    local Root, Humanoid
+    if Character then Root, Humanoid = Game.MobRoot(Character) end
     local function Stat(Name)
         local Value = Stats and Stats:FindFirstChild(Name)
         return Value and Value.Value
@@ -12765,7 +12771,49 @@ function Pvp.Info(Player, From)
         -- as 0%): no Humanoid = health unknown, count it as full while the character is there
         Health = Humanoid and Humanoid.Health / math.max(Humanoid.MaxHealth, 1) or (Root and 1 or 0),
         Distance = (Root and From) and (Root.Position - From).Magnitude or math.huge,
+        Safe = Root and Pvp.SafeOf(Player, Root.Position) or nil,
+        Shield = Character and Character:FindFirstChildOfClass("ForceField") ~= nil or false,
     }
+end
+
+-- Safe zones (game Client: IsInSafezone / IsInSuperSafezone): XZ inside any part of workspace.Safezone /
+-- workspace.SuperSafeZone, height ignored. Safe Zone = no fighting unless already in combat, Super Safe Zone = never
+-- (live 2026-12-09: Slwwekz in a Safezone part took no damage for 12s).
+function Pvp.ZoneHit(Folder, Position)
+    if not Folder then return false end
+    for _, Part in ipairs(Folder:GetChildren()) do
+        if Part:IsA("BasePart") then
+            local Local = Part.CFrame:Inverse() * Position
+            if math.abs(Local.X) <= math.abs(Part.Size.X / 2) and math.abs(Local.Z) <= math.abs(Part.Size.Z / 2) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Player.Danger.Time = server clock of their last combat hit, -100 = out of combat (death / super safe zone).
+-- The server clock is not ours: a change to a value other than -100 = in combat for the next 45s on our clock.
+Pvp.DangerSeen = { }
+function Pvp.InCombat(Player)
+    local Danger = Player:FindFirstChild("Danger")
+    local Time = Danger and Danger:FindFirstChild("Time")
+    local Value = Time and tonumber(Time.Value)
+    if not Value then return false end
+    local Seen = Pvp.DangerSeen[Player]
+    if not Seen or Seen.Value ~= Value then
+        -- first look: a value already there has an unknown age, count it as out of combat
+        Pvp.DangerSeen[Player] = { Value = Value, At = Seen and os.clock() or -1e9 }
+        Seen = Pvp.DangerSeen[Player]
+    end
+    return Value ~= -100 and os.clock() - Seen.At <= 45
+end
+
+-- nil = can be fought / "safe zone" / "super safe zone"
+function Pvp.SafeOf(Player, Position)
+    if Pvp.ZoneHit(workspace:FindFirstChild("SuperSafeZone"), Position) then return "super safe zone" end
+    if Pvp.ZoneHit(workspace:FindFirstChild("Safezone"), Position) and not Pvp.InCombat(Player) then return "safe zone" end
+    return nil
 end
 
 -- IsFriendsWith ถามเว็บครั้งแรก (yield) -> ถามเบื้องหลังครั้งเดียวต่อคน แล้วจำไว้ (ระหว่างรอ = ไม่ใช่เพื่อน)
@@ -12815,7 +12863,105 @@ function Pvp.Config()
     return {
         MinLevel = C.BountyMinLevel, LevelGap = C.BountyLevelGap, MinBounty = C.BountyMin,
         SkipFriends = C.BountySkipFriends, Ignore = Pvp.IgnoreSet(C.BountyIgnore),
+        NoRewardGap = Pvp.Gap().Bad, Limited = Pvp.Limits(),
     }
+end
+
+-- Bounty reward per kill comes in ReplicatedStorage.Chest.Remotes.Events.PopupEvent:
+--   ("BountyPopup", _, _, _, Amount, Player) / ("No Bounty Reward") = "Level Different too high" (rule is server-only).
+-- Live 2026-12-09: Lv. 5450 killing Lv. 2900 / 3634 / 4227 gave 0 bounty. Learn the gap from each kill:
+-- Bad = smallest level gap that paid nothing, Good = biggest gap that paid; skip players at Bad or more.
+Pvp.GapFile = "Valkyrie Hub/KL_BountyGap.json"
+function Pvp.Gap()
+    if not Pvp.GapData then
+        local Ok, Data = pcall(function() return isfile(Pvp.GapFile) and HttpService:JSONDecode(readfile(Pvp.GapFile)) end)
+        Pvp.GapData = (Ok and type(Data) == "table") and Data or { }
+    end
+    return Pvp.GapData
+end
+
+function Pvp.GapLearn(Gap, Paid)
+    Gap = math.abs(tonumber(Gap) or 0)
+    local Data = Pvp.Gap()
+    if Paid then
+        Data.Good = math.max(tonumber(Data.Good) or 0, Gap)
+        if Data.Bad and Data.Bad <= Data.Good then Data.Bad = Data.Good + 1 end
+    elseif Gap > (tonumber(Data.Good) or -1) then
+        Data.Bad = math.min(tonumber(Data.Bad) or math.huge, Gap)
+    end
+    pcall(function() writefile(Pvp.GapFile, HttpService:JSONEncode(Data)) end)
+end
+
+function Pvp.WatchRewards()
+    if Pvp.RewardConnection then return end
+    local Ok, Remote = pcall(function() return ReplicatedStorage.Chest.Remotes.Events.PopupEvent end)
+    if not (Ok and Remote) then return end
+    Pvp.RewardConnection = TrackConnection(Remote.OnClientEvent:Connect(function(Kind, _, _, _, Amount, From)
+        local Named = typeof(From) == "Instance" and From:IsA("Player") and From or nil
+        if Kind == "LostBountyPopup" then
+            -- killed by this player: keep away from them for 15 minutes instead of flying straight back
+            if Named then
+                Pvp.Skip[Named.Name] = os.clock() + 900
+                if Pvp.Target and Pvp.Target.Player == Named then Pvp.Target = nil end
+                Sea.Say(("Auto Bounty: killed by %s - skipping them for 15 minutes"):format(Named.Name))
+            end
+            return
+        end
+        if Kind ~= "BountyPopup" and Kind ~= "No Bounty Reward" then return end
+        -- the popup lands before our loop sees the death (live 2026-12-09): a kill noticed in the last 3s, else the target
+        local Recent = Pvp.LastKill and os.clock() - Pvp.LastKill.At <= 3 and Pvp.LastKill.Player
+        local Who = Named or Recent or (Pvp.Target and Pvp.Target.Player)
+        local Stats = Who and Who:FindFirstChild("PlayerStats")
+        local Level = Stats and Stats:FindFirstChild("lvl")
+        if not Level then return end
+        local Paid = Kind == "BountyPopup"
+        local Value = tonumber((tostring(Amount or ""):gsub("[^%d]", ""))) or 0
+        if Paid then Pvp.Earned = Pvp.Earned + Value end
+        Pvp.GapLearn(tonumber(Level.Value) - Game.Level(), Paid)
+        Pvp.LastReward = { Name = Who.Name, Paid = Paid, Amount = Value, At = os.clock() }
+    end))
+    -- daily cap per player: TextAlert ("BountyCooldown", { _, Player }) = "<name> Bounty is now limited per day!"
+    local Alert = ReplicatedStorage.Chest.Remotes.Events:FindFirstChild("TextAlert")
+    if Alert then
+        TrackConnection(Alert.OnClientEvent:Connect(function(Kind, Args)
+            if Kind ~= "BountyCooldown" or type(Args) ~= "table" then return end
+            local Who = Args[2]
+            if typeof(Who) == "Instance" and Who:IsA("Player") then Pvp.Limit(Who.Name, "game says limited per day") end
+        end))
+    end
+end
+
+-- Players at the daily bounty cap pay nothing (user 2026-12-09: never kill past the limit). Saved per UTC day so a
+-- hop / rejoin keeps them out.
+Pvp.LimitFile = "Valkyrie Hub/KL_BountyLimit.json"
+function Pvp.Limits()
+    local Day = os.date("!%Y-%m-%d")
+    if not Pvp.LimitData then
+        local Ok, Data = pcall(function() return isfile(Pvp.LimitFile) and HttpService:JSONDecode(readfile(Pvp.LimitFile)) end)
+        Pvp.LimitData = (Ok and type(Data) == "table") and Data or { }
+    end
+    if Pvp.LimitData.Day ~= Day or type(Pvp.LimitData.Names) ~= "table" then Pvp.LimitData = { Day = Day, Names = { } } end
+    return Pvp.LimitData.Names
+end
+
+function Pvp.Limit(Name, Why)
+    local Names = Pvp.Limits()
+    if Names[Name] then return end
+    Names[Name] = true
+    pcall(function() writefile(Pvp.LimitFile, HttpService:JSONEncode(Pvp.LimitData)) end)
+    if Pvp.Target and Pvp.Target.Player.Name == Name then Pvp.Target = nil end
+    Sea.Say(("Auto Bounty: %s is at the daily bounty limit (%s) - skipping until tomorrow"):format(Name, Why))
+end
+
+-- a kill with no reward popup within 5s paid nothing either (live 2026-12-09: second revals_090 kill, no popup)
+function Pvp.LimitCheck()
+    local Kill = Pvp.LastKill
+    if not Kill or Kill.Checked or os.clock() - Kill.At < 5 then return end
+    Kill.Checked = true
+    local Reward = Pvp.LastReward
+    if not (Reward and Reward.Name == Kill.Player.Name and Reward.At >= Kill.At - 5) then
+        Pvp.Limit(Kill.Player.Name, "kill paid nothing")
+    end
 end
 
 function Pvp.IgnoreSet(Text)
@@ -12841,8 +12987,21 @@ function Pvp.Step()
     end
     local _, Root = Game.Character()
     Boss.ForceQueueAt = os.clock()
-    if not Root then return { } end
+    if not Root then
+        -- we died fighting someone still alive (live 2026-12-09: Lv. 5450 / 4.6M bounty, no LostBountyPopup came):
+        -- skip them 15 minutes, don't fly straight back after the respawn
+        local Target = Pvp.Target
+        local Them = Target and Target.Player.Parent and Pvp.Info(Target.Player)
+        if Them and Them.Alive and Them.Health > 0 then
+            Pvp.Skip[Them.Name] = os.clock() + 900
+            Sea.Say(("Auto Bounty: died fighting %s - skipping them for 15 minutes"):format(Them.Name))
+        end
+        Pvp.Target = nil
+        return { }
+    end
     Pvp.EnsureOn()
+    Pvp.WatchRewards()
+    Pvp.LimitCheck()
     if Game.Stat("PVP") ~= true then
         Sea.Say("Auto Bounty: turning PvP on")
         return { }
@@ -12850,14 +13009,17 @@ function Pvp.Step()
     local Current = Pvp.Target and Pvp.Target.Player.Parent and Pvp.Info(Pvp.Target.Player, Root.Position)
     if Pvp.Target and not Current then
         Pvp.Target = nil
-    elseif Current and not Current.Alive and Pvp.Target.Hit then
+    elseif Current and (not Current.Alive or Current.Health <= 0) and Pvp.Target.Was then
+        -- a kill = seen alive with health near us, then dead (game then turns their PvP off for 40 min)
         Pvp.Kills = Pvp.Kills + 1
-        local Board = LocalPlayer:FindFirstChild("leaderstats")
-        local Now = tonumber(Board and Board:FindFirstChild("Bounty") and Board.Bounty.Value) or 0
-        Pvp.Earned = Pvp.Earned + math.max(Now - (Pvp.Target.StartBounty or Now), 0)
+        Pvp.LastKill = { Player = Current.Player, At = os.clock() }
         Library:Notify("Valkyrie Hub", ("Auto Bounty: defeated %s"):format(Current.Name), 4)
         Pvp.Target = nil
-    elseif Current and (not Current.Alive or not Current.Pvp or Current.InDungeon) then
+    elseif Current and (not Current.Alive or Current.Health <= 0 or not Current.Pvp or Current.InDungeon) then
+        Pvp.Target = nil
+    elseif Current and (Current.Safe or Current.Shield) then
+        -- walked into a safe zone / respawn shield: hits do nothing there, pick someone else
+        Sea.Say(("Auto Bounty: %s is in a %s - switching target"):format(Current.Name, Current.Safe or "spawn shield"))
         Pvp.Target = nil
     elseif Current and os.clock() - Pvp.Target.Since > (tonumber(Config().BountyGiveUp) or 60) then
         Pvp.Skip[Current.Name] = os.clock() + 900
@@ -12889,7 +13051,7 @@ function Pvp.Step()
         return nil
     end
     local Info = Pvp.Info(Pvp.Target.Player, Root.Position)
-    if Info.Distance < 60 then Pvp.Target.Hit = true end
+    if Info.Distance < 60 and Info.Health > 0 then Pvp.Target.Was = true end
     Sea.Say(("Auto Bounty: %s [Lv. %d] bounty %d - %d%%"):format(Info.Name, Info.Level, Info.Bounty, math.floor(Info.Health * 100)))
     return { Target = Info.Character }
 end
@@ -12956,7 +13118,7 @@ function Pvp.AimStep()
     local Mouse = game:GetService("UserInputService"):GetMouseLocation()
     local Candidates = { }
     local Me, C = Pvp.Me(), Pvp.Config()
-    C.MinLevel, C.LevelGap, C.MinBounty = 0, nil, 0
+    C.MinLevel, C.LevelGap, C.MinBounty, C.NoRewardGap, C.Limited = 0, nil, 0, nil, nil
     for _, Info in ipairs(Pvp.Others(Root.Position)) do
         if Info.Root and Pvp.Eligible(Info, Me, C) then
             local Point, OnScreen = Camera:WorldToViewportPoint(Info.Root.Position)
