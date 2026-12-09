@@ -1907,22 +1907,70 @@ function Game.AutoPlay()
 end
 
 Game.Cache = { }
+-- measured 2026-12-09: QuestChains.Trials ran before Chest.Assets.Modules.Visuals replicated -> "Requested module
+-- experienced an error while loading" for the rest of the server (Roblox caches the failure), and so does everything
+-- that requires QuestChains (ChatDialogue, NPCTalk). Electro V3 sat idle: no plan, no hop. A clone is a fresh module
+-- = loads now that its dependencies are there; the modules the game logged as failed get rebuilt first and their
+-- clones wear the real name while a dependant loads (Game.Rebuilt = original -> required clone, kept unparented)
+Game.Rebuilt, Game.RequireRetry = { }, { }
+
+function Game.FailedModules()
+    local List, Seen = { }, { }
+    local Ok, History = pcall(function() return game:GetService("LogService"):GetLogHistory() end)
+    for _, Entry in ipairs(Ok and History or { }) do
+        local Text = tostring(Entry.message)
+        if Entry.messageType == Enum.MessageType.MessageError and Text:find("^Requested module experienced an error while loading") then
+            for Path in Text:gmatch("Script '([^']+)', Line") do
+                local Node = game
+                for Name in Path:gmatch("[^%.]+") do Node = Node and Node:FindFirstChild(Name) end
+                if Node and Node:IsA("ModuleScript") and Node:IsDescendantOf(ReplicatedStorage) and not Seen[Node] then
+                    Seen[Node] = true
+                    table.insert(List, Node)
+                end
+            end
+        end
+    end
+    return List
+end
+
+function Game.RequireClone(Module)
+    local Swapped = { }
+    for Original, Fresh in pairs(Game.Rebuilt) do
+        if Original ~= Module and Original.Parent then
+            table.insert(Swapped, { Original, Original.Name, Original.Parent })
+            Fresh.Name, Fresh.Parent = Original.Name, Original.Parent
+            Original.Name = Original.Name .. "_old"
+        end
+    end
+    local Copy = Module:Clone()
+    Copy.Name, Copy.Parent = Module.Name .. "_vk", Module.Parent
+    local Ok, Result = pcall(require, Copy)
+    Copy.Parent = nil
+    for _, Each in ipairs(Swapped) do
+        Game.Rebuilt[Each[1]].Parent = nil
+        Each[1].Name = Each[2]
+    end
+    if Ok and type(Result) == "table" then
+        Game.Rebuilt[Module] = Copy
+        return Result
+    end
+    return nil
+end
+
 function Game.Require(Module)
     if not Module then return nil end
     if Game.Cache[Module] ~= nil then return Game.Cache[Module] end
     local Ok, Result = pcall(require, Module)
-    -- measured 2026-12-09: QuestChains.Trials ran before Chest.Assets.Modules.Visuals replicated -> "Requested module
-    -- experienced an error while loading" for the rest of the server (Roblox caches the failure; Electro V3 sat idle,
-    -- no plan, no hop). A clone is a fresh module = loads now that its dependencies are there
-    Game.RequireRetry = Game.RequireRetry or { }
     if not (Ok and type(Result) == "table") and Module:IsA("ModuleScript") and Module.Parent
         and os.clock() - (Game.RequireRetry[Module] or -1e9) > 10 then
         Game.RequireRetry[Module] = os.clock()
-        local Copy = Module:Clone()
-        Copy.Name = Module.Name .. "_vk"
-        Copy.Parent = Module.Parent
-        Ok, Result = pcall(require, Copy)
-        Copy:Destroy()
+        for _, Failed in ipairs(Game.FailedModules()) do
+            if Failed ~= Module and not Game.Rebuilt[Failed] and not Failed:IsDescendantOf(Module) and pcall(require, Failed) == false then
+                Game.RequireClone(Failed)
+            end
+        end
+        Result = Game.RequireClone(Module)
+        Ok = Result ~= nil
     end
     if Ok and type(Result) == "table" then
         Game.Cache[Module] = Result
