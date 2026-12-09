@@ -4598,6 +4598,8 @@ function Farm.Step()
             end
         elseif Plan.Target then
             Farm.Target = Game.MobRoot(Plan.Target) and Plan.Target or nil
+        elseif Plan.Mobs and Plan.Rotate then
+            Farm.Rotate(Plan.Mobs, Root.Position)
         elseif Plan.Mobs then
             Farm.Chase(Plan.Mobs, Plan.Npc, Root.Position, nil)
         end
@@ -4847,6 +4849,45 @@ function Farm.Chase(Names, Npc, From, Quest)
     if Quest then Farm.SkipQuest(Quest) end
     Farm.SearchKey = nil
     Farm.Hover = Center
+end
+
+-- Item rotation (Items.MobGroup, user 2026-12-09 "warp, check, fight, round and round"): fight only what is alive
+-- around the spot we are at; spot cleared = straight on to the spot visited longest ago. Waiting at a cleared spot
+-- kept the farm on one island, since mobs there respawn within seconds. On arrival, wait up to Farm.SpotWait for the
+-- server to spawn them (mobs spawn only near players)
+Farm.Visited, Farm.RotateRadius = { }, 300
+function Farm.Rotate(Names, From)
+    local Spot = Farm.Spot and Names[Farm.Spot] and Game.Spawns[Farm.Spot]
+    if Spot then
+        local Near = Game.FindMobs(Names, Spot, Farm.RotateRadius)
+        if #Near > 0 then
+            local Target = Farm.PickPack(Names, From)
+            local Root = Target and Game.MobRoot(Target)
+            if not (Root and (Root.Position - Spot).Magnitude <= Farm.RotateRadius) then
+                table.sort(Near, function(A, B) return (A.Root.Position - From).Magnitude < (B.Root.Position - From).Magnitude end)
+                Target, Farm.Anchor = Near[1].Model, nil
+            end
+            Farm.Target, Farm.Hover, Farm.SearchKey, Farm.RotateHit = Target, nil, nil, true
+            Farm.Fought[Target.Name] = os.clock()
+            return
+        end
+        if (From - Spot).Magnitude > 80 then Farm.SpotSince = os.clock() end
+        if (From - Spot).Magnitude > 80 or (not Farm.RotateHit and os.clock() - Farm.SpotSince < Farm.SpotWait) then
+            Farm.Target, Farm.Hover = nil, Spot
+            return
+        end
+        Farm.Visited[Farm.Spot] = os.clock()
+    end
+    local Best, BestAt
+    for Name in pairs(Names) do
+        if Game.Spawns[Name] and Name ~= Farm.Spot then
+            local At = Farm.Visited[Name] or 0
+            if not Best or At < BestAt then Best, BestAt = Name, At end
+        end
+    end
+    Best = Best or (Spot and Farm.Spot)
+    Farm.Spot, Farm.SpotSince, Farm.RotateHit = Best, os.clock(), false
+    Farm.Target, Farm.Hover = nil, Best and Game.Spawns[Best]
 end
 
 -- NPC ที่ให้เควสฆ่ามอนตัวนี้ (ไว้เป็นจุดค้นหา)
@@ -8815,45 +8856,53 @@ function Items.Travel(Item, Index)
 end
 
 -- ของ 1 ชิ้นจากดรอป: แหล่งในทะเลนี้ก่อน / Travel = ไม่มีในทะเลนี้ย้ายไปทะเลที่มี (คืน Far = ทะเลที่ต้องไป)
--- every quest mob of this sea that drops the item, grouped by quest NPC (= one island); best = highest total chance.
--- user 2026-12-07 "check every source, don't farm one spot": Shark's Fin used to farm Ripcurrent Raider alone while
--- Ocean Gladiator / Tidal Warrior on the same island drop it at 20% too
-function Items.MobGroup(Sources)
-    local ByMob, Groups, Best = { }, { }, nil
+-- every mob of this sea that drops the item, fought as one rotation: kill what is alive, then warp to the spawn
+-- fought longest ago (Farm.Chase -> Farm.RotateSpot). user 2026-12-07 "check every source, don't farm one spot"
+-- (Shark's Fin: three droppers on one island); user 2026-12-09: across islands too (Samurai's Badage = Kappa /
+-- Violet Samurai / Kitsune Samurai on three Japan islands + King Samurai, all 5%, used to farm Kappa alone).
+-- Sources under half the best chance stay out (a 1% dropper would only slow the round down); bosses with a known
+-- spawn ride along when there is at least one quest mob, a lone boss keeps its own wait / hop logic
+Items.RotateRatio = 0.5
+function Items.MobGroup(Sources, Here)
+    local ByMob, List, Best = { }, { }, 0
     for _, Quest in ipairs(Game.QuestList()) do
         if type(Quest.Mob) == "string" then ByMob[Quest.Mob] = Quest end
     end
     for _, Source in ipairs(Sources) do
-        local Quest = ByMob[Source.Mob]
-        if Quest then
-            local Key = Quest.Npc or Source.Mob
-            local Group = Groups[Key]
-            if not Group then
-                Group = { Mobs = { }, Names = { }, Npc = Quest.Npc, Total = 0 }
-                Groups[Key] = Group
-            end
-            if not Group.Mobs[Source.Mob] then
-                Group.Mobs[Source.Mob] = true
-                Group.Total = Group.Total + Source.Chance
-                table.insert(Group.Names, ("%s %s%%"):format(Items.SourceLabel(Source.Mob), tostring(Source.Chance)))
-            end
+        local Mob = Source.Mob
+        local Model = Items.SourceModel[Mob] or Mob
+        local Quest = ByMob[Mob]
+        local Special = Mob:match("^T%d$") or Mob:sub(1, 3) == "HD_" or Mob:sub(1, 3) == "SK_"
+            or Model == "SeaKing" or Model == "HydraSeaKing" or Model == "Monster [Lv. 2500]"
+        local Local = Source.Sea == Here or Items.Present(Mob)
+        if Local and not Special and (Quest or Game.Spawns[Model]) then
+            table.insert(List, { Source = Source, Model = Model, Quest = Quest })
+            if Quest then Best = math.max(Best, Source.Chance) end
         end
     end
-    for _, Group in pairs(Groups) do
-        if not Best or Group.Total > Best.Total then Best = Group end
+    if Best <= 0 then return nil end
+    local Group = { Mobs = { }, Names = { }, Total = 0 }
+    local Top = -1
+    for _, Each in ipairs(List) do
+        local Chance = Each.Source.Chance
+        if Chance >= Best * Items.RotateRatio and not Group.Mobs[Each.Model] then
+            Group.Mobs[Each.Model], Group.Total = true, Group.Total + Chance
+            table.insert(Group.Names, ("%s %s%%"):format(Items.SourceLabel(Each.Source.Mob), tostring(Chance)))
+            if Each.Quest and Chance > Top then Group.Npc, Top = Each.Quest.Npc, Chance end
+        end
     end
-    return Best
+    return Group
 end
 
 function Items.Obtain(Item, Name, Label, Travel)
     local Here, Far, Waiting, Local, Ahead, Roam = Sea.Current(), nil, nil, nil, nil, nil
     local Sources = Items.AllSources(Name)
-    local Group = Items.MobGroup(Sources)
+    local Group = Items.MobGroup(Sources, Here)
     for _, Source in ipairs(Sources) do
-        -- quest mobs here = all droppers of the best island at once (first one reached in chance order stands for them)
-        if Group and Group.Mobs[Source.Mob] then
+        -- droppers here = one rotation over all of them (first one reached in chance order stands for them)
+        if Group and Group.Mobs[Items.SourceModel[Source.Mob] or Source.Mob] then
             Items.Say(Item, ("%s: %s"):format(Label, table.concat(Group.Names, ", ")))
-            return { Mobs = Group.Mobs, Npc = Group.Npc }
+            return { Mobs = Group.Mobs, Npc = Group.Npc, Rotate = next(Group.Mobs, (next(Group.Mobs))) ~= nil }
         end
         -- บอสที่อยู่ในเซิร์ฟนี้ตอนนี้ = ตีได้เลย แม้ตารางทะเลจะบอกทะเลอื่น (Chaos Kraken / Abyssal Tyrant มีทั้งทะเล 2 และ 3)
         if Source.Sea == Here or Items.Present(Source.Mob) then
