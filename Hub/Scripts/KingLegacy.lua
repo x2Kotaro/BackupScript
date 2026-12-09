@@ -10599,7 +10599,7 @@ function Boss.CreditStep()
             Boss.Hit[Model], Boss.HitLife[Model] = nil, nil
         elseif not Model.Parent or (Humanoid and Humanoid.Health <= 0) then
             Boss.Hit[Model], Boss.HitLife[Model] = nil, nil
-            table.insert(Boss.Credit, { Pos = Pos, At = Now, Area = Boss.SeaArea(Model.Name) })
+            table.insert(Boss.Credit, { Pos = Pos, At = Now, Area = Boss.SeaArea(Model.Name), Key = Boss.KeyOf(Model) })
             -- อีเวนต์ที่รออยู่ตายแล้ว = ไม่ต้องอยู่รอ 5 นาทีต่อ (เปิดหีบเสร็จก็ย้ายเซิร์ฟได้เลย)
             if Boss.KindOf[Boss.KeyOf(Model)] == "SeaEvent" then Boss.SeaSoonAt = nil end
         end
@@ -10629,7 +10629,23 @@ function Boss.ChestHoldPoint()
     if not Boss.ChestWanted() then return nil end
     local Last = Boss.Credit[#Boss.Credit]
     if not Last or os.clock() - Last.At > Boss.ChestHold or Boss.LastOpenAt > Last.At then return nil end
+    -- Hydra fights in forms: one form's model dies (HP <= 0) and the next comes up with full HP under the same name.
+    -- Measured 2026-12-09: the hub stood 1092 studs off "Opening chest" (no chest anywhere) while Hydra's next form
+    -- was down to 22% = the same boss alive again is no kill, fight on
+    if Last.Key and Boss.AliveKey(Last.Key) then return nil end
     return Last.Pos
+end
+
+function Boss.AliveKey(Name)
+    for _, Folder in ipairs(Boss.Folders()) do
+        for _, Model in ipairs(Folder:GetChildren()) do
+            if Boss.KeyOf(Model) == Name then
+                local _, Humanoid = Game.MobRoot(Model)
+                if Humanoid and Humanoid.Health > 0 then return true end
+            end
+        end
+    end
+    return false
 end
 
 TrackConnection(workspace.ChildAdded:Connect(function(Model)
