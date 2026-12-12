@@ -264,6 +264,7 @@ local DefaultConfiguration = {
     ["AutoGalleon"] = false,
     ["AutoHalloweenBoss"] = false,
     ["SummonSkullKing"] = false,
+    ["SkullFarmCandy"] = false,
     ["RareBossList"] = { },
     ["SummonBossList"] = { },
     ["SeaEventList"] = { },
@@ -1207,6 +1208,11 @@ Library:AddLanguage("th", {
     ["Fight Galleon bosses (Third Sea)"] = "ตีบอส Galleon (ทะเลที่สาม)",
     ["Halloween"] = "ฮาโลวีน",
     ["Auto Halloween Boss"] = "ตีบอสฮาโลวีนอัตโนมัติ",
+    ["Auto Skull King (Sea 2)"] = "ตี Skull King อัตโนมัติ (ทะเล 2)",
+    ["Auto Jack o lantern (Sea 3)"] = "ตี Jack o lantern อัตโนมัติ (ทะเล 3)",
+    ["Fight Skull King when it is up - goes to the Second Sea by itself"] = "ตี Skull King เมื่อเกิด - ย้ายไปทะเล 2 เอง",
+    ["Fight Jack o lantern when it spawns - goes to the Third Sea by itself"] = "ตี Jack o lantern เมื่อเกิด - ย้ายไปทะเล 3 เอง",
+    ["Skull King = Second Sea (200 Candy) / Jack o lantern = Third Sea (spawns every hour)"] = "Skull King = ทะเล 2 (200 Candy) / Jack o lantern = ทะเล 3 (เกิดทุกชั่วโมง)",
     ["Fight Skull King and Jack o lantern when they are up"] = "ตี Skull King และ Jack o lantern เมื่อเกิดอยู่",
     ["Summon Skull King"] = "เรียก Skull King",
     ["Summon Skull King with 200 Candy whenever it is not up (Second Sea)"] = "เรียก Skull King ด้วย 200 Candy ทุกครั้งที่ไม่มีอยู่ (ทะเลที่สอง)",
@@ -1245,6 +1251,10 @@ Library:AddLanguage("th", {
     ["Skull King can be summoned with 200 Candy (Second Sea)"] = "Skull King เรียกได้ด้วย 200 Candy (ทะเลที่สอง)",
     ["Enabled"] = "เปิดใช้งาน",
     ["Summon Skull King (200 Candy)"] = "เรียก Skull King (200 Candy)",
+    ["Farm Material"] = "ฟาร์มของ",
+    ["Under 200 Candy = farm Candy at every spot that drops it, then summon Skull King and fight it"] = "Candy ไม่ถึง 200 = วนฟาร์ม Candy ทุกจุดที่ดรอป แล้วเรียก Skull King มาตี",
+    ["Farm Candy (Skull King)"] = "ฟาร์ม Candy (Skull King)",
+    ["Farms Candy, summons Skull King with 200 and fights it - bosses above it go first"] = "ฟาร์ม Candy ครบ 200 เรียก Skull King แล้วตี - บอสที่อยู่เหนือกว่าทำก่อน",
     ["Candy"] = "Candy",
     ["Priority"] = "ลำดับตี",
     ["Nothing picked = fight every boss in this category (tap a card to pick)"] = "ไม่เลือก = ตีทุกตัวในหมวดนี้ (กดการ์ดเพื่อเลือก)",
@@ -3284,7 +3294,7 @@ end
 function Boss.SkullStep()
     local Npc = Game.NpcPosition("SummonSkullKing")
     if not Npc or Boss.Exists("Skull King") then return end
-    if (tonumber(Game.Stat("Candy")) or 0) < Boss.SkullCandy then return end
+    if Boss.MaterialCount("Candy") < Boss.SkullCandy then return end
     if os.clock() - (Boss.SummonAt["Skull King"] or -1e9) < 120 then return end
     Boss.SummonAt["Skull King"] = os.clock()
     Boss.SummonNear(Npc, function(Remote) Remote:InvokeServer("SpawnSkullKing") end)
@@ -5616,6 +5626,45 @@ function Dodge.SmartPlay(Model, Track)
     end
     if Start <= 0.02 then Go() else task.delay(Start, Go) end
 end
+-- user 2026-12-12: the last boss (floor 5) one-shots = every skill it casts is dodged, learned or not; nothing else
+-- changes. Skill_Effect (Source, CFrame, Info) fires with the cast, Info.Mode = skill name; a charged skill keeps
+-- Info.ChargeFolder under the boss until the server releases it, then flies SpeedValue.Value / Speed s (measured:
+-- Craberno V lands 3.26 s after the cast, Chaos Crab Z 1.91 s, Dark B Awake 1.0-3.0 s after the release).
+-- Out for the charge + After s past the landing, Ken open for the same window (many dungeon hits land at 200 studs).
+Dodge.Final = { After = 2.5, Window = 3.5, ChargeMax = 10, Count = 0,
+    Skip = { ["Hit FX"] = true, ["Invisible Dungeon Mob"] = true, ["UnInvisible Dungeon Mob"] = true } }
+function Dodge.SmartFinal(Model, Info)
+    local F = Dodge.Final
+    local Mode = Info.Mode
+    if type(Mode) ~= "string" or F.Skip[Mode] or not Dodge.SmartOn() then return end
+    local Folder = workspace:FindFirstChild("MOB")
+    if not (Folder and Model:IsDescendantOf(Folder)) or Model:GetAttribute("Boss") == nil then return end
+    if (tonumber(ReplicatedStorage:GetAttribute("DungeonFloor")) or 0) < 5 then return end
+    F.Count, F.Last = F.Count + 1, Mode
+    local Start = os.clock()
+    local function Travel()
+        local Speed = Info.SpeedValue
+        if typeof(Speed) == "Instance" and Speed:IsA("ValueBase") then return math.clamp(tonumber(Speed.Value) or 0, 0, 3) end
+        return math.clamp(tonumber(Info.Speed) or 0, 0, 3)
+    end
+    local function Out(Duration)
+        Dodge.KenWarn(Duration + 0.2)
+        pcall(Dodge.KenStep)
+        if Farm.Running and Game.MobRoot(Model) then Dodge.SmartOut(Model, Duration) end
+    end
+    local Charge = Info.ChargeFolder
+    if typeof(Charge) == "Instance" and Charge:IsDescendantOf(Model) then
+        task.spawn(function()
+            while Charge:IsDescendantOf(Model) and os.clock() - Start < F.ChargeMax and Dodge.SmartOn() do
+                Out(0.4)
+                task.wait(0.1)
+            end
+            Out(Travel() + F.After)
+        end)
+        return
+    end
+    Out(Travel() + F.Window)
+end
 -- damage taken in the dungeon -> blame the play whose learned delay fits best, else the newest one
 function Dodge.SmartHit(Damage)
     local S = Dodge.Smart
@@ -5719,6 +5768,10 @@ function Dodge.WatchDungeon()
     TrackConnection(workspace.ChildAdded:Connect(function(Child)
         if Child.Name == "MOB" then Watch(Child) end
     end))
+    local Cast = Game.Remote("Events", "Skill_Effect")
+    if Cast then TrackConnection(Cast.OnClientEvent:Connect(function(Source, _, Info)
+        if typeof(Source) == "Instance" and type(Info) == "table" then pcall(Dodge.SmartFinal, Source, Info) end
+    end)) end
     task.spawn(function()
         while Alive() do
             pcall(Dodge.KenStep)
@@ -6473,6 +6526,13 @@ function Sea.HasThirdSea()
     return Ok and Result and true or false
 end
 
+-- auto travel (Sea.Auto, further down) holds a sea for the system ranked highest: others travel elsewhere only when
+-- it has not decided for a few seconds (Items / Kaido / Skull farm used to drag us back and forth)
+function Sea.AutoAllow(Index)
+    local Hold = Sea.AutoHold
+    return not Hold or os.clock() - Hold.At > 6 or Hold.Sea == Index
+end
+
 -- ย้ายทะเลจาก Auto Sea (ลองซ้ำได้ทุก Wait วิ)
 function Sea.Go(Index, Wait)
     if os.clock() - (Sea.TryAt[Index] or -1e9) < (Wait or 60) then return false end
@@ -7113,7 +7173,7 @@ function Items.Kill(Item, Name, Label)
             Items.Say(Item, "Waiting for the summoned Skull King")
             return Boss.SkullNpc and { Stand = Boss.SkullNpc } or { Hold = true }
         end
-        if Npc and (tonumber(Game.Stat("Candy")) or 0) >= Boss.SkullCandy then
+        if Npc and Boss.MaterialCount("Candy") >= Boss.SkullCandy then
             if os.clock() - (Boss.SummonAt[Name] or -1e9) > 60 then
                 Boss.SummonAt[Name] = os.clock()
                 Items.Say(Item, "Summoning Skull King (200 Candy)")
@@ -8699,6 +8759,9 @@ Items.SourceSea = {
     ["Bushido Ape [Lv. 5000]"] = 3, ["Pteranodon [Lv. 12500]"] = 3, ["Chaos Crab [Lv. 10000]"] = 3,
     ["Ashen Talon [Lv. 10000]"] = 3, ["Craberno [Lv. 15000]"] = 3,
     T1 = 3, T2 = 3, T3 = 3, T4 = 3, T5 = 3,
+    -- Halloween boss: its JackOLocation timer is a Third Sea marker (user 2026-12-10: Dreadbroom sat on "Withered Straw
+    -- 0/1: drops from Jack o lantern (not here now)" in Sea 2 forever - no sea = no travel, no hop)
+    ["Jack o lantern [Lv. 10000]"] = 3,
 }
 Items.SourceModel = {
     ["Serpent_FirstSea"] = "Serpent", ["Serpent_SecondSea"] = "Serpent", ["Serpent_ThirdSea"] = "Serpent",
@@ -8851,6 +8914,8 @@ function Items.Travel(Item, Index)
         Items.Say(Item, "Needs Third Sea (Auto Sea 3)")
         return nil
     end
+    Items.TravelSea, Items.TravelAt = Index, os.clock()
+    if not Sea.AutoAllow(Index) then return nil end
     if Sea.Go(Index, 60) then Items.Say(Item, "Traveling to " .. Sea.Names[Index]) end
     return nil
 end
@@ -10411,7 +10476,7 @@ BossArt.Images = {
     ["Sea King"] = 7788782004, ["Hydra"] = 11518150703, ["Ghost Ship"] = 8620146789, ["Serpent"] = 88523269369843,
     ["Abyssal Tyrant"] = 104776755060269, ["Chaos Kraken"] = 17583135281, ["Kraken Tentacle"] = 17583135281, ["Deepsea Crusher"] = 17583091055,
     ["Depth King"] = 126016485634121, ["Drakenfyr the Inferno King"] = 16741887011, ["Dragon"] = 16741887011,
-    ["Jack o lantern"] = 7718456369,
+    ["Jack o lantern"] = 7718456369, ["Skull King"] = 7795827196,
     ["Galleon"] = 113328809359129, ["Ghost Galleon"] = 128263505627024, ["Kraken Galleon"] = 83482344472092,
     ["Royal Galleon"] = 110180479021761, ["Shark Galleon"] = 97236799756912, ["Whale Galleon"] = 118219452269050,
 }
@@ -11118,7 +11183,7 @@ Items.Hop = Loop("ItemHop", "ItemHop", 1, Items.HopStep)
 
 BossUi.Summon = Loop("BossSummon", "AutoSummonBoss", 5, Boss.SummonStep)
 BossUi.Skull = Loop("SkullSummon", "SummonSkullKing", 10, Boss.SkullStep)
-BossUi.After = { AutoSummonBoss = BossUi.Summon.Start, SummonSkullKing = BossUi.Skull.Start }
+BossUi.After = { AutoSummonBoss = BossUi.Summon.Start, SummonSkullKing = BossUi.Skull.Start, SkullFarmCandy = function() pcall(Sea.Start) end }
 
 BossUi.Hints = {
     Quest = "Quest bosses respawn in 30-40s",
@@ -11127,7 +11192,7 @@ BossUi.Hints = {
     SeaEvent = "Sea events with a game timer: Sea King, Hydra, Ghost Ship (Second Sea) / Third Sea monster",
     SeaBoss = "Serpent and Depth King have their own timers in the Third Sea / Kraken Tentacle is summoned at the altar",
     Galleon = "Galleons only sail in the Third Sea",
-    Halloween = "Skull King can be summoned with 200 Candy (Second Sea)",
+    Halloween = "Skull King = Second Sea (200 Candy) / Jack o lantern = Third Sea (spawns every hour)",
 }
 
 -- เปิด/ปิดจากหน้าต่าง = ยิง toggle ใน hub (ปุ่มขยับตาม + callback) แล้วกันพลาดด้วยการเขียน config เอง
@@ -11141,6 +11206,7 @@ function BossUi.SetToggle(Key, Value)
         Farm.Refresh()
     end
     if Value and BossUi.After[Key] then BossUi.After[Key]() end
+    if Key == "AutoHalloweenBoss" and BossUi.Halloween then pcall(BossUi.Halloween.Sync) end
 end
 
 function BossUi.Status()
@@ -11263,8 +11329,8 @@ function BossUi.StatusData(View)
         if Boss.Hops.Events[Each.Key] then EventUp = true end
     end
     if View == BossUi.StatusViews.Halloween then
-        if Config().SummonSkullKing then On = true end
-        if Game.SeaIndex() == 2 then Add("Skull King", InView.Halloween).Candy = tonumber(Game.Stat("Candy")) or 0 end
+        if Config().SummonSkullKing or Config().SkullFarmCandy then On = true end
+        if Game.SeaIndex() == 2 then Add("Skull King", InView.Halloween).Candy = Boss.MaterialCount("Candy") end
     end
     for _, Each in ipairs(BossUi.StatusTimers()) do
         local Kind = InView[Each.Key and Boss.KindOf[Each.Key] or "SeaEvent"]
@@ -11501,6 +11567,10 @@ function BossUi.Header(Page, Title, Hint, Toggle)
     return Render
 end
 
+function BossUi.CandyText()
+    return ("%s %d/%d"):format(Library.Tr("Candy"), Boss.MaterialCount("Candy"), Boss.SkullCandy)
+end
+
 -- แถบข้อมูลใต้หัว (เวลาอีเวนต์ทะเล / Candy + เรียก Skull King)
 function BossUi.InfoBar(Page, Top, Kind)
     local New, Label = Ui.New, Ui.Label
@@ -11516,7 +11586,7 @@ function BossUi.InfoBar(Page, Top, Kind)
         local _, RenderSkull = Ui.Switch(Bar, "SummonSkullKing", function(Value) BossUi.SetToggle("SummonSkullKing", Value) end)
         table.insert(Renders, RenderSkull)
         table.insert(Renders, function()
-            Text.Text = Library.Tr("Candy") .. ": " .. tostring(tonumber(Game.Stat("Candy")) or 0)
+            Text.Text = Library.Tr("Candy") .. ": " .. tostring(Boss.MaterialCount("Candy"))
         end)
     end
     local function Render() for _, Each in ipairs(Renders) do pcall(Each) end end
@@ -11535,6 +11605,7 @@ function BossUi.BuildKind(State, Page, Kind)
     local function Save(List)
         Config()[Key] = List
         SaveConfiguration()
+        if Key == "HalloweenList" and BossUi.Halloween then pcall(BossUi.Halloween.Sync) end
     end
 
     local Timed = { }
@@ -11689,6 +11760,7 @@ function BossUi.BuildKind(State, Page, Kind)
                 Dot.BackgroundColor3 = State2.TextColor3
             end
             if Summon then Sub.Text = Summon.Material .. " x" .. Boss.MaterialCount(Summon.Material) end
+            if Name == "Skull King" then Sub.Text = BossUi.CandyText() end
         end
         local function Refresh() Render(table.find(Picked(), Name), (BossUi.Live or { })[Name], Timed[Name]) end
         Card.MouseEnter:Connect(function() Hovered = true Refresh() end)
@@ -12071,8 +12143,51 @@ local HalloweenPage = Pages.Halloween
 BossUi.BuildStatus(HalloweenPage, BossUi.StatusViews.Halloween)
 
 local HalloweenSection = HalloweenPage:Section({ Name = "Halloween", Icon = "ghost", Side = 1 })
-BossToggle(HalloweenSection, "Auto Halloween Boss", "AutoHalloweenBoss", "Fight Skull King and Jack o lantern when they are up")
+-- one switch per boss (user 2026-12-10 "Halloween มันมีทั้ง 2,3 แยกด้วยว่าจะตีอันไหน"): Skull King lives in the Second Sea,
+-- Jack o lantern in the Third. Both write Auto Halloween Boss + the Halloween pick list, so the Halloween Config window
+-- and the website stay in step; Sea.Auto then travels to the sea of what is on
+BossUi.Halloween = { Flags = { ["Skull King"] = "KLHalloweenSkull", ["Jack o lantern [Lv. 10000]"] = "KLHalloweenJack" } }
+function BossUi.Halloween.On(Name)
+    if not Config().AutoHalloweenBoss then return false end
+    local List = Config().HalloweenList or { }
+    return #List == 0 or table.find(List, Name) ~= nil
+end
+function BossUi.Halloween.Set(Name, Value)
+    if BossUi.Halloween.Busy or BossUi.Halloween.On(Name) == Value then return end
+    local Saved = Config().HalloweenList or { }
+    local List = { }
+    if Config().AutoHalloweenBoss then List = table.clone(#Saved > 0 and Saved or Boss.ByKey.Halloween.Names) end
+    local At = table.find(List, Name)
+    if Value and not At then table.insert(List, Name) end
+    if not Value and At then table.remove(List, At) end
+    Config().HalloweenList = List
+    SaveConfiguration()
+    BossUi.SetToggle("AutoHalloweenBoss", #List > 0)
+    pcall(Farm.Refresh)
+    BossUi.Halloween.Sync()
+end
+function BossUi.Halloween.Sync()
+    BossUi.Halloween.Busy = true
+    for Name, Flag in pairs(BossUi.Halloween.Flags) do
+        local Set = Library.SetFlags[Flag]
+        if Set and Library.Flags[Flag] ~= BossUi.Halloween.On(Name) then pcall(Set, BossUi.Halloween.On(Name)) end
+    end
+    BossUi.Halloween.Busy = false
+end
+for _, Each in ipairs({
+    { "Auto Skull King (Sea 2)", "Skull King", "Fight Skull King when it is up - goes to the Second Sea by itself" },
+    { "Auto Jack o lantern (Sea 3)", "Jack o lantern [Lv. 10000]", "Fight Jack o lantern when it spawns - goes to the Third Sea by itself" },
+}) do
+    HalloweenSection:Toggle({
+        Name = Each[1],
+        Description = Each[3],
+        Flag = BossUi.Halloween.Flags[Each[2]],
+        Default = BossUi.Halloween.On(Each[2]),
+        Callback = function(Value) BossUi.Halloween.Set(Each[2], Value) end
+    })
+end
 BossToggle(HalloweenSection, "Summon Skull King", "SummonSkullKing", "Summon Skull King with 200 Candy whenever it is not up (Second Sea)")
+BossToggle(HalloweenSection, "Farm Material", "SkullFarmCandy", "Under 200 Candy = farm Candy at every spot that drops it, then summon Skull King and fight it")
 HalloweenSection:Button({
     Name = "Halloween Config",
     Callback = function() BossUi.Open(HalloweenConfig) end
@@ -16061,7 +16176,7 @@ end
 function Kaido.Step()
     if not Config().AutoKaido then return nil end
     if Sea.Current() ~= 2 then
-        if Sea.Go(2, 60) then Kaido.Say("traveling to the Second Sea") end
+        if Sea.AutoAllow(2) and Sea.Go(2, 60) then Kaido.Say("traveling to the Second Sea") end
         return nil
     end
     return Kaido.Plan()
@@ -16088,6 +16203,21 @@ function Kaido.Plan()
     end
     local Plan = Items.Obtain(Kaido.Item, Kaido.Orb, "Dragon's Orb")
     Sea.Say("Kaido: " .. tostring(Items.Said.Kaido or "farming Dragon's Orb"))
+    return Plan
+end
+
+-- Farm Material under Summon Skull King (user 2026-12-10): under 200 Candy = farm Candy round every dropper of the
+-- sea (Items.Obtain rotation, like Material Farm), 200+ = summon Skull King and fight it, then again
+local SkullFarm = { Item = { Key = "SkullFarm", Name = "Skull King" } }
+function SkullFarm.Step()
+    if not Config().SkullFarmCandy then return nil end
+    if Sea.Current() ~= 2 then
+        if Sea.AutoAllow(2) and Sea.Go(2, 60) then Sea.Say("Skull King: traveling to the Second Sea") end
+        return nil
+    end
+    local Plan = Items.Kill(SkullFarm.Item, "Skull King", "Skull King")
+    local Said = tostring(Items.Said.SkullFarm or "farming Candy"):gsub("^Skull King: Skull King %- ", ""):gsub("^Skull King: ", "")
+    Sea.Say("Skull King: " .. Said)
     return Plan
 end
 
@@ -16132,7 +16262,7 @@ function Boss.SummonFor(Name)
     end
     if Name == "Skull King" then
         if not Game.NpcPosition("SummonSkullKing") then return nil end
-        local Candy = tonumber(Game.Stat("Candy")) or 0
+        local Candy = Boss.MaterialCount("Candy")
         if Candy < Boss.SkullCandy and not Boss.Summoned(Name) then
             return Usable(Items.Obtain(Item, "Candy", ("Skull King - Candy %d/%d"):format(Candy, Boss.SkullCandy)))
         end
@@ -16315,6 +16445,7 @@ table.insert(Extra.Providers, MaterialFarm.Step)
 table.insert(Extra.MoreKeys, "AutoCollectFruit")
 table.insert(Extra.MoreKeys, "AutoSortFruit")
 table.insert(Extra.MoreKeys, "AutoKaido")
+table.insert(Extra.MoreKeys, "SkullFarmCandy")
 table.insert(Extra.MoreKeys, "AutoMaterialFarm")
 
 
@@ -16483,6 +16614,8 @@ do
             Info = "Rerolls your race until you get a picked one" },
         { Key = "Kaido", Name = "Auto Summon Kaido", Page = "Auto Boss", Toggles = { "AutoKaido" }, Plan = Kaido.Step, AfterBoss = true,
             Info = "Farms Dragon's Orb, summons Kaido (Dragon) and fights it - bosses above it go first" },
+        { Key = "SkullFarm", Name = "Farm Candy (Skull King)", Page = "Halloween", Toggles = { "SkullFarmCandy" }, Plan = SkullFarm.Step, AfterBoss = true,
+            Info = "Farms Candy, summons Skull King with 200 and fights it - bosses above it go first" },
     }
     for _, Kind in ipairs(Boss.Kinds) do
         table.insert(P.Units, { Key = "Boss:" .. Kind.Key, Name = Kind.Name, Page = "Auto Boss", Toggles = { Kind.Toggle }, Boss = Kind,
@@ -16668,6 +16801,94 @@ do
     end)
 end
 
+---- Auto travel (user 2026-12-10: "เปิดอะไรแล้วไม่ได้อยู่โลกนั้นก็ย้ายให้เองแบบอัตโนมัติ") ----
+-- Walks the Priority order: the first system that is on and tied to a sea decides. It can work in this sea = stay
+-- (and hold this sea), else travel to the lowest sea it can work in. A plan system working right now above it keeps
+-- us here too, and Auto Farm on stops the walk (nothing below it runs anyway).
+Sea.Auto = { Any = { } }
+Sea.BossSea = {
+    ["Skull King"] = 2, ["SeaKing"] = 2, ["HydraSeaKing"] = 2, ["Ghost Ship"] = 2, ["Tentacle"] = 2,
+    ["SeaDragon"] = 3, ["ThirdSeaDragon"] = 3, ["ThirdSeaEldritch Crab"] = 3, ["FuryTentacle"] = 3, ["Depth King"] = 3,
+    ["Samurai Soul [Lv. 7500]"] = 3,
+}
+function Sea.Auto.BossSea(Kind, Name)
+    if Kind.Key == "Summon" or Boss.Summons[Name] then return 2 end
+    if Kind.Key == "Galleon" then return 3 end
+    local Clock = Items.RareClockOf(Name)
+    return Sea.BossSea[Name] or Items.SourceSea[Name] or (Clock and Clock.Sea) or nil
+end
+
+-- seas one Priority unit can work in: nil = off / not tied to a sea, Sea.Auto.Any = works anywhere
+function Sea.Auto.Seas(Unit)
+    local P = Systems.Priority
+    local Kind = Unit.Boss
+    if Kind then
+        local Set = { }
+        if Kind.Key == "Halloween" and Config().SummonSkullKing then Set[2] = true end
+        if Config()[Kind.Toggle] then
+            if Kind.Key == "Quest" then return Sea.Auto.Any end
+            local List = Config()[Kind.List] or { }
+            for _, Name in ipairs(#List > 0 and List or Kind.Names or { }) do
+                local Index = Sea.Auto.BossSea(Kind, Name)
+                if not Index then return Sea.Auto.Any end
+                Set[Index] = true
+            end
+        end
+        return next(Set) and Set or nil
+    end
+    if Unit.Key == "Kaido" then return Config().AutoKaido and { [2] = true } or nil end
+    if Unit.Key == "SkullFarm" then return Config().SkullFarmCandy and { [2] = true } or nil end
+    if Unit.Key == "Items" and Config().ItemAuto and Items.TravelSea and os.clock() - (Items.TravelAt or -1e9) < 15 then
+        return { [Items.TravelSea] = true }
+    end
+    if Unit.Plan and Unit.Key ~= "Sea" and P.PlanKey == Unit.Key and Farm.Plan then return Sea.Auto.Any end
+    return nil
+end
+
+function Sea.Auto.Can(Index)
+    if Index == 3 and not Sea.HasThirdSea() then return false end
+    return os.clock() - (Sea.Failed[Index] or -1e9) > 300
+end
+
+-- sea to travel to + the unit that wants it / nil = stay
+function Sea.Auto.Target()
+    local P = Systems.Priority
+    if not (P and P.Order) or Dungeon.Inside() then return nil end
+    local Here = Sea.Current()
+    for _, Unit in ipairs(P.Order()) do
+        if Unit.Farm then
+            if P.On(Unit) then return nil end
+        else
+            local Seas = Sea.Auto.Seas(Unit)
+            if Seas == Sea.Auto.Any or (Seas and Seas[Here]) then
+                if Seas ~= Sea.Auto.Any then Sea.AutoHold = { Sea = Here, At = os.clock() } end
+                return nil
+            end
+            if Seas then
+                for Index = 1, 3 do
+                    if Seas[Index] and Sea.Auto.Can(Index) then
+                        Sea.AutoHold = { Sea = Index, At = os.clock() }
+                        return Index, Unit
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+task.spawn(function()
+    while Alive() do
+        local Ok, Index, Unit = pcall(Sea.Auto.Target)
+        if not Ok then
+            warn("[ValkyrieHub] Auto travel: " .. tostring(Index))
+        elseif Index and Sea.Go(Index, 60) then
+            Sea.Say(("Traveling to %s for %s"):format(Sea.Names[Index], Library.Tr(Unit.Name)))
+        end
+        task.wait(3)
+    end
+end)
+
 
 ---- ============ Fishing Tab ============ ----
 
@@ -16792,7 +17013,7 @@ UpgradeSection:Slider({ Name = "Stop At Rank", Flag = "KLUpgradeStopRank", Min =
 if getgenv().ValkyrieDev then
     getgenv().ValkyrieKLDebug = { Move = Move, Reward = Reward, Look = Look, Visual = Visual, Perf = Perf, Privacy = Privacy,
         Server = Server, Esp = Esp, Pvp = Pvp, Items = Items, Boss = Boss, Farm = Farm, Game = Game, Sea = Sea, Library = Library,
-        Fish = Fish, Shop = Shop, Upgrade = Upgrade, Extra = Extra, Daily = Daily, Config = Config, Pity = Pity, Aura = Aura, MaterialFarm = MaterialFarm, Fruit = Fruit,
+        Fish = Fish, Shop = Shop, Upgrade = Upgrade, Extra = Extra, Daily = Daily, Config = Config, Pity = Pity, Aura = Aura, MaterialFarm = MaterialFarm, Fruit = Fruit, SkullFarm = SkullFarm,
             ServerAge = ServerAge, Webhook = Webhook, Systems = Systems, Godly = Godly, RaceRoll = RaceRoll,
             PassiveRoll = PassiveRoll, Dodge = Dodge, Skill = Skill, Dungeon = Dungeon, QueueLoader = QueueLoader }
 end
@@ -17710,6 +17931,7 @@ function Site.BossTab(State, Key)
         local Level, Summon = Game.MobLevel(Name), Boss.Summons[Name]
         local Sub = Live[Name] and ("Alive " .. Live[Name] .. "%")
             or (Summon and (Summon.Material .. " x" .. Boss.MaterialCount(Summon.Material)))
+            or (Name == "Skull King" and BossUi.CandyText())
             or (Level > 0 and ("Lv. " .. Level)) or nil
         Details[Name] = { name = Boss.Display(Name), sub = Sub }
     end
@@ -17719,10 +17941,13 @@ function Site.BossTab(State, Key)
         Set = function(Value)
             Config()[Kind.List] = Value
             SaveConfiguration()
+            if Kind.Key == "Halloween" and BossUi.Halloween then pcall(BossUi.Halloween.Sync) end
             pcall(Farm.Refresh)
             Site.Reopen(State)
         end })
-    return { name = Library.Tr(Kind.Name), sections = { Site.Box(Kind.Name, { Library.ControlIndex["KL" .. Kind.Toggle], Pick }) } }
+    local Controls = { Library.ControlIndex["KL" .. Kind.Toggle], Pick }
+    if Kind.Key == "Halloween" then Controls = { Library.ControlIndex.KLHalloweenSkull, Library.ControlIndex.KLHalloweenJack, Pick } end
+    return { name = Library.Tr(Kind.Name), sections = { Site.Box(Kind.Name, Controls) } }
 end
 
 function Site.BossRules()
